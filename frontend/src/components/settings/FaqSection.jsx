@@ -409,7 +409,7 @@ const FAQ_DATA = [
         <p>
           <strong>What counts as played?</strong> To ensure casual single-track shuffle plays don't
           accidentally credit an entire album, the app requires you to have scrobbled at least{" "}
-          <strong>90% of the distinct tracks</strong> on that album. When you open a 1001 pick in
+          <strong>70% of the distinct tracks</strong> on that album. When you open a 1001 pick in
           Spotify, the app also presents a quick confirmation prompt on your next visit asking if
           you listened to the full album. You can also view your overall progress and manually check
           off records anytime by clicking the progress button in the Jukebox header.

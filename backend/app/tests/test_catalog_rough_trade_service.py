@@ -59,7 +59,7 @@ def test_rough_trade_service_catalog_and_85pct_completion():
 
     first = next(a for a in cat["albums"] if a["id"] == 1)
     assert first["is_completed"] is True
-    assert first["completed_source"] == "scrobble_85pct"
+    assert first["completed_source"] == "scrobble_70pct"
 
     # Test toggle completed
     toggle_res = toggle_user_rough_trade_album_completion(db, user.id, 1, False, source="manual_unmark")
