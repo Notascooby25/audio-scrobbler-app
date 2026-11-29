@@ -54,8 +54,8 @@ def client(db_session, test_user):
 
 def test_get_1001_albums_seeding_and_threshold(client, db_session, test_user):
     # Album 1 is Frank Sinatra - "In The Wee Small Hours", track_count = 12
-    # 10 distinct tracks = 10/12 = 83.3% (< 90% threshold -> NOT completed)
-    for i in range(1, 11):
+    # 8 distinct tracks = 8/12 = 66.7% (< 70% threshold -> NOT completed)
+    for i in range(1, 9):
         db_session.add(
             ListeningEvent(
                 user_id=test_user.id,
@@ -80,16 +80,16 @@ def test_get_1001_albums_seeding_and_threshold(client, db_session, test_user):
     album1 = next(a for a in data["albums"] if a["id"] == 1)
     assert album1["is_completed"] is False
 
-    # Add 11th track -> 11/12 = 91.6% (>= 90% -> completed)
+    # Add 9th track -> 9/12 = 75.0% (>= 70% -> completed)
     db_session.add(
         ListeningEvent(
             user_id=test_user.id,
-            track_id="fs_11",
-            track_name="Track 11",
+            track_id="fs_9",
+            track_name="Track 9",
             artist_name="Frank Sinatra",
             album_name="In The Wee Small Hours",
             played_at=datetime.now(timezone.utc),
-            play_id="fs_play_11",
+            play_id="fs_play_9",
         )
     )
     db_session.commit()
@@ -99,7 +99,7 @@ def test_get_1001_albums_seeding_and_threshold(client, db_session, test_user):
     data2 = resp2.json()
     album1_updated = next(a for a in data2["albums"] if a["id"] == 1)
     assert album1_updated["is_completed"] is True
-    assert album1_updated["source"] == "scrobble_85pct"
+    assert album1_updated["source"] == "scrobble_70pct"
     assert data2["completed_count"] >= 1
 
 
