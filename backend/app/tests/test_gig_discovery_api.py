@@ -93,9 +93,9 @@ def setup_db(monkeypatch):
         db.add(BlockedItem(user_id=101, entity_type="artist", name="Blocked Band"))
 
         today = date.today()
-        # Days until upcoming Saturday (0 if today is Saturday)
+        # Days until upcoming Saturday (0 if today is Saturday); on Sunday use today
         days_to_sat = (5 - today.weekday()) % 7
-        sat = today + timedelta(days=days_to_sat)
+        sat = today if today.weekday() == 6 else today + timedelta(days=days_to_sat)
 
         # 1. Festival in Manchester featuring Fontaines D.C. as support/bill act, newly announced
         db.add(
