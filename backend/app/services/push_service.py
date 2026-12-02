@@ -33,6 +33,10 @@ def _deliver(user_id: int, title: str, body: str, url: str) -> None:
     db = SessionLocal()
     try:
         subs = db.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id)).all()
+        if not subs:
+            logger.info("Push skipped: no active subscriptions")
+            return
+        sent = 0
         expired: list[int] = []
         for sub in subs:
             try:
@@ -45,6 +49,7 @@ def _deliver(user_id: int, title: str, body: str, url: str) -> None:
                     vapid_private_key=settings.vapid_private_key,
                     vapid_claims={"sub": settings.vapid_subject},
                 )
+                sent += 1
             except WebPushException as exc:
                 logger.warning("WebPush failed for subscription %s: %s", sub.id, exc)
                 status_code = getattr(getattr(exc, "response", None), "status_code", None)
@@ -56,7 +61,8 @@ def _deliver(user_id: int, title: str, body: str, url: str) -> None:
         if expired:
             db.execute(delete(PushSubscription).where(PushSubscription.id.in_(expired)))
             db.commit()
+        logger.info("Push delivery finished: %d/%d sent", sent, len(subs))
     except Exception:
-        logger.exception("Could not send push notification to user %s", user_id)
+        logger.exception("Could not send push notification")
     finally:
         db.close()

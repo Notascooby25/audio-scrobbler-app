@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.57.2",
+    date: "2026-12-02",
+    changes: [
+      "Recommendations: you now have to pick a friend before sending a recommendation, with a clear prompt and keyboard-accessible friend buttons, plus cleaner artist metadata and validation.",
+      "Push notifications: added safe delivery-count logging in the backend so phone push sends can be verified in server logs.",
+    ],
+  },
+  {
     version: "0.57.1",
     date: "2026-11-27",
     changes: [

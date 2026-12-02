@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Literal
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+NonEmptyStr255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 
 
 class MusicRecommendationCreate(BaseModel):
     receiver_id: int
-    item_type: str = Field(..., max_length=16)  # "track", "album", "artist"
-    title: str = Field(..., max_length=255)
-    artist_name: str = Field(..., max_length=255)
+    item_type: Literal["track", "album", "artist"]
+    title: NonEmptyStr255
+    artist_name: NonEmptyStr255
     album_name: str | None = Field(None, max_length=255)
     image_url: str | None = None
     spotify_uri: str | None = Field(None, max_length=255)

@@ -120,7 +120,12 @@ export default function LibraryRankList({
                                 title: entry.label,
                                 artist:
                                   kind === "artists" ? entry.label : entry.secondary || entry.label,
-                                album: kind === "tracks" ? entry.album_name : entry.label,
+                                album:
+                                  kind === "tracks"
+                                    ? entry.album_name
+                                    : kind === "albums"
+                                      ? entry.label
+                                      : null,
                                 imageUrl: entry.artwork_url,
                                 spotifyUri: entry.spotify_uri,
                                 spotifyTrackId: kind === "tracks" ? entry.spotify_track_id : null,
@@ -256,7 +261,12 @@ export default function LibraryRankList({
                             title: entry.label,
                             artist:
                               kind === "artists" ? entry.label : entry.secondary || entry.label,
-                            album: kind === "tracks" ? entry.album_name : entry.label,
+                            album:
+                              kind === "tracks"
+                                ? entry.album_name
+                                : kind === "albums"
+                                  ? entry.label
+                                  : null,
                             imageUrl: entry.artwork_url,
                             spotifyUri: entry.spotify_uri,
                             spotifyTrackId: kind === "tracks" ? entry.spotify_track_id : null,
