@@ -212,8 +212,9 @@ export default function UserGuideSection() {
         <h4>Where to find them:</h4>
         <p>
           Go to <strong>Settings → Scrobble tab</strong> and scroll down to the bottom tools
-          section. Use the segmented toggle to switch between <strong>Radio / BBC Sounds</strong>{" "}
-          and <strong>YouTube Concerts</strong>.
+          section. Use the segmented toggle to switch between <strong>Radio / BBC Sounds</strong>,{" "}
+          <strong>Live Radio</strong> (Absolute Radio Network, BBC Radio 6 Music, and BBC Radio 1
+          Anthems by UK date and time window), and <strong>YouTube Concerts</strong>.
         </p>
 
         <h4>Using the YouTube Scrobbler:</h4>

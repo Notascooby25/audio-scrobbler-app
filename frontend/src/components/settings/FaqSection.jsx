@@ -674,6 +674,19 @@ const FAQ_DATA = [
     ),
   },
   {
+    id: "live-radio-scrobbler",
+    category: "BBC Sounds & Radio",
+    question: "How do I scrobble Absolute Radio, BBC Radio 6 Music, or BBC Radio 1 Anthems?",
+    answer: (
+      <p>
+        Open <strong>Settings → Scrobble</strong> and choose the <strong>Live Radio</strong> tab.
+        Pick your station (defaulting to Absolute Radio 90s), choose a date and a UK time window
+        (From and To), then click <strong>Fetch Tracklist</strong>. You can untick any songs you
+        missed before scrobbling, and re-submitting the same window will never create duplicates.
+      </p>
+    ),
+  },
+  {
     id: "blocking-vs-deleting",
     category: "Library & Data Maintenance",
     question: "What's the difference between Blocking an artist and Deleting scrobbles?",
