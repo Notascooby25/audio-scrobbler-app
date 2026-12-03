@@ -26,6 +26,7 @@ import HistoryImportPanel from "../components/HistoryImportPanel";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import ScopeCreepTools from "../components/ScopeCreepTools";
 import YouTubeScrobblerTools from "../components/YouTubeScrobblerTools";
+import LiveRadioTools from "../components/LiveRadioTools";
 import UserGuideSection from "../components/settings/UserGuideSection";
 import FaqSection from "../components/settings/FaqSection";
 import DevicePushSection from "../components/settings/DevicePushSection";
@@ -808,7 +809,7 @@ export default function SettingsPage() {
               <div
                 className="segmented-tabs"
                 role="tablist"
-                style={{ marginBottom: "1.25rem", maxWidth: "400px" }}
+                style={{ marginBottom: "1.25rem", maxWidth: "560px" }}
               >
                 <button
                   type="button"
@@ -822,6 +823,15 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={scrobbleToolMode === "live_radio"}
+                  className={scrobbleToolMode === "live_radio" ? "active" : ""}
+                  onClick={() => setScrobbleToolMode("live_radio")}
+                >
+                  Live Radio
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={scrobbleToolMode === "youtube"}
                   className={scrobbleToolMode === "youtube" ? "active" : ""}
                   onClick={() => setScrobbleToolMode("youtube")}
@@ -830,7 +840,9 @@ export default function SettingsPage() {
                 </button>
               </div>
 
-              {scrobbleToolMode === "bbc" ? <ScopeCreepTools /> : <YouTubeScrobblerTools />}
+              {scrobbleToolMode === "bbc" && <ScopeCreepTools />}
+              {scrobbleToolMode === "live_radio" && <LiveRadioTools />}
+              {scrobbleToolMode === "youtube" && <YouTubeScrobblerTools />}
             </div>
           )}
         </div>
