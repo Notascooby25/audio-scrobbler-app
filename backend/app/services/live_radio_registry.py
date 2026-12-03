@@ -20,6 +20,21 @@ class LiveRadioStation:
 
 
 LIVE_RADIO_STATIONS: tuple[LiveRadioStation, ...] = (
+    # BBC Radio
+    LiveRadioStation(
+        slug="bbc_6music",
+        name="BBC Radio 6 Music",
+        group="BBC Radio",
+        provider="bbc",
+        upstream_id="bbc_6music",
+    ),
+    LiveRadioStation(
+        slug="bbc_radio_one_anthems",
+        name="BBC Radio 1 Anthems",
+        group="BBC Radio",
+        provider="bbc",
+        upstream_id="bbc_radio_one_anthems",
+    ),
     # Absolute Radio Network (Bauer / Rayo)
     LiveRadioStation(
         slug="absolute_radio",
@@ -84,21 +99,6 @@ LIVE_RADIO_STATIONS: tuple[LiveRadioStation, ...] = (
         group="Absolute Radio Network",
         provider="absolute",
         upstream_id="abh",
-    ),
-    # BBC Radio
-    LiveRadioStation(
-        slug="bbc_6music",
-        name="BBC Radio 6 Music",
-        group="BBC Radio",
-        provider="bbc",
-        upstream_id="bbc_6music",
-    ),
-    LiveRadioStation(
-        slug="bbc_radio_one_anthems",
-        name="BBC Radio 1 Anthems",
-        group="BBC Radio",
-        provider="bbc",
-        upstream_id="bbc_radio_one_anthems",
     ),
 )
 

@@ -32,10 +32,10 @@ def _reset_cache():
 def test_registry_has_expected_stations_and_default():
     groups = get_grouped_stations()
     assert len(groups) == 2
-    assert groups[0]["group"] == "Absolute Radio Network"
-    assert groups[1]["group"] == "BBC Radio"
+    assert groups[0]["group"] == "BBC Radio"
+    assert groups[1]["group"] == "Absolute Radio Network"
 
-    abs_slugs = [s["slug"] for s in groups[0]["stations"]]
+    abs_slugs = [s["slug"] for s in groups[1]["stations"]]
     assert abs_slugs == [
         "absolute_radio",
         "absolute_80s",

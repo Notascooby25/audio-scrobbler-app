@@ -6,6 +6,13 @@ const DEFAULT_STATION_SLUG = "absolute_90s";
 
 const FALLBACK_GROUPS = [
   {
+    group: "BBC Radio",
+    stations: [
+      { slug: "bbc_6music", name: "BBC Radio 6 Music", is_default: false },
+      { slug: "bbc_radio_one_anthems", name: "BBC Radio 1 Anthems", is_default: false },
+    ],
+  },
+  {
     group: "Absolute Radio Network",
     stations: [
       { slug: "absolute_radio", name: "Absolute Radio", is_default: false },
@@ -21,13 +28,6 @@ const FALLBACK_GROUPS = [
         name: "Absolute Radio Haven't Heard It for Ages",
         is_default: false,
       },
-    ],
-  },
-  {
-    group: "BBC Radio",
-    stations: [
-      { slug: "bbc_6music", name: "BBC Radio 6 Music", is_default: false },
-      { slug: "bbc_radio_one_anthems", name: "BBC Radio 1 Anthems", is_default: false },
     ],
   },
 ];

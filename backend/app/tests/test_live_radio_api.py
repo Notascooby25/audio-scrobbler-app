@@ -74,10 +74,10 @@ def test_list_live_radio_stations():
     data = res.json()
     assert data["default_station_slug"] == "absolute_90s"
     assert len(data["groups"]) == 2
-    assert data["groups"][0]["group"] == "Absolute Radio Network"
-    assert len(data["groups"][0]["stations"]) == 9
-    assert data["groups"][1]["group"] == "BBC Radio"
-    assert [s["slug"] for s in data["groups"][1]["stations"]] == ["bbc_6music", "bbc_radio_one_anthems"]
+    assert data["groups"][0]["group"] == "BBC Radio"
+    assert [s["slug"] for s in data["groups"][0]["stations"]] == ["bbc_6music", "bbc_radio_one_anthems"]
+    assert data["groups"][1]["group"] == "Absolute Radio Network"
+    assert len(data["groups"][1]["stations"]) == 9
 
 
 def test_fetch_live_radio_tracks_success_and_validation():
