@@ -1,7 +1,8 @@
 from __future__ import annotations
-import re
+
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+import re
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -11,6 +12,16 @@ from ..api.deps import get_current_user
 from ..db import get_db
 from ..models import ArtworkCache, FollowedShow, FollowedYouTubeChannel, ListeningEvent, User
 from ..schemas.ingestion import ListeningEventCreate
+from ..schemas.live_radio import (
+    LiveRadioFetchRequest,
+    LiveRadioFetchResponse,
+    LiveRadioScrobbleRequest,
+    LiveRadioScrobbleResponse,
+    LiveRadioStationGroup,
+    LiveRadioStationItem,
+    LiveRadioStationsResponse,
+    LiveRadioTrackItem,
+)
 from ..services.bbc_sounds_service import (
     fetch_bbc_playlist,
     fetch_brand_episodes,
@@ -18,6 +29,17 @@ from ..services.bbc_sounds_service import (
     search_bbc_shows,
 )
 from ..services.ingestion_service import ingest_listening_event
+from ..services.live_radio_adapters import (
+    LiveRadioUpstreamError,
+    clean_query_title,
+    fetch_live_radio_window,
+)
+from ..services.live_radio_registry import (
+    DEFAULT_STATION_SLUG,
+    get_grouped_stations,
+    get_station,
+    parse_london_window,
+)
 from ..services.processed_import_service import deezer_artwork, deezer_search, itunes_artwork
 from ..services.spotify_playlist_service import add_tracks_to_playlist, create_playlist, get_user_playlists
 from ..services.youtube_service import (
@@ -946,6 +968,159 @@ def scrobble_youtube_tracks(
                 db.rollback()
 
     return YouTubeScrobbleResponse(
+        message=f"Scrobbled {scrobbled_count} tracks ({duplicate_count} duplicates skipped).",
+        scrobbled_count=scrobbled_count,
+        duplicate_count=duplicate_count,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Live Radio Time-Window Scrobbler Endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.get("/live-radio/stations", response_model=LiveRadioStationsResponse)
+def list_live_radio_stations(
+    current_user: User = Depends(get_current_user),
+):
+    groups = [
+        LiveRadioStationGroup(
+            group=g["group"],
+            stations=[LiveRadioStationItem(**s) for s in g["stations"]],
+        )
+        for g in get_grouped_stations()
+    ]
+    return LiveRadioStationsResponse(
+        default_station_slug=DEFAULT_STATION_SLUG,
+        groups=groups,
+    )
+
+
+@router.post("/live-radio/fetch", response_model=LiveRadioFetchResponse)
+def fetch_live_radio_tracks(
+    req: LiveRadioFetchRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        station = get_station(req.station_slug)
+        start_local, end_local, start_utc, end_utc = parse_london_window(
+            req.date,
+            req.start_time,
+            req.end_time,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    try:
+        result = fetch_live_radio_window(
+            station=station,
+            window_start_local=start_local,
+            window_end_local=end_local,
+            window_start_utc=start_utc,
+            window_end_utc=end_utc,
+        )
+    except LiveRadioUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    return LiveRadioFetchResponse(
+        station_slug=station.slug,
+        station_name=station.name,
+        window_start_utc=result.window_start_utc,
+        window_end_utc=result.window_end_utc,
+        tracks=[
+            LiveRadioTrackItem(
+                segment_id=t.segment_id,
+                artist=t.artist,
+                title=t.title,
+                album=t.album,
+                played_at=t.played_at,
+                duration_seconds=t.duration_seconds,
+                artwork_url=t.artwork_url,
+                spotify_uri=t.spotify_uri,
+                station_slug=t.station_slug,
+                station_name=t.station_name,
+                timestamp_estimated=t.timestamp_estimated,
+                show_title=t.show_title,
+            )
+            for t in result.tracks
+        ],
+        warnings=result.warnings,
+    )
+
+
+@router.post("/live-radio/scrobble", response_model=LiveRadioScrobbleResponse)
+def scrobble_live_radio_tracks(
+    req: LiveRadioScrobbleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        station = get_station(req.station_slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not req.tracks:
+        raise HTTPException(status_code=400, detail="No tracks provided to scrobble.")
+
+    scrobbled_count = 0
+    duplicate_count = 0
+
+    for track in req.tracks:
+        played_at = (
+            track.played_at.astimezone(timezone.utc)
+            if track.played_at.tzinfo is not None
+            else track.played_at.replace(tzinfo=timezone.utc)
+        )
+        canonical_play_id = f"radio_{station.slug}_{int(played_at.timestamp())}_{track.segment_id}"
+        clean_artist = track.artist.strip().lower()
+        clean_title_lower = track.title.strip().lower()
+        track_id = track.spotify_uri or f"radio:{station.slug}:{clean_artist}:{clean_title_lower}"
+        duration_ms = (track.duration_seconds * 1000) if track.duration_seconds else None
+        artwork = track.artwork_url or resolve_artwork(
+            track.artist,
+            clean_query_title(track.title),
+            db,
+            track_id,
+        )
+        raw_metadata = {
+            "station_slug": station.slug,
+            "station_name": station.name,
+            "show_title": track.show_title,
+            "timestamp_estimated": track.timestamp_estimated,
+        }
+
+        event_create = ListeningEventCreate(
+            track_id=track_id,
+            track_name=track.title,
+            artist_name=track.artist,
+            album_name=track.album,
+            artwork_url=artwork,
+            played_at=played_at,
+            duration_ms=duration_ms,
+            source="live_radio",
+            play_id=canonical_play_id,
+            raw_metadata=raw_metadata,
+        )
+
+        res = ingest_listening_event(db, current_user.id, event_create)
+        if res.duplicate:
+            duplicate_count += 1
+        else:
+            scrobbled_count += 1
+
+        if artwork:
+            try:
+                db.query(ListeningEvent).filter(
+                    ListeningEvent.user_id == current_user.id,
+                    ListeningEvent.source == "live_radio",
+                    ListeningEvent.track_id == track_id,
+                    ListeningEvent.artwork_url.is_(None),
+                ).update({"artwork_url": artwork}, synchronize_session=False)
+                db.commit()
+            except Exception:
+                db.rollback()
+
+    return LiveRadioScrobbleResponse(
         message=f"Scrobbled {scrobbled_count} tracks ({duplicate_count} duplicates skipped).",
         scrobbled_count=scrobbled_count,
         duplicate_count=duplicate_count,
