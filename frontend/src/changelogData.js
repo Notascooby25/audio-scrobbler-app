@@ -3,8 +3,16 @@ export const CHANGELOG = [
     version: "0.58.0",
     date: "2026-12-03",
     changes: [
-      "Live Radio Scrobbler: added a new Live Radio tab under Settings → Scrobble so you can fetch and scrobble what played on Absolute Radio (defaulting to Absolute Radio 90s, plus Absolute Radio, 80s, 00s, 10s, 20s, Classic Rock, Indie Disco, and Haven't Heard It for Ages), BBC Radio 6 Music, and BBC Radio 1 Anthems for any UK date and time window.",
+      "Live Radio Scrobbler: added a new Live Radio tab under Settings → Scrobble so you can fetch and scrobble what played on BBC Radio 6 Music, BBC Radio 1 Anthems, and Absolute Radio (defaulting to Absolute Radio 90s, plus Absolute Radio, 80s, 00s, 10s, 20s, Classic Rock, Indie Disco, and Haven't Heard It for Ages) for any UK date and time window.",
       "Review the tracklist before scrobbling with select/deselect controls, automatic duplicate protection, estimated-time badges where BBC programme tracklists lack per-song offsets, and optional Spotify playlist export for matched BBC tracks.",
+    ],
+  },
+  {
+    version: "0.57.2",
+    date: "2026-12-02",
+    changes: [
+      "Recommendations: you now have to pick a friend before sending a recommendation, with a clear prompt and keyboard-accessible friend buttons, plus cleaner artist metadata and validation.",
+      "Push notifications: added safe delivery-count logging in the backend so phone push sends can be verified in server logs.",
     ],
   },
   {

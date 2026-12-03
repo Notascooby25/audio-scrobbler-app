@@ -127,4 +127,43 @@ describe("RecommendModal", () => {
       });
     });
   });
+
+  it("requires selecting a friend before sending and shows inline hint", async () => {
+    vi.spyOn(api, "fetchFollowing").mockResolvedValue({
+      results: [{ id: 2, display_name: "Bob", username: "bob" }],
+    });
+    const sendSpy = vi.spyOn(api, "sendRecommendation").mockResolvedValue({ id: 12 });
+    const onClose = vi.fn();
+
+    render(<RecommendModal token="test-token" item={item} onClose={onClose} />);
+
+    const bobRadio = await screen.findByRole("radio", { name: "Bob" });
+    expect(bobRadio).toHaveAttribute("aria-checked", "false");
+
+    const sendBtn = screen.getByRole("button", { name: /Send Recommendation/i });
+    expect(sendBtn).toBeDisabled();
+    expect(screen.getByText("Select a friend above to send.")).toBeInTheDocument();
+
+    // Even if form submit is triggered directly, it blocks sending and shows an error
+    fireEvent.submit(sendBtn.closest("form"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please select a friend first");
+    expect(sendSpy).not.toHaveBeenCalled();
+
+    // Selecting Bob clears the error/hint and enables Send
+    fireEvent.click(bobRadio);
+    expect(bobRadio).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText("Select a friend above to send.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(sendBtn).not.toBeDisabled();
+  });
+
+  it("closes on Escape key", async () => {
+    vi.spyOn(api, "fetchFollowing").mockResolvedValue({ results: [] });
+    const onClose = vi.fn();
+
+    render(<RecommendModal token="test-token" item={item} onClose={onClose} />);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

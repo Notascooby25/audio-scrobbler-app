@@ -28,9 +28,26 @@ export default function RecommendModal({ token, item, onClose }) {
     };
   }, [token]);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const itemTitle = String(item?.title || "").trim();
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedUserId) return;
+    if (!selectedUserId) {
+      setError("Please select a friend first");
+      return;
+    }
+    if (!itemTitle) {
+      setError("Cannot send a recommendation without a title");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -45,9 +62,11 @@ export default function RecommendModal({ token, item, onClose }) {
         payload: {
           receiver_id: Number(selectedUserId),
           item_type: itemType,
-          title: String(item.title || "").slice(0, 255),
-          artist_name: String(item.artist || item.title || "").slice(0, 255),
-          album_name: item.album ? String(item.album).slice(0, 255) : null,
+          title: itemTitle.slice(0, 255),
+          artist_name: String(item.artist || itemTitle)
+            .trim()
+            .slice(0, 255),
+          album_name: item.album ? String(item.album).trim().slice(0, 255) : null,
           image_url: item.imageUrl || null,
           spotify_uri: spotifyUri,
           spotify_url: spotifyUrl,
@@ -113,6 +132,7 @@ export default function RecommendModal({ token, item, onClose }) {
 
         {error && (
           <div
+            role="alert"
             style={{
               color: "var(--color-danger, #d32f2f)",
               background: "var(--color-danger-soft, #fde8e8)",
@@ -137,6 +157,7 @@ export default function RecommendModal({ token, item, onClose }) {
         ) : (
           <form onSubmit={handleSubmit}>
             <label
+              id="recommend-choose-friend-label"
               style={{
                 display: "block",
                 fontSize: "0.85rem",
@@ -148,6 +169,8 @@ export default function RecommendModal({ token, item, onClose }) {
               Choose a friend:
             </label>
             <div
+              role="radiogroup"
+              aria-labelledby="recommend-choose-friend-label"
               style={{
                 maxHeight: "150px",
                 overflowY: "auto",
@@ -160,29 +183,46 @@ export default function RecommendModal({ token, item, onClose }) {
               {following.map((u) => {
                 const isSelected = selectedUserId === u.id;
                 return (
-                  <div
+                  <button
                     key={u.id}
-                    onClick={() => setSelectedUserId(u.id)}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setSelectedUserId(u.id);
+                      if (error) setError(null);
+                    }}
                     style={{
+                      width: "100%",
+                      textAlign: "left",
+                      border: "none",
+                      borderBottom: "1px solid var(--color-border-subtle, #eee)",
                       padding: "10px 12px",
                       cursor: "pointer",
                       background: isSelected
                         ? "var(--color-accent-soft, rgba(0, 102, 255, 0.1))"
                         : "transparent",
-                      borderBottom: "1px solid var(--color-border-subtle, #eee)",
                       color: "var(--color-ink)",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
+                      textTransform: "none",
+                      fontFamily: "inherit",
+                      fontSize: "inherit",
                     }}
                   >
                     <span style={{ fontWeight: isSelected ? 600 : 400, color: "var(--color-ink)" }}>
                       {u.display_name || u.username}
                     </span>
                     {isSelected && (
-                      <span style={{ color: "var(--color-primary)", fontWeight: 700 }}>✓</span>
+                      <span
+                        aria-hidden="true"
+                        style={{ color: "var(--color-primary)", fontWeight: 700 }}
+                      >
+                        ✓
+                      </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -214,12 +254,24 @@ export default function RecommendModal({ token, item, onClose }) {
                 background: "var(--color-canvas)",
                 color: "var(--color-ink)",
                 border: "1px solid var(--color-border)",
-                marginBottom: "16px",
+                marginBottom: "12px",
                 resize: "vertical",
                 fontSize: "0.9rem",
                 fontFamily: "inherit",
               }}
             />
+
+            {!selectedUserId && (
+              <p
+                style={{
+                  fontSize: "0.82rem",
+                  color: "var(--color-muted)",
+                  margin: "0 0 12px",
+                }}
+              >
+                Select a friend above to send.
+              </p>
+            )}
 
             <div className="modal-actions" style={{ marginTop: 0 }}>
               <button type="button" onClick={onClose} className="modal-cancel-button">
@@ -227,7 +279,7 @@ export default function RecommendModal({ token, item, onClose }) {
               </button>
               <button
                 type="submit"
-                disabled={!selectedUserId || submitting}
+                disabled={!selectedUserId || submitting || !itemTitle}
                 className="button button-primary"
                 style={{ textTransform: "none" }}
               >

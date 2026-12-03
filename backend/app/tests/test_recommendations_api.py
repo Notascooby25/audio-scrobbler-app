@@ -187,3 +187,38 @@ def test_create_recommendation_also_sends_a_phone_push():
 
     assert resp.status_code == 201
     push.assert_called_once_with(u2_id, "Music Recommendation", "Alice recommended Glasgow by The Snuts", "/play")
+
+
+def test_create_recommendation_rejects_invalid_item_type_and_empty_fields():
+    db = TestingSession()
+    u1 = User(spotify_user_id="v1", username="v1", display_name="Alice", refresh_token_cipher="c", is_active=True)
+    u2 = User(spotify_user_id="v2", username="v2", display_name="Bob", refresh_token_cipher="c", is_active=True)
+    db.add_all([u1, u2])
+    db.commit()
+    db.refresh(u1)
+    db.refresh(u2)
+    db.add(Follow(follower_id=u1.id, followee_id=u2.id))
+    db.commit()
+    u2_id = u2.id
+    db.refresh(u1)
+    db.close()
+    app.dependency_overrides[get_current_user] = lambda: u1
+
+    bad_type = client.post(
+        "/recommendations",
+        json={"receiver_id": u2_id, "item_type": "playlist", "title": "Mix", "artist_name": "Various"},
+    )
+    assert bad_type.status_code == 422
+
+    blank_title = client.post(
+        "/recommendations",
+        json={"receiver_id": u2_id, "item_type": "track", "title": "   ", "artist_name": "The Snuts"},
+    )
+    assert blank_title.status_code == 422
+
+    blank_artist = client.post(
+        "/recommendations",
+        json={"receiver_id": u2_id, "item_type": "track", "title": "Glasgow", "artist_name": ""},
+    )
+    assert blank_artist.status_code == 422
+
