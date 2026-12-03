@@ -809,13 +809,13 @@ export default function SettingsPage() {
               <div
                 className="segmented-tabs"
                 role="tablist"
-                style={{ marginBottom: "1.25rem", maxWidth: "560px" }}
+                style={{ marginBottom: "1.25rem", maxWidth: "100%" }}
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={scrobbleToolMode === "bbc"}
-                  className={scrobbleToolMode === "bbc" ? "active" : ""}
+                  className={scrobbleToolMode === "bbc" ? "segmented-tab active" : "segmented-tab"}
                   onClick={() => setScrobbleToolMode("bbc")}
                 >
                   Radio / BBC Sounds
@@ -824,7 +824,9 @@ export default function SettingsPage() {
                   type="button"
                   role="tab"
                   aria-selected={scrobbleToolMode === "live_radio"}
-                  className={scrobbleToolMode === "live_radio" ? "active" : ""}
+                  className={
+                    scrobbleToolMode === "live_radio" ? "segmented-tab active" : "segmented-tab"
+                  }
                   onClick={() => setScrobbleToolMode("live_radio")}
                 >
                   Live Radio
@@ -833,7 +835,9 @@ export default function SettingsPage() {
                   type="button"
                   role="tab"
                   aria-selected={scrobbleToolMode === "youtube"}
-                  className={scrobbleToolMode === "youtube" ? "active" : ""}
+                  className={
+                    scrobbleToolMode === "youtube" ? "segmented-tab active" : "segmented-tab"
+                  }
                   onClick={() => setScrobbleToolMode("youtube")}
                 >
                   YouTube Concerts

@@ -308,28 +308,28 @@ export default function LiveRadioTools() {
           </select>
         </div>
 
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label htmlFor="live-radio-date" className="form-label">
+            Date
+          </label>
+          <input
+            id="live-radio-date"
+            type="date"
+            className="form-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            disabled={fetching || actionLoading}
+            style={{ width: "100%" }}
+          />
+        </div>
+
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+            gridTemplateColumns: "1fr 1fr",
             gap: "0.75rem",
           }}
         >
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label htmlFor="live-radio-date" className="form-label">
-              Date
-            </label>
-            <input
-              id="live-radio-date"
-              type="date"
-              className="form-input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={fetching || actionLoading}
-              style={{ width: "100%" }}
-            />
-          </div>
-
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label htmlFor="live-radio-start" className="form-label">
               From (UK Time)
