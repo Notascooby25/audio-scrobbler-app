@@ -1193,6 +1193,7 @@
   margin-bottom: 24px;
 }
 
+[data-skin="timeline"] .scrobble-day h2,
 [data-skin="timeline"] .scrobble-day h3 {
   font-family: var(--font-display) !important;
   font-size: 15px !important;
@@ -2519,6 +2520,7 @@
   margin-bottom: 0 !important;
 }
 
+[data-skin="timeline"] .connect-source-card h2,
 [data-skin="timeline"] .connect-source-card h3,
 [data-skin="timeline"] .connect-source-card h4,
 [data-skin="timeline"] .connect-handoff-card h3 {

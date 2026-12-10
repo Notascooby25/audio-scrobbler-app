@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export default function DiscoverSettingsModal({
   isOpen,
@@ -15,6 +16,12 @@ export default function DiscoverSettingsModal({
   const [includeSeenLive, setIncludeSeenLive] = useState(
     initialFilters?.include_seen_live !== false
   );
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(isOpen),
+    onClose,
+    disabled: Boolean(isSaving),
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -24,15 +31,6 @@ export default function DiscoverSettingsModal({
     setMonths(String(initialFilters?.my_artists_months ?? 12));
     setIncludeSeenLive(initialFilters?.include_seen_live !== false);
   }, [isOpen, initialFilters]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -50,10 +48,12 @@ export default function DiscoverSettingsModal({
   return (
     <div className="modal-backdrop">
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="discover-criteria-title"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <h3 id="discover-criteria-title">My Artists criteria</h3>

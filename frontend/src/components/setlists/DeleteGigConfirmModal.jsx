@@ -1,7 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export default function DeleteGigConfirmModal({ isOpen, onClose, gig, onConfirm, isDeleting }) {
   const [includeSupportActs, setIncludeSupportActs] = useState(true);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(isOpen && gig),
+    onClose,
+    disabled: Boolean(isDeleting),
+  });
 
   if (!isOpen || !gig) return null;
 
@@ -13,10 +20,12 @@ export default function DeleteGigConfirmModal({ isOpen, onClose, gig, onConfirm,
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-gig-title"
+        tabIndex={-1}
       >
         <h3 id="delete-gig-title" className="modal-title">
           Delete Attended Gig

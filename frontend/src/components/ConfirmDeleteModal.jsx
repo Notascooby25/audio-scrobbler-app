@@ -1,60 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
+import { useDialogAccessibility } from "./ModalDialog";
 
 export default function ConfirmDeleteModal({
   isOpen,
-  title = 'Confirm Deletion',
+  title = "Confirm Deletion",
   description,
-  warningText = 'This action is permanent and cannot be undone.',
-  confirmWord = 'DELETE',
-  confirmButtonText = 'Delete permanently',
+  warningText = "This action is permanent and cannot be undone.",
+  confirmWord = "DELETE",
+  confirmButtonText = "Delete permanently",
   isBusy = false,
   onConfirm,
   onCancel,
 }) {
-  const [typedInput, setTypedInput] = useState('')
-  const inputRef = useRef(null)
-  const modalRef = useRef(null)
+  const [typedInput, setTypedInput] = useState("");
+  const inputRef = useRef(null);
+  const modalRef = useRef(null);
+  useDialogAccessibility(modalRef, {
+    isOpen: Boolean(isOpen),
+    onClose: onCancel,
+    disabled: isBusy,
+  });
 
   useEffect(() => {
     if (isOpen) {
-      setTypedInput('')
-      const timer = setTimeout(() => inputRef.current?.focus(), 50)
-      return () => clearTimeout(timer)
+      setTypedInput("");
+      const timer = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(timer);
     }
-  }, [isOpen])
+  }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return undefined
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCancel?.()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onCancel])
-
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   const isMatched = confirmWord
     ? typedInput.trim().toUpperCase() === confirmWord.toUpperCase()
-    : true
+    : true;
 
   const handleSubmit = (event) => {
-    event.preventDefault()
+    event.preventDefault();
     if (isMatched && !isBusy) {
-      onConfirm?.()
+      onConfirm?.();
     }
-  }
+  };
 
   return (
     <div
       className="modal-backdrop"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isBusy) onCancel?.()
+        if (e.target === e.currentTarget && !isBusy) onCancel?.();
       }}
     >
       <div
@@ -64,6 +56,7 @@ export default function ConfirmDeleteModal({
         aria-labelledby="confirm-delete-title"
         aria-describedby="confirm-delete-desc"
         ref={modalRef}
+        tabIndex={-1}
       >
         <h3 id="confirm-delete-title" className="modal-title">
           {title}
@@ -76,7 +69,7 @@ export default function ConfirmDeleteModal({
         )}
 
         {warningText && (
-          <p className="notice notice-warning" style={{ marginBottom: '1rem' }}>
+          <p className="notice notice-warning" style={{ marginBottom: "1rem" }}>
             {warningText}
           </p>
         )}
@@ -115,12 +108,11 @@ export default function ConfirmDeleteModal({
               className="danger-button modal-confirm-button"
               disabled={!isMatched || isBusy}
             >
-              {isBusy ? 'Deleting...' : confirmButtonText}
+              {isBusy ? "Deleting..." : confirmButtonText}
             </button>
           </div>
         </form>
       </div>
     </div>
-  )
+  );
 }
-

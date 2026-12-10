@@ -9,11 +9,14 @@ import WrappedBanner from "./wrapped/WrappedBanner";
 export default function Layout() {
   return (
     <main className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <OfflineBanner />
       <UpdateBanner />
       <WrappedBanner />
       <Slot name="appNav" fallback={<HeaderNav />} />
-      <div className="app-content">
+      <div id="main-content" className="app-content" tabIndex={-1}>
         <Outlet />
       </div>
       <Footer />

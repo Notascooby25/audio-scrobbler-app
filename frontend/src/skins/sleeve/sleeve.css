@@ -1003,6 +1003,7 @@
   margin-bottom: 28px;
 }
 
+[data-skin="sleeve"] .scrobble-day h2,
 [data-skin="sleeve"] .scrobble-day h3 {
   font-family: var(--font-display, "Young Serif", serif) !important;
   font-size: 20px !important;
@@ -2786,6 +2787,7 @@
   margin-bottom: 16px !important;
 }
 
+[data-skin="sleeve"] .connect-source-card h2,
 [data-skin="sleeve"] .connect-source-card h3,
 [data-skin="sleeve"] .connect-source-card h4,
 [data-skin="sleeve"] .connect-handoff-card h3 {

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { alreadyLoggedInfo, updateConcert } from "../../api/setlists";
+import { useDialogAccessibility } from "../ModalDialog";
 import AlreadyLoggedModal from "./AlreadyLoggedModal";
 
 /** Corrects a logged gig's details; its scrobbles move with it. */
@@ -17,6 +18,12 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateInfo, setDuplicateInfo] = useState(null);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: !duplicateInfo,
+    onClose,
+    disabled: isSubmitting,
+  });
 
   const handleSubmit = async (e, allowDuplicate = false) => {
     e?.preventDefault();
@@ -56,10 +63,12 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
   return (
     <div className="modal-backdrop">
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-gig-title"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <div>

@@ -1,21 +1,11 @@
-import { useEffect } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { CHANGELOG } from "../changelogData";
+import { useDialogAccessibility } from "./ModalDialog";
 
 export default function WhatsNewModal({ isOpen, onClose }) {
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose?.();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, { isOpen: Boolean(isOpen), onClose });
 
   if (!isOpen) return null;
 
@@ -35,10 +25,12 @@ export default function WhatsNewModal({ isOpen, onClose }) {
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog whats-new-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
+        tabIndex={-1}
       >
         <div className="whats-new-header">
           <div className="whats-new-title-group">
