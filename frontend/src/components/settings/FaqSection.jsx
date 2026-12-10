@@ -897,16 +897,24 @@ const FAQ_DATA = [
           At the top, choose <strong>My Artists</strong> (shows by artists you listen to, with an
           optional country), <strong>Local Radar</strong> (everything on within a number of miles of
           your home city, which you set in <em>Settings → General</em>), or{" "}
-          <strong>National</strong> (upcoming UK shows across major touring cities — tick as many
-          cities as you like, such as Birmingham and Oxford, or leave them all unticked for the
-          whole UK). Both Local Radar and National let you tick <em>Only gigs by my artists</em>.
-          Open <strong>Filters</strong> to narrow by <em>When</em> (Any time, This weekend, Next 7
-          days, Next 30 days) and to show only <em>Newly announced</em> gigs or only ones you marked{" "}
-          <em>Interested</em>.
+          <strong>National</strong> (upcoming UK shows across major touring cities — open the{" "}
+          <em>UK cities</em> picker to tick as many cities as you like, such as Birmingham and
+          Oxford, or leave them all unticked for the whole UK). Both Local Radar and National let
+          you tick <em>Only gigs by my artists</em>, and the <em>When</em> chips narrow to Any time,
+          This weekend, Next 7 days, or Next 30 days.
         </p>
         <p>
-          Tap <em>I&apos;m interested</em> on a gig to put it on your shortlist. The Interested
-          filter shows that shortlist wherever the gigs are. <em>+ I&apos;m going</em> logs the gig.
+          Open the <strong>Filters</strong> button (top right) for <em>New this week only</em>{" "}
+          (newly announced gigs), <em>Shortlist only (Interested)</em>, <em>Venue scale</em> (All,
+          Major touring rooms only, or Grassroots venues only), and the <em>Within music</em>{" "}
+          switches. Tribute acts, covers bands, open mic and jam nights, and classical concerts are
+          hidden by default so the list stays focused on original live music — turn any switch on
+          whenever you want to include them.
+        </p>
+        <p>
+          Tap <em>I&apos;m interested</em> on a gig to put it on your shortlist. The Shortlist
+          switch shows your starred gigs wherever they are (even if hidden by scale or music-type
+          filters). <em>+ I&apos;m going</em> logs the gig.
         </p>
         <p>
           <strong>Artist criteria</strong> decides which artists count as yours: your top 50, 100 or

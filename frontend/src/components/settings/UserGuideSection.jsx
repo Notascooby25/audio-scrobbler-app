@@ -432,14 +432,18 @@ export default function UserGuideSection() {
             rooms come from Gigstamp and grassroots/local UK events come from Skiddle) for your
             regularly played or seen-live artists (<em>My Artists</em>), switch to{" "}
             <em>Local Radar</em> to browse shows within a mile radius of your saved{" "}
-            <em>Home city</em>, or choose <em>National</em> to browse upcoming UK shows and tick
-            specific cities such as Birmingham and Oxford (both Local Radar and National have an{" "}
-            <em>Only gigs by my artists</em> tick box). Pick <em>When</em> (any time, this weekend,
-            next 7 or 30 days) and optionally <em>Only</em> newly announced or interested gigs.{" "}
-            <em>Artist criteria</em> lets you choose between your Top N artists or artists you
-            played at least X times in the last Y months. When you change the filters,{" "}
-            <em>Save these as my default</em> appears so they are remembered. On a phone the filters
-            fold behind a <em>Filters</em> button. Mark gigs with{" "}
+            <em>Home city</em>, or choose <em>National</em> to browse upcoming UK shows and pick
+            specific cities (such as Birmingham and Oxford) from the collapsible <em>UK cities</em>{" "}
+            picker (both Local Radar and National have an <em>Only gigs by my artists</em> tick
+            box). Open the <strong>Filters</strong> button at the top right to filter by{" "}
+            <em>New this week only</em>, <em>Shortlist only (Interested)</em>, <em>Venue scale</em>{" "}
+            (All, Major, or Grassroots), and <em>Within music</em> toggles (tribute acts, covers
+            bands, open mic and jam nights, and classical concerts are hidden by default so the list
+            stays focused on original live music, and can be switched on individually). Pick{" "}
+            <em>When</em> (any time, this weekend, next 7 or 30 days) and use{" "}
+            <em>Artist criteria</em> to choose between your Top N artists or artists you played at
+            least X times in the last Y months. When you change the filters,{" "}
+            <em>Save these as my default</em> appears so they are remembered. Mark gigs with{" "}
             <strong>I&apos;m interested</strong> or <strong>+ I&apos;m going</strong>, and tap{" "}
             <em>What do the labels mean?</em> for a key to the badges. A <em>Check line-up</em>{" "}
             label means one of your artists is named in the event title but not in the listed

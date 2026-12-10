@@ -102,6 +102,20 @@ def test_parse_event_with_artists_maps_every_field():
     assert parsed["event_date"] == date(2026, 11, 26)
     assert parsed["is_cancelled"] is False
     assert parsed["onsale_start_at"] is None
+    assert parsed["scale"] == "grassroots"
+    assert parsed["category"] == "original"
+
+
+def test_parse_skiddle_event_classifies_tribute_from_description():
+    raw = dict(
+        _by_id("43160194"),
+        eventname="Definitely Oasis",
+        description="The UK's No.1 Oasis tribute band live in Coventry",
+    )
+    parsed = parse_skiddle_event(raw)
+    assert parsed is not None
+    assert parsed["scale"] == "grassroots"
+    assert parsed["category"] == "tribute"
 
 
 def test_parse_event_uses_the_link_exactly_as_given():

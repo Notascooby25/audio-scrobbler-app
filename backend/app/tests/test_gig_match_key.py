@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.services.gig_discovery_text import match_key
+from backend.app.services.gig_discovery_text import classify_gig_category, match_key
 
 
 @pytest.mark.parametrize(
@@ -45,3 +45,28 @@ def test_a_bare_the_is_kept_and_empty_input_is_empty():
 
 def test_punctuation_only_names_do_not_collapse_into_each_other():
     assert match_key("!!!") == ""
+
+
+@pytest.mark.parametrize(
+    "title, description, genres, expected",
+    [
+        ("Pure Queen - Tribute to Queen", "", None, "tribute"),
+        ("Definitely Oasis", "The UK's leading Oasis tribute band live on stage", None, "tribute"),
+        ("Caroline Lowe as Amy Winehouse", "", None, "tribute"),
+        ("The Music of Hans Zimmer", "", None, "tribute"),
+        ("Sunday Open Mic Night", "", None, "open_mic"),
+        ("Thursday Jam Session", "Bring your acoustic guitar for our open-mic jam", None, "open_mic"),
+        ("Irish Folk Session", "", None, "open_mic"),
+        ("Electric Covers Band", "", None, "covers"),
+        ("80s Hits Party", "Playing all the biggest classics from the 80s", None, "covers"),
+        ("Candlelight: Vivaldi's Four Seasons", "", None, "classical"),
+        ("City of Birmingham Symphony Orchestra", "", None, "classical"),
+        ("Evening Recital", "", ["Classical"], "classical"),
+        ("The Feeling", "Playing their new album live", ["Indie"], "original"),
+        ("Fontaines D.C.", "Romance UK Tour", ["Post-Punk"], "original"),
+    ],
+)
+def test_classify_gig_category_identifies_music_types(
+    title: str, description: str, genres: list[str] | None, expected: str
+):
+    assert classify_gig_category(title, description=description, genres=genres) == expected

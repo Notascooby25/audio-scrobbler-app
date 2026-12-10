@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    version: "0.62.0",
+    date: "2026-12-10",
+    changes: [
+      "Gigs → Discover: reworked the filter bar with a compact Filters popover (with an active count badge) featuring a Venue scale switch (All / Major / Grassroots), New this week only, Shortlist only, and Within music toggles.",
+      "Tribute acts, covers bands, open mic and jam nights, and classical concerts are now hidden by default to keep your gig list focused on original live music — flip any switch on in Filters whenever you want to include them.",
+      "National mode's UK city checkboxes now fold neatly inside a collapsible UK cities picker, and out-of-centre arenas such as NEC Birmingham now group cleanly under Birmingham.",
+    ],
+  },
+  {
     version: "0.61.0",
     date: "2026-12-10",
     changes: [

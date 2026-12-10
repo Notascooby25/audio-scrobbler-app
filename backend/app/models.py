@@ -551,6 +551,12 @@ class DiscoveredGig(Base):
     source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_cancelled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    scale: Mapped[str] = mapped_column(
+        String(24), index=True, nullable=False, default="grassroots", server_default="grassroots"
+    )
+    category: Mapped[str] = mapped_column(
+        String(32), index=True, nullable=False, default="original", server_default="original"
+    )
 
 
 class DiscoveredGigInterest(Base):

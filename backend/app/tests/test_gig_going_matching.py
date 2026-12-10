@@ -76,8 +76,8 @@ def _attended(db: Session, user: User, artist: str, day: date = GIG_DAY, sid: st
     return row
 
 
-def _items(db: Session, user: User) -> list[dict[str, Any]]:
-    return query_discovered_gigs(db, user.id, scope="local", radius_miles=100)["items"]
+def _items(db: Session, user: User, **kw: Any) -> list[dict[str, Any]]:
+    return query_discovered_gigs(db, user.id, scope="local", radius_miles=100, **kw)["items"]
 
 
 def test_curly_apostrophe_gig_is_recognised_as_going(db: Session, user: User):
@@ -113,7 +113,7 @@ def test_tribute_nights_and_short_names_are_not_matched_by_title(db: Session, us
     _gig(db, "Yes We Can Quiz Night", ext="g2")
     _attended(db, user, "Michael Jackson", sid="sf2")
     _gig(db, "MAN IN THE MIRROR - Tribute To Michael Jackson", ext="g3")
-    assert [i["already_going"] for i in _items(db, user)] == [False, False]
+    assert [i["already_going"] for i in _items(db, user, include_tributes=True)] == [False, False]
 
 
 def test_seen_live_and_your_artist_badges_ignore_punctuation(db: Session, user: User):

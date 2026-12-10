@@ -24,7 +24,7 @@ from .gig_discovery_sync_service import (
     get_user_discovery_artists,
     merge_discovery_filters,
 )
-from .gig_discovery_text import canonical_artist_key, match_key
+from .gig_discovery_text import canonical_artist_key, classify_gig_category, match_key
 
 logger = logging.getLogger(__name__)
 
@@ -250,6 +250,9 @@ def _collect_available_uk_cities(all_upcoming: list[DiscoveredGig], selected_cit
     return sorted(display_by_key.values(), key=lambda name: name.lower())
 
 
+_VALID_SCALES = frozenset({"all", "major", "grassroots"})
+
+
 def query_discovered_gigs(
     db: Session,
     user_id: int,
@@ -262,6 +265,11 @@ def query_discovered_gigs(
     cities: str | list[str] | None = None,
     only_new: bool | None = None,
     only_interested: bool | None = None,
+    scale: str | None = None,
+    include_open_mic: bool | None = None,
+    include_covers: bool | None = None,
+    include_classical: bool | None = None,
+    include_tributes: bool | None = None,
 ) -> dict[str, Any]:
     prefs = db.scalar(select(UserPreferences).where(UserPreferences.user_id == user_id))
     saved_radius = int(prefs.local_gig_radius_miles if prefs and prefs.local_gig_radius_miles else 10)
@@ -281,6 +289,22 @@ def query_discovered_gigs(
     effective_only_new = bool(only_new) if only_new is not None else bool(saved_filters.get("only_new", False))
     effective_only_interested = (
         bool(only_interested) if only_interested is not None else bool(saved_filters.get("only_interested", False))
+    )
+    raw_scale = str(scale if scale is not None else saved_filters.get("scale") or "all").strip().lower()
+    effective_scale = raw_scale if raw_scale in _VALID_SCALES else "all"
+    effective_include_open_mic = (
+        bool(include_open_mic) if include_open_mic is not None else bool(saved_filters.get("include_open_mic", False))
+    )
+    effective_include_covers = (
+        bool(include_covers) if include_covers is not None else bool(saved_filters.get("include_covers", False))
+    )
+    effective_include_classical = (
+        bool(include_classical)
+        if include_classical is not None
+        else bool(saved_filters.get("include_classical", False))
+    )
+    effective_include_tributes = (
+        bool(include_tributes) if include_tributes is not None else bool(saved_filters.get("include_tributes", False))
     )
     # Older saved settings and clients used date_window for these two; keep them working.
     if effective_window == "newly_announced":
@@ -406,6 +430,22 @@ def query_discovered_gigs(
             if effective_country and gig.country_code.upper() != effective_country:
                 continue
 
+        gig_scale = (gig.scale or "grassroots").strip().lower()
+        gig_category = (gig.category or "original").strip().lower()
+        if gig_category == "original":
+            gig_category = classify_gig_category(gig.event_name)
+        if not effective_only_interested:
+            if effective_scale in ("major", "grassroots") and gig_scale != effective_scale:
+                continue
+            if gig_category == "open_mic" and not effective_include_open_mic:
+                continue
+            if gig_category == "covers" and not effective_include_covers:
+                continue
+            if gig_category == "classical" and not effective_include_classical:
+                continue
+            if gig_category == "tribute" and not effective_include_tributes:
+                continue
+
         if effective_window == "weekend":
             if not (weekend_start <= gig.event_date <= weekend_end):
                 continue
@@ -450,6 +490,8 @@ def query_discovered_gigs(
                 "is_interested": is_interested,
                 "already_going": already_concert_id is not None,
                 "concert_id": already_concert_id,
+                "scale": gig_scale,
+                "category": gig_category,
             }
         )
 
