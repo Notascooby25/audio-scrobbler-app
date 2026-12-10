@@ -20,7 +20,7 @@ from ..models import (
     UserPreferences,
 )
 
-from .gig_discovery_text import match_key, normalize_artist_key, sanitize_external_url
+from .gig_discovery_text import classify_gig_category, match_key, normalize_artist_key, sanitize_external_url
 from .gigstamp_service import GigstampClient, is_gigstamp_enabled, parse_gigstamp_event
 from .skiddle_service import SkiddleClient, parse_skiddle_event
 
@@ -338,6 +338,8 @@ def _parse_ticketmaster_event(event: dict[str, Any]) -> dict[str, Any] | None:
         "ticket_url": sanitize_external_url(event.get("url")),
         "image_url": image_url,
         "is_cancelled": is_cancelled,
+        "scale": "major",
+        "category": classify_gig_category(event_name),
     }
 
 

@@ -40,7 +40,16 @@ DEFAULT_USER_AGENT_URL = "https://github.com/Notascooby25/audio-scrobbler-app"
 
 _VALID_CITY_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _SUPPORT_SPLIT = re.compile(r"\s*(?:\+|,|/|•|;)\s*")
-_ALLOWED_CATEGORIES = frozenset({"original", "festival"})
+_CATEGORY_MAP = {
+    "original": "original",
+    "festival": "festival",
+    "tribute": "tribute",
+    "covers": "covers",
+    "classical": "classical",
+    "openmic": "open_mic",
+    "jamsession": "open_mic",
+    "folksession": "open_mic",
+}
 _FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 
 # Common UK venue abbreviations that should stay uppercase when title-casing lowercase names.
@@ -312,9 +321,16 @@ def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) ->
     if not external_id:
         return None
 
-    category = str(event.get("category") or "").strip().lower()
-    if category and category not in _ALLOWED_CATEGORIES:
-        return None
+    raw_category = str(event.get("category") or "").strip().lower()
+    if raw_category:
+        mapped_category = _CATEGORY_MAP.get(raw_category)
+        if mapped_category is None:
+            return None
+    else:
+        mapped_category = "original"
+
+    raw_scale = str(event.get("scale") or "").strip().lower()
+    mapped_scale = "grassroots" if raw_scale == "grassroots" else "major"
 
     try:
         event_date = date.fromisoformat(str(event.get("date") or "")[:10])
@@ -345,7 +361,9 @@ def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) ->
 
     venue = event.get("venue") or {}
     venue_name = format_venue_name(venue.get("name"))
-    raw_city = venue.get("town") or event.get("citySlug") or city_slug or ""
+    # Prefer Gigstamp's parent citySlug over venue.town so out-of-centre arenas (e.g. NEC
+    # Birmingham in Bickenhill and Marston Green) stay grouped under their city.
+    raw_city = event.get("citySlug") or city_slug or venue.get("town") or ""
     city = format_city_name(str(raw_city))
 
     source_url = _sanitize_gigstamp_page_url(event.get("url"))
@@ -354,7 +372,7 @@ def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) ->
     ticket_url = booking_url or source_url
 
     status = str(event.get("eventStatus") or "").strip().lower()
-    is_cancelled = status in ("cancelled", "canceled")
+    is_cancelled = status in ("cancelled", "canceled", "withdrawn")
 
     return {
         "source": GIGSTAMP_SOURCE,
@@ -376,4 +394,6 @@ def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) ->
         "source_url": source_url,
         "image_url": sanitize_external_url(event.get("image")),
         "is_cancelled": is_cancelled,
+        "scale": mapped_scale,
+        "category": mapped_category,
     }

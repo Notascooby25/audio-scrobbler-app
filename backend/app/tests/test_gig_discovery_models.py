@@ -45,6 +45,8 @@ def test_discovered_gig_and_interest_constraints(db_session: Session):
     db_session.add(gig)
     db_session.commit()
     assert gig.id is not None
+    assert gig.scale == "grassroots"
+    assert gig.category == "original"
 
     interest = DiscoveredGigInterest(user_id=user.id, discovered_gig_id=gig.id)
     db_session.add(interest)

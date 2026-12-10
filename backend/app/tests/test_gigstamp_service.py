@@ -141,6 +141,8 @@ def test_parse_major_arena_gig_with_support_acts():
     assert parsed["source_url"] == raw["url"]
     assert parsed["image_url"] == raw["image"]
     assert parsed["is_cancelled"] is False
+    assert parsed["scale"] == "major"
+    assert parsed["category"] == "original"
 
 
 def test_parse_gig_without_booking_url_falls_back_to_gigstamp_page():
@@ -178,6 +180,29 @@ def test_parse_dedupes_ampersand_spellings_and_allows_festivals():
     assert parsed["attraction_names"] == ["Echo & The Bunnymen", "Pulp"]
     assert parsed["attraction_keys"] == ["echo and the bunnymen", "pulp"]
     assert parsed["city"] == "Milton Keynes"
+    assert parsed["category"] == "festival"
+
+
+def test_parse_prefers_parent_city_slug_over_suburb_town_and_marks_withdrawn():
+    raw = dict(
+        _by_id("38f26e6a-95dd-4866-aadd-2af2dbc09dc7"),
+        citySlug="birmingham",
+        eventStatus="withdrawn",
+        category="openMic",
+        scale="grassroots",
+        venue={
+            "name": "bp pulse live",
+            "town": "bickenhill and marston green",
+            "lat": 52.4501,
+            "lng": -1.7196,
+        },
+    )
+    parsed = parse_gigstamp_event(raw)
+    assert parsed is not None
+    assert parsed["city"] == "Birmingham"
+    assert parsed["is_cancelled"] is True
+    assert parsed["scale"] == "grassroots"
+    assert parsed["category"] == "open_mic"
 
 
 def test_parse_drops_non_gigstamp_source_url():

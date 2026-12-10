@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from ..config import settings
-from .gig_discovery_text import canonical_artist_key, sanitize_external_url
+from .gig_discovery_text import canonical_artist_key, classify_gig_category, sanitize_external_url
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +186,16 @@ def parse_skiddle_event(event: dict[str, Any]) -> dict[str, Any] | None:
 
     venue = event.get("venue") or {}
     image = sanitize_external_url(event.get("largeimageurl")) or sanitize_external_url(event.get("imageurl"))
+    genre_names = [
+        str((genre or {}).get("name") or "").strip()
+        for genre in (event.get("genres") or [])
+        if isinstance(genre, dict) and (genre or {}).get("name")
+    ]
+    category = classify_gig_category(
+        event_name,
+        description=str(event.get("description") or ""),
+        genres=genre_names,
+    )
 
     return {
         "source": SKIDDLE_SOURCE,
@@ -206,4 +216,6 @@ def parse_skiddle_event(event: dict[str, Any]) -> dict[str, Any] | None:
         "ticket_url": sanitize_external_url(event.get("link")),
         "image_url": image,
         "is_cancelled": str(event.get("cancelled") or "0").strip().lower() in ("1", "true", "yes"),
+        "scale": "grassroots",
+        "category": category,
     }
