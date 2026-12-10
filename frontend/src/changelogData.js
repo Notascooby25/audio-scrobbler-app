@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    version: "0.61.0",
+    date: "2026-12-10",
+    changes: [
+      "Accessibility & contrast: tuned all 8 accent colour presets (including Green Eyes, Orange Crush, Pretty in Pink, and Fool's Gold), Spotify action buttons, and Timeline's Now Playing badge to pass WCAG AA (≥ 4.5:1) contrast in light and dark modes.",
+      "Keyboard & screen-reader polish: added a Skip to main content link, unified focus trapping and Escape dismissal across all dialogs, restored a visible focus ring on the FAQ search box, and fixed skipped heading levels across pages.",
+      "Faster page loads & mobile ergonomics: split heavy pages and the UK gig map into on-demand bundles, loaded only the active skin's stylesheet and fonts at startup, expanded mobile touch targets to 44px minimum on row actions and tabs, and moved skin overrides onto CSS cascade layers.",
+    ],
+  },
+  {
     version: "0.60.0",
     date: "2026-12-10",
     changes: [
