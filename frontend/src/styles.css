@@ -8188,6 +8188,82 @@ button.sfm-row-remove:hover:not(:disabled) {
   margin: 0;
 }
 
+.sfm-discover-national {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sfm-discover-national-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+
+.sfm-discover-national-label {
+  font-weight: 500;
+}
+
+.sfm-discover-national-count {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.sfm-discover-clear-cities {
+  background: transparent;
+  border: 0;
+  color: var(--color-accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 2px 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sfm-city-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sfm-city-option {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 400;
+  user-select: none;
+}
+
+.sfm-city-option:hover {
+  background: var(--color-surface-hover);
+}
+
+.sfm-city-option.is-checked {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.sfm-city-option input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 .sfm-discover-filter-row {
   display: flex;
   align-items: center;
@@ -8579,6 +8655,8 @@ button.sfm-row-remove:hover:not(:disabled) {
 
   .sfm-discover .sfm-segment {
     flex: 1;
+    padding: 6px 8px;
+    font-size: 13px;
   }
 
   /* Fingers need 44px targets. */
@@ -8588,7 +8666,8 @@ button.sfm-row-remove:hover:not(:disabled) {
   .sfm-discover-card-actions a.sfm-action,
   .sfm-discover-radius input,
   .sfm-discover-country select,
-  .sfm-discover-key-toggle {
+  .sfm-discover-key-toggle,
+  .sfm-city-option {
     min-height: 44px;
   }
 

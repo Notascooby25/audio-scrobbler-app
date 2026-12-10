@@ -59,6 +59,7 @@ test.beforeEach(async ({ page }) => {
           saved_radius_miles: 10,
           saved_filters: SAVED,
           countries: ["GB"],
+          cities: ["Birmingham", "London", "Manchester", "Oxford"],
           items,
         },
       });
@@ -106,5 +107,21 @@ test.describe("discover", () => {
     await page.getByRole("button", { name: "Save criteria", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     expect(saved?.gig_discovery_filters?.my_artists_mode).toBe("min_plays");
+  });
+
+  test("National mode allows ticking multiple UK cities", async ({ page }) => {
+    const requestedUrls = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/setlists/discover")) requestedUrls.push(req.url());
+    });
+
+    await page.goto("/gigs?tab=discover");
+    await page.getByRole("button", { name: "National", exact: true }).click();
+    await expect(page.getByText("25 gigs across the UK")).toBeVisible();
+
+    await page.getByLabel("Birmingham", { exact: true }).check();
+    await page.getByLabel("Oxford", { exact: true }).check();
+    await expect(page.getByText("25 gigs in Birmingham and Oxford")).toBeVisible();
+    expect(requestedUrls.some((url) => url.includes("cities=Birmingham%2COxford"))).toBe(true);
   });
 });

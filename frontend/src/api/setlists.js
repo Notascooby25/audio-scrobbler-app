@@ -524,6 +524,7 @@ export async function fetchDiscoveredGigs({
   radiusMiles,
   dateWindow,
   country,
+  cities,
   onlyNew,
   onlyInterested,
 }) {
@@ -537,6 +538,9 @@ export async function fetchDiscoveredGigs({
   }
   if (dateWindow) params.set("date_window", dateWindow);
   if (country !== undefined && country !== null) params.set("country", country);
+  if (cities !== undefined && cities !== null) {
+    params.set("cities", Array.isArray(cities) ? cities.join(",") : String(cities));
+  }
   if (onlyNew !== undefined && onlyNew !== null) params.set("only_new", String(onlyNew));
   if (onlyInterested !== undefined && onlyInterested !== null) {
     params.set("only_interested", String(onlyInterested));

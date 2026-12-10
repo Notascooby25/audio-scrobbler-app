@@ -42,6 +42,33 @@ function splitLegacyWindow(savedWindow, savedFilters) {
   return { dateWindow, onlyNew, onlyInterested };
 }
 
+function sameCitySelection(a, b) {
+  const norm = (list) =>
+    [
+      ...new Set(
+        (list || [])
+          .map((city) =>
+            String(city || "")
+              .trim()
+              .toLowerCase()
+          )
+          .filter(Boolean)
+      ),
+    ].sort();
+  const left = norm(a);
+  const right = norm(b);
+  return left.length === right.length && left.every((city, idx) => city === right[idx]);
+}
+
+function formatCitiesPhrase(selectedCities) {
+  const list = selectedCities || [];
+  if (list.length === 0) return "across the UK";
+  if (list.length === 1) return `in ${list[0]}`;
+  if (list.length === 2) return `in ${list[0]} and ${list[1]}`;
+  if (list.length === 3) return `in ${list[0]}, ${list[1]} and ${list[2]}`;
+  return `across ${list.length} UK cities`;
+}
+
 function describeResults({
   count,
   scope,
@@ -49,6 +76,8 @@ function describeResults({
   hasHomeCity,
   radiusMiles,
   country,
+  selectedCities,
+  nationalOnlyMyArtists,
   onlyInterested,
 }) {
   const noun = count === 1 ? "gig" : "gigs";
@@ -58,6 +87,10 @@ function describeResults({
       ? `${count} ${noun} within ${radiusMiles} miles of ${shortCity(homeCity)}`
       : `${count} ${noun}`;
   }
+  if (scope === "national") {
+    const prefix = nationalOnlyMyArtists ? `${count} ${noun} by your artists` : `${count} ${noun}`;
+    return `${prefix} ${formatCitiesPhrase(selectedCities)}`;
+  }
   return country
     ? `${count} ${noun} by your artists in ${countryName(country)}`
     : `${count} ${noun} by your artists`;
@@ -66,6 +99,8 @@ function describeResults({
 export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const [scope, setScope] = useState("my_artists");
   const [onlyMyArtists, setOnlyMyArtists] = useState(false);
+  const [nationalOnlyMyArtists, setNationalOnlyMyArtists] = useState(false);
+  const [selectedCities, setSelectedCities] = useState([]);
   const [radiusMiles, setRadiusMiles] = useState(10);
   const [radiusInput, setRadiusInput] = useState("10");
   const [dateWindow, setDateWindow] = useState("all");
@@ -96,13 +131,25 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
       setError("");
       try {
         const isInit = initializedFromPrefsRef.current;
+        const effectiveScope = overrides.scope ?? (isInit ? scope : undefined);
+        const effectiveOnlyMyArtists =
+          overrides.onlyMyArtists ??
+          (isInit
+            ? effectiveScope === "national"
+              ? nationalOnlyMyArtists
+              : onlyMyArtists
+            : undefined);
+        const effectiveCities =
+          overrides.cities ??
+          (isInit && effectiveScope === "national" ? selectedCities : undefined);
         const res = await fetchDiscoveredGigs({
           token,
-          scope: overrides.scope ?? (isInit ? scope : undefined),
-          onlyMyArtists: overrides.onlyMyArtists ?? (isInit ? onlyMyArtists : undefined),
+          scope: effectiveScope,
+          onlyMyArtists: effectiveOnlyMyArtists,
           radiusMiles: overrides.radiusMiles ?? (isInit ? radiusMiles : undefined),
           dateWindow: overrides.dateWindow ?? (isInit ? dateWindow : undefined),
           country: overrides.country ?? (isInit ? country : undefined),
+          cities: effectiveCities,
           onlyNew: overrides.onlyNew ?? (isInit ? onlyNew : undefined),
           onlyInterested: overrides.onlyInterested ?? (isInit ? onlyInterested : undefined),
         });
@@ -116,11 +163,15 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
             const legacy = splitLegacyWindow(sf.date_window, sf);
             const nextScope = sf.scope || "my_artists";
             const nextOnlyMyArtists = Boolean(sf.local_only_my_artists);
+            const nextNationalOnlyMyArtists = Boolean(sf.national_only_my_artists);
+            const nextSelectedCities = Array.isArray(sf.national_cities) ? sf.national_cities : [];
             const nextRadius = res.saved_radius_miles || 10;
             const nextCountry = sf.country_code || "";
             if (
               nextScope !== scope ||
               nextOnlyMyArtists !== onlyMyArtists ||
+              nextNationalOnlyMyArtists !== nationalOnlyMyArtists ||
+              !sameCitySelection(nextSelectedCities, selectedCities) ||
               nextRadius !== radiusMiles ||
               legacy.dateWindow !== dateWindow ||
               legacy.onlyNew !== onlyNew ||
@@ -130,6 +181,8 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
               skipNextFetchRef.current = true;
               setScope(nextScope);
               setOnlyMyArtists(nextOnlyMyArtists);
+              setNationalOnlyMyArtists(nextNationalOnlyMyArtists);
+              setSelectedCities(nextSelectedCities);
               setRadiusMiles(nextRadius);
               setRadiusInput(String(nextRadius));
               setDateWindow(legacy.dateWindow);
@@ -146,7 +199,18 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
         if (requestId === latestRequestRef.current) setLoading(false);
       }
     },
-    [token, scope, onlyMyArtists, radiusMiles, dateWindow, country, onlyNew, onlyInterested]
+    [
+      token,
+      scope,
+      onlyMyArtists,
+      nationalOnlyMyArtists,
+      selectedCities,
+      radiusMiles,
+      dateWindow,
+      country,
+      onlyNew,
+      onlyInterested,
+    ]
   );
 
   useEffect(() => {
@@ -180,6 +244,8 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
     initializedFromPrefsRef.current &&
     (scope !== (saved.scope || "my_artists") ||
       onlyMyArtists !== Boolean(saved.local_only_my_artists) ||
+      nationalOnlyMyArtists !== Boolean(saved.national_only_my_artists) ||
+      !sameCitySelection(selectedCities, saved.national_cities) ||
       dateWindow !== savedLegacy.dateWindow ||
       onlyNew !== savedLegacy.onlyNew ||
       onlyInterested !== savedLegacy.onlyInterested ||
@@ -194,6 +260,8 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
         ...saved,
         scope,
         local_only_my_artists: onlyMyArtists,
+        national_only_my_artists: nationalOnlyMyArtists,
+        national_cities: selectedCities,
         date_window: dateWindow,
         only_new: onlyNew,
         only_interested: onlyInterested,
@@ -302,9 +370,22 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const items = data?.items || [];
   const shownItems = items.slice(0, visibleCount);
   const needsHomeCity = scope === "local" && !onlyInterested && data && !data.has_home_city;
+  const nationalCitySummary =
+    selectedCities.length === 0
+      ? "All UK"
+      : selectedCities.length <= 2
+        ? selectedCities.join(", ")
+        : `${selectedCities.length} cities`;
+
   const filterSummary = [
-    scope === "local" ? "Local Radar" : "My Artists",
-    scope === "local" ? `${radiusMiles} mi` : country ? countryName(country) : null,
+    scope === "local" ? "Local Radar" : scope === "national" ? "National" : "My Artists",
+    scope === "local"
+      ? `${radiusMiles} mi`
+      : scope === "national"
+        ? nationalCitySummary
+        : country
+          ? countryName(country)
+          : null,
     DATE_LABELS[dateWindow],
     onlyNew ? "New" : null,
     onlyInterested ? "Interested" : null,
@@ -315,6 +396,23 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const userSet = (setter) => (value) => {
     userChangedFiltersRef.current = true;
     setter(value);
+  };
+
+  const handleToggleCity = (city) => {
+    userChangedFiltersRef.current = true;
+    setSelectedCities((prev) => {
+      const lower = city.toLowerCase();
+      const exists = prev.some((item) => item.toLowerCase() === lower);
+      if (exists) {
+        return prev.filter((item) => item.toLowerCase() !== lower);
+      }
+      return [...prev, city].sort((a, b) => a.localeCompare(b));
+    });
+  };
+
+  const handleClearCities = () => {
+    userChangedFiltersRef.current = true;
+    setSelectedCities([]);
   };
 
   return (
@@ -332,6 +430,12 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
         }}
         onlyMyArtists={onlyMyArtists}
         onOnlyMyArtistsChange={userSet(setOnlyMyArtists)}
+        nationalOnlyMyArtists={nationalOnlyMyArtists}
+        onNationalOnlyMyArtistsChange={userSet(setNationalOnlyMyArtists)}
+        cities={data?.cities}
+        selectedCities={selectedCities}
+        onToggleCity={handleToggleCity}
+        onClearCities={handleClearCities}
         country={country}
         countries={data?.countries}
         onCountryChange={userSet(setCountry)}
@@ -381,6 +485,8 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                     hasHomeCity: Boolean(data?.has_home_city),
                     radiusMiles,
                     country,
+                    selectedCities,
+                    nationalOnlyMyArtists,
                     onlyInterested,
                   })}
             </p>
