@@ -40,7 +40,15 @@ def user(db: Session) -> User:
 
 
 def _gig(
-    db: Session, ext: str, *, days: int = 10, first_seen: datetime | None = None, source: str = "skiddle", **kw: Any
+    db: Session,
+    ext: str,
+    *,
+    days: int = 10,
+    first_seen: datetime | None = None,
+    source: str = "skiddle",
+    city: str = "Coventry",
+    country_code: str = "GB",
+    **kw: Any,
 ):
     gig = DiscoveredGig(
         source=source,
@@ -51,8 +59,8 @@ def _gig(
         attraction_keys=[ext],
         event_name=ext,
         venue_name="V",
-        city="Coventry",
-        country_code="GB",
+        city=city,
+        country_code=country_code,
         lat=52.4,
         lng=-1.5,
         event_date=TODAY + timedelta(days=days),
@@ -157,3 +165,50 @@ def test_old_date_window_values_still_work(db: Session, user: User):
 def test_saved_filters_carry_the_new_options(db: Session, user: User):
     saved = query_discovered_gigs(db, user.id)["saved_filters"]
     assert saved["only_new"] is False and saved["only_interested"] is False
+    assert saved["national_cities"] == [] and saved["national_only_my_artists"] is False
+
+
+# ---- National scope & multi-city filtering ----------------------------------------------
+
+
+def test_national_scope_filters_to_uk_and_selected_cities(db: Session, user: User):
+    _gig(db, "bham-band-a", source="gigstamp", city="Birmingham")
+    _gig(db, "oxf-band", source="gigstamp", city="Oxford")
+    _gig(db, "lon-band", source="gigstamp", city="London")
+    _gig(db, "sk-band-b", source="skiddle", city="Birmingham")
+    _gig(db, "dublin-band", source="ticketmaster", city="Dublin", country_code="IE")
+
+    # All UK when no cities selected
+    all_uk = query_discovered_gigs(db, user.id, scope="national", cities="")
+    assert sorted(i["external_id"] for i in all_uk["items"]) == ["bham-band-a", "lon-band", "oxf-band", "sk-band-b"]
+    # Major-source UK cities returned A-Z (non-GB excluded)
+    assert all_uk["cities"] == ["Birmingham", "London", "Oxford"]
+
+    # Multi-city selection (Birmingham + Oxford)
+    picked = query_discovered_gigs(db, user.id, scope="national", cities="Birmingham,Oxford")
+    assert sorted(i["external_id"] for i in picked["items"]) == ["bham-band-a", "oxf-band", "sk-band-b"]
+
+
+def test_national_scope_respects_saved_cities_and_explicit_clear(db: Session, user: User):
+    _gig(db, "bham", source="gigstamp", city="Birmingham")
+    _gig(db, "oxf", source="gigstamp", city="Oxford")
+    _gig(db, "lon", source="gigstamp", city="London")
+
+    prefs = db.query(UserPreferences).filter_by(user_id=user.id).one()
+    prefs.gig_discovery_filters = {"scope": "national", "national_cities": ["Birmingham", "Oxford"]}
+    db.commit()
+
+    # Omitting cities uses saved national_cities
+    from_saved = query_discovered_gigs(db, user.id)
+    assert sorted(i["external_id"] for i in from_saved["items"]) == ["bham", "oxf"]
+
+    # Passing cities="" explicitly clears back to all UK
+    cleared = query_discovered_gigs(db, user.id, scope="national", cities="")
+    assert sorted(i["external_id"] for i in cleared["items"]) == ["bham", "lon", "oxf"]
+
+
+def test_available_cities_falls_back_to_skiddle_and_keeps_saved_city_visible(db: Session, user: User):
+    _gig(db, "sk-cov", source="skiddle", city="Coventry")
+    _gig(db, "sk-war", source="skiddle", city="Warwick")
+    res = query_discovered_gigs(db, user.id, scope="national", cities="Oxford")
+    assert res["cities"] == ["Coventry", "Oxford", "Warwick"]

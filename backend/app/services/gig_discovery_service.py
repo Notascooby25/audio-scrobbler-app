@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -192,6 +193,63 @@ def _deduplicate_cross_source(items: list[dict[str, Any]]) -> list[dict[str, Any
     return kept
 
 
+_MAJOR_CITY_SOURCES = frozenset({"gigstamp", "ticketmaster"})
+_MAX_SELECTED_CITIES = 50
+_FALLBACK_CITY_LIMIT = 30
+
+
+def _parse_city_list(raw: str | list[str] | None) -> list[str]:
+    """Parse a comma-separated query param or saved list into deduplicated city names."""
+    if raw is None:
+        return []
+    parts = raw.split(",") if isinstance(raw, str) else list(raw)
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        text = str(part or "").strip()[:128]
+        key = match_key(text)
+        if text and key and key not in seen:
+            seen.add(key)
+            cleaned.append(text)
+            if len(cleaned) >= _MAX_SELECTED_CITIES:
+                break
+    return cleaned
+
+
+def _collect_available_uk_cities(all_upcoming: list[DiscoveredGig], selected_cities: list[str]) -> list[str]:
+    """Return a clean A-Z list of selectable UK cities (preferring major-source cities)."""
+    display_by_key: dict[str, str] = {}
+    for gig in all_upcoming:
+        if gig.source not in _MAJOR_CITY_SOURCES or (gig.country_code or "").upper() != "GB":
+            continue
+        city = (gig.city or "").strip()
+        key = match_key(city)
+        if city and key and key not in display_by_key:
+            display_by_key[key] = city
+
+    if not display_by_key:
+        # Fallback before the first Gigstamp/Ticketmaster sync: top UK cities from cached gigs.
+        counts: Counter[str] = Counter()
+        fallback_names: dict[str, str] = {}
+        for gig in all_upcoming:
+            if (gig.country_code or "").upper() != "GB":
+                continue
+            city = (gig.city or "").strip()
+            key = match_key(city)
+            if city and key:
+                counts[key] += 1
+                fallback_names.setdefault(key, city)
+        for key, _count in counts.most_common(_FALLBACK_CITY_LIMIT):
+            display_by_key[key] = fallback_names[key]
+
+    for selected in selected_cities:
+        key = match_key(selected)
+        if key and key not in display_by_key:
+            display_by_key[key] = selected
+
+    return sorted(display_by_key.values(), key=lambda name: name.lower())
+
+
 def query_discovered_gigs(
     db: Session,
     user_id: int,
@@ -201,6 +259,7 @@ def query_discovered_gigs(
     radius_miles: int | None = None,
     date_window: str | None = None,
     country: str | None = None,
+    cities: str | list[str] | None = None,
     only_new: bool | None = None,
     only_interested: bool | None = None,
 ) -> dict[str, Any]:
@@ -211,10 +270,11 @@ def query_discovered_gigs(
     home_point = (prefs.home_lat, prefs.home_lng) if has_home_city and prefs else None
 
     effective_scope = scope or str(saved_filters.get("scope") or "my_artists")
+    saved_only_my_artists_key = "national_only_my_artists" if effective_scope == "national" else "local_only_my_artists"
     effective_only_my_artists = (
         bool(only_my_artists)
         if only_my_artists is not None
-        else bool(saved_filters.get("local_only_my_artists", False))
+        else bool(saved_filters.get(saved_only_my_artists_key, False))
     )
     effective_radius = max(1, min(100, int(radius_miles if radius_miles is not None else saved_radius)))
     effective_window = date_window or str(saved_filters.get("date_window") or "all")
@@ -230,6 +290,10 @@ def query_discovered_gigs(
     effective_country = (
         country.strip().upper() if country is not None else str(saved_filters.get("country_code") or "").strip().upper()
     )
+    effective_cities = (
+        _parse_city_list(cities) if cities is not None else _parse_city_list(saved_filters.get("national_cities"))
+    )
+    selected_city_keys = {match_key(c) for c in effective_cities if match_key(c)}
 
     configured = _is_discovery_configured()
     if not configured:
@@ -240,6 +304,7 @@ def query_discovered_gigs(
             "saved_radius_miles": saved_radius,
             "saved_filters": saved_filters,
             "countries": [],
+            "cities": [],
             "items": [],
         }
 
@@ -288,6 +353,7 @@ def query_discovered_gigs(
         if first_seen is not None
     }
     available_countries = sorted({g.country_code for g in all_upcoming if g.country_code})
+    available_cities = _collect_available_uk_cities(all_upcoming, effective_cities)
     weekend_start, weekend_end = _weekend_bounds(today)
 
     blocked_loose = {_loose(k) for k in blocked if _loose(k)}
@@ -324,6 +390,13 @@ def query_discovered_gigs(
             if not has_home_city:
                 continue
             if distance_miles is None or distance_miles > effective_radius:
+                continue
+            if effective_only_my_artists and not is_my_artist:
+                continue
+        elif effective_scope == "national":
+            if (gig.country_code or "").upper() != "GB":
+                continue
+            if selected_city_keys and match_key(gig.city) not in selected_city_keys:
                 continue
             if effective_only_my_artists and not is_my_artist:
                 continue
@@ -389,6 +462,7 @@ def query_discovered_gigs(
         "saved_radius_miles": saved_radius,
         "saved_filters": saved_filters,
         "countries": available_countries,
+        "cities": available_cities,
         "items": items,
     }
 
