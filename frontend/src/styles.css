@@ -8827,3 +8827,39 @@ button.sfm-row-remove:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Mobile 44x44px minimum touch targets (WCAG 2.5.8 / touch ergonomics) */
+@media (max-width: 720px) {
+  .liked-heart-btn,
+  .recommend-btn-list,
+  .library-count-bar {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sfm-tab,
+  .segmented-tab,
+  .settings-tab,
+  .sfm-filter button.sfm-link,
+  .sfm-tabbar-actions button.sfm-link,
+  .profile-settings-button,
+  [data-jukebox-view="flat"] .jukebox-source-tab-btn,
+  .rediscover-tab-btn,
+  .connect-source-actions .btn-secondary,
+  .button-secondary,
+  .library-select-toggle,
+  .library-view-toggle button,
+  .home-city-actions button,
+  .crossover-chip {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .sfm-filter button.sfm-link {
+    padding: 0 10px;
+  }
+}

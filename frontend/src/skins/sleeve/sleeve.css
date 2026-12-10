@@ -3413,3 +3413,32 @@
     grid-column: 1 / -1;
   }
 }
+
+@media (max-width: 720px) {
+  [data-skin="sleeve"] .liked-heart-btn,
+  [data-skin="sleeve"] .recommend-btn-list,
+  [data-skin="sleeve"] .library-rank-row .library-count-bar,
+  [data-skin="sleeve"] .library-count-bar {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  [data-skin="sleeve"] .sfm-tab,
+  [data-skin="sleeve"] .segmented-tab,
+  [data-skin="sleeve"] .settings-tab,
+  [data-skin="sleeve"] .sfm-filter button.sfm-link,
+  [data-skin="sleeve"] .sfm-tabbar-actions button.sfm-link,
+  [data-skin="sleeve"] .profile-settings-button,
+  [data-skin="sleeve"] .rediscover-tab-btn,
+  [data-skin="sleeve"] .connect-source-actions .btn-secondary,
+  [data-skin="sleeve"] .button-secondary,
+  [data-skin="sleeve"] .library-select-toggle,
+  [data-skin="sleeve"] .library-view-toggle button,
+  [data-skin="sleeve"] .home-city-actions button,
+  [data-skin="sleeve"] .crossover-chip {
+    min-height: 44px !important;
+  }
+}
