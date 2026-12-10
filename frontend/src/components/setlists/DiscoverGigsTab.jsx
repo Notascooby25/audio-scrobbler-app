@@ -9,6 +9,7 @@ import {
 import DiscoverFilters, { countryName, shortCity } from "./DiscoverFilters";
 import DiscoverKey from "./DiscoverKey";
 import DiscoverSettingsModal from "./DiscoverSettingsModal";
+import GigstampCredit from "./GigstampCredit";
 import SetlistDateBadge from "./SetlistDateBadge";
 import SkiddleCredit from "./SkiddleCredit";
 
@@ -290,9 +291,9 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
     return (
       <div className="sfm-empty">
         <p>
-          Gig discovery is not configured yet. Add a free <code>SKIDDLE_API_KEY</code> (UK events)
-          or <code>TICKETMASTER_API_KEY</code> in your server environment to see upcoming and local
-          gigs.
+          Gig discovery is turned off. Enable <code>GIGSTAMP_ENABLED=true</code> (major UK venues)
+          or add a <code>SKIDDLE_API_KEY</code> / <code>TICKETMASTER_API_KEY</code> in your server
+          environment to see upcoming and local gigs.
         </p>
       </div>
     );
@@ -398,6 +399,16 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                   gig.artist_name &&
                   !gig.event_name.toLowerCase().includes(gig.artist_name.toLowerCase());
                 const isGoing = Boolean(gig.already_going && gig.concert_id);
+                const isGigstamp = gig.source === "gigstamp";
+                const showGigstampCite = Boolean(
+                  isGigstamp && gig.source_url && gig.source_url !== gig.ticket_url
+                );
+                const ticketLabel =
+                  gig.source === "skiddle"
+                    ? "View on Skiddle ↗"
+                    : isGigstamp && gig.ticket_url === gig.source_url
+                      ? "View on Gigstamp ↗"
+                      : "Tickets ↗";
                 return (
                   <article key={gig.id} className="sfm-discover-card">
                     <SetlistDateBadge date={gig.event_date} />
@@ -433,6 +444,19 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                             <span>{gig.distance_miles} mi away</span>
                           </>
                         )}
+                        {showGigstampCite && (
+                          <>
+                            <span aria-hidden="true">•</span>
+                            <a
+                              href={gig.source_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="sfm-gigstamp-cite"
+                            >
+                              Gigstamp ↗
+                            </a>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="sfm-discover-card-actions">
@@ -443,7 +467,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                           rel="noopener noreferrer"
                           className="sfm-action sfm-btn-mixed"
                         >
-                          {gig.source === "skiddle" ? "View on Skiddle ↗" : "Tickets ↗"}
+                          {ticketLabel}
                         </a>
                       )}
                       {!isGoing && (
@@ -497,6 +521,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
       )}
 
       {items.some((gig) => gig.source === "skiddle") && <SkiddleCredit />}
+      {items.some((gig) => gig.source === "gigstamp") && <GigstampCredit />}
 
       <DiscoverSettingsModal
         isOpen={isCriteriaOpen}

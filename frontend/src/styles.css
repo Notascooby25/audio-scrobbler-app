@@ -8471,6 +8471,39 @@ button.sfm-row-remove:hover:not(:disabled) {
   flex-basis: 100%;
 }
 
+.sfm-gigstamp-cite {
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sfm-gigstamp-cite:hover {
+  color: var(--color-ink);
+}
+
+.sfm-gigstamp-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 16px;
+  padding: 14px 19px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.sfm-gigstamp-link {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sfm-gigstamp-note {
+  flex-basis: 100%;
+}
+
 .sfm-action.is-interested {
   border-color: var(--color-accent);
   color: var(--color-accent);
