@@ -12,12 +12,7 @@
   --sl-on-sleeve: #ffffff;
 }
 
-[data-skin="sleeve"][data-accent="fools_gold"],
-[data-skin="sleeve"][data-accent="spotify_green"],
-[data-skin="sleeve"][data-accent="pretty_in_pink"],
-[data-skin="sleeve"][data-accent="orange_crush"] {
-  --sl-on-sleeve: #1a1305;
-}
+/* All 8 curated presets meet WCAG AA >= 4.5:1 with #ffffff; sleeveColor.js sets #1a1305 dynamically for bright artwork */
 
 [data-skin="sleeve"] {
   /* Canonical Token Contract Mapping */

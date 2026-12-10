@@ -1,6 +1,7 @@
 :root,
 :root[data-theme="light"] {
   --color-primary: #0066ff;
+  --color-primary-text: var(--color-primary);
   --color-accent: #0066ff;
   --color-accent-soft: color-mix(in srgb, var(--color-primary) 8%, transparent);
   --color-accent-hover: #0052cc;
@@ -19,6 +20,7 @@
   --color-warning: #d97706;
   --color-warning-soft: #fef3c7;
   --color-spotify: #1db954;
+  --color-spotify-fill: #15803d;
   --color-spotify-bg: rgba(29, 185, 84, 0.1);
   --color-youtube: #ff0000;
   --color-youtube-bg: rgba(255, 0, 0, 0.1);
@@ -62,58 +64,66 @@
 /* ─── Song-Title Accent Themes ────────────────────────────────────────────── */
 :root[data-accent="blue_monday"] {
   --color-primary: #0066ff;
+  --color-primary-text: #0066ff;
   --color-accent: #0066ff;
   --color-accent-hover: #0052cc;
   --color-focus: #0066ff;
 }
 
 :root[data-accent="spotify_green"] {
-  --color-primary: #169c46;
-  --color-accent: #169c46;
-  --color-accent-hover: #128038;
-  --color-focus: #169c46;
+  --color-primary: #117a37;
+  --color-primary-text: #117a37;
+  --color-accent: #117a37;
+  --color-accent-hover: #0d622c;
+  --color-focus: #117a37;
 }
 
 :root[data-accent="red_red_wine"] {
-  --color-primary: #e11d48;
-  --color-accent: #e11d48;
-  --color-accent-hover: #be123c;
-  --color-focus: #e11d48;
+  --color-primary: #d11640;
+  --color-primary-text: #d11640;
+  --color-accent: #d11640;
+  --color-accent-hover: #b01034;
+  --color-focus: #d11640;
 }
 
 :root[data-accent="purple_rain"] {
   --color-primary: #7c3aed;
+  --color-primary-text: #7c3aed;
   --color-accent: #7c3aed;
   --color-accent-hover: #6d28d9;
   --color-focus: #7c3aed;
 }
 
 :root[data-accent="fools_gold"] {
-  --color-primary: #d97706;
-  --color-accent: #d97706;
-  --color-accent-hover: #b45309;
-  --color-focus: #d97706;
+  --color-primary: #b45309;
+  --color-primary-text: #b45309;
+  --color-accent: #b45309;
+  --color-accent-hover: #92400e;
+  --color-focus: #b45309;
 }
 
 :root[data-accent="paint_it_black"] {
   --color-primary: #475569;
+  --color-primary-text: #475569;
   --color-accent: #475569;
   --color-accent-hover: #334155;
   --color-focus: #475569;
 }
 
 :root[data-accent="pretty_in_pink"] {
-  --color-primary: #ec4899;
-  --color-accent: #ec4899;
-  --color-accent-hover: #db2777;
-  --color-focus: #ec4899;
+  --color-primary: #be185d;
+  --color-primary-text: #be185d;
+  --color-accent: #be185d;
+  --color-accent-hover: #9d174d;
+  --color-focus: #be185d;
 }
 
 :root[data-accent="orange_crush"] {
-  --color-primary: #ea580c;
-  --color-accent: #ea580c;
-  --color-accent-hover: #c2410c;
-  --color-focus: #ea580c;
+  --color-primary: #c2410c;
+  --color-primary-text: #c2410c;
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
+  --color-focus: #c2410c;
 }
 
 :root[data-theme="dark"] {
@@ -126,15 +136,38 @@
   --color-border-subtle: #222222;
   --color-danger: #f87171;
   --color-danger-soft: rgba(211, 47, 47, 0.15);
-  --color-success: #22c55e;
+  --color-success: #4ade80;
   --color-success-soft: rgba(34, 197, 94, 0.15);
   --color-warning-soft: rgba(217, 119, 6, 0.15);
   --color-accent-soft: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  --color-primary-text: #60a5fa;
   --color-text-muted: var(--color-muted);
   --color-surface-hover: #262626;
   --color-bg: var(--color-canvas);
   --text: var(--color-ink);
   --text-muted: var(--color-muted);
+}
+
+:root[data-theme="dark"][data-accent="spotify_green"] {
+  --color-primary-text: #4ade80;
+}
+:root[data-theme="dark"][data-accent="red_red_wine"] {
+  --color-primary-text: #fb7185;
+}
+:root[data-theme="dark"][data-accent="purple_rain"] {
+  --color-primary-text: #a78bfa;
+}
+:root[data-theme="dark"][data-accent="fools_gold"] {
+  --color-primary-text: #fbbf24;
+}
+:root[data-theme="dark"][data-accent="paint_it_black"] {
+  --color-primary-text: #94a3b8;
+}
+:root[data-theme="dark"][data-accent="pretty_in_pink"] {
+  --color-primary-text: #f472b6;
+}
+:root[data-theme="dark"][data-accent="orange_crush"] {
+  --color-primary-text: #fb923c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -148,15 +181,37 @@
     --color-border-subtle: #222222;
     --color-danger: #f87171;
     --color-danger-soft: rgba(211, 47, 47, 0.15);
-    --color-success: #22c55e;
+    --color-success: #4ade80;
     --color-success-soft: rgba(34, 197, 94, 0.15);
     --color-warning-soft: rgba(217, 119, 6, 0.15);
     --color-accent-soft: color-mix(in srgb, var(--color-primary) 18%, transparent);
+    --color-primary-text: #60a5fa;
     --color-text-muted: var(--color-muted);
     --color-surface-hover: #262626;
     --color-bg: var(--color-canvas);
     --text: var(--color-ink);
     --text-muted: var(--color-muted);
+  }
+  :root:not([data-theme="light"])[data-accent="spotify_green"] {
+    --color-primary-text: #4ade80;
+  }
+  :root:not([data-theme="light"])[data-accent="red_red_wine"] {
+    --color-primary-text: #fb7185;
+  }
+  :root:not([data-theme="light"])[data-accent="purple_rain"] {
+    --color-primary-text: #a78bfa;
+  }
+  :root:not([data-theme="light"])[data-accent="fools_gold"] {
+    --color-primary-text: #fbbf24;
+  }
+  :root:not([data-theme="light"])[data-accent="paint_it_black"] {
+    --color-primary-text: #94a3b8;
+  }
+  :root:not([data-theme="light"])[data-accent="pretty_in_pink"] {
+    --color-primary-text: #f472b6;
+  }
+  :root:not([data-theme="light"])[data-accent="orange_crush"] {
+    --color-primary-text: #fb923c;
   }
 }
 
@@ -5355,8 +5410,8 @@ dd {
 }
 
 .rediscover-save-btn {
-  background: var(--color-spotify);
-  color: #ffffff;
+  background: var(--color-spotify-fill);
+  color: var(--color-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.9rem;
@@ -7648,13 +7703,6 @@ button.sfm-row-remove:hover:not(:disabled) {
   color: var(--color-ink);
   margin-bottom: 20px;
   overflow: hidden;
-}
-
-:root[data-accent="spotify_green"] .friend-recs,
-:root[data-accent="fools_gold"] .friend-recs,
-:root[data-accent="pretty_in_pink"] .friend-recs,
-:root[data-accent="orange_crush"] .friend-recs {
-  --friend-recs-on-accent: #111111;
 }
 
 .friend-recs__head {

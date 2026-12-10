@@ -14,6 +14,7 @@
   --tl-rail: #cbd3d9;
   --tl-tile: #dde3e7;
   --color-danger: #b3261e;
+  --color-success: #15803d;
   --color-primary: var(--color-accent, #0066ff);
   --color-focus: var(--color-primary);
   --color-on-accent: #ffffff;
@@ -51,6 +52,7 @@
   --tl-rail: #3a4b58;
   --tl-tile: #22323e;
   --color-danger: #f2b8b5;
+  --color-success: #4ade80;
   --color-primary: var(--color-accent, #0066ff);
   --color-focus: var(--color-primary);
   --color-on-accent: #ffffff;
@@ -66,7 +68,7 @@
   --space-gutter: 16px;
   --nav-height: 72px;
 
-  --tl-mark: var(--color-primary);
+  --tl-mark: color-mix(in srgb, var(--color-primary) 65%, #ffffff);
 }
 
 /* Dark Mode Accent Overrides for markers needing >= 3:1 against canvas #0E1A24 */
@@ -87,6 +89,7 @@
     --tl-rail: #3a4b58;
     --tl-tile: #22323e;
     --color-danger: #f2b8b5;
+    --color-success: #4ade80;
     --color-focus: var(--color-primary);
     --color-on-accent: #ffffff;
 
@@ -101,7 +104,7 @@
     --space-gutter: 16px;
     --nav-height: 72px;
 
-    --tl-mark: var(--color-primary);
+    --tl-mark: color-mix(in srgb, var(--color-primary) 65%, #ffffff);
   }
 
   [data-skin="timeline"]:not([data-theme="light"])[data-accent="paint_it_black"] {
@@ -2326,7 +2329,7 @@
   font-family: var(--font-body) !important;
   font-size: 11px !important;
   font-weight: 700 !important;
-  color: #22c55e !important;
+  color: var(--color-success) !important;
   text-transform: uppercase !important;
   letter-spacing: 0.06em !important;
   display: inline-flex !important;
@@ -2338,7 +2341,7 @@
   width: 8px !important;
   height: 8px !important;
   border-radius: 9999px !important;
-  background: #22c55e !important;
+  background: var(--color-success) !important;
 }
 
 [data-skin="timeline"] .profile-card-kicker {
