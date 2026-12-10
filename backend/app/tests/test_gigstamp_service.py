@@ -180,6 +180,14 @@ def test_parse_dedupes_ampersand_spellings_and_allows_festivals():
     assert parsed["city"] == "Milton Keynes"
 
 
+def test_parse_drops_non_gigstamp_source_url():
+    raw = dict(_by_id("38f26e6a-95dd-4866-aadd-2af2dbc09dc7"), url="https://evil.example/phish")
+    parsed = parse_gigstamp_event(raw)
+    assert parsed is not None
+    assert parsed["source_url"] is None
+    assert parsed["ticket_url"] == raw["booking"]["url"]
+
+
 # ---- client -----------------------------------------------------------------
 
 

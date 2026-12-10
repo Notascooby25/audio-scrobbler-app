@@ -558,6 +558,19 @@ the NAS listing.** The live setup has drifted from the repos before.
   made, skipped if the person already has any snapshot for that year. Nothing is
   needed on the host for the default; set the variable only to change the first
   year or turn it off.
+- **v0.59.0 (2026-12-10): Gigstamp mainstream UK gig discovery.** Ticketmaster's
+  developer signup now restricts keys to businesses/organisations, so
+  **Gigstamp** (`gigstamp.co.uk`, no API key required) was added alongside
+  Skiddle for major UK touring rooms (`scale=major&category=original` across
+  Gigstamp's 26 UK cities). Added nullable `discovered_gigs.source_url`
+  (migration `0041`) to store each Gigstamp gig page URL alongside its
+  unmodified affiliate booking link (`ticket_url`). Enabled by default
+  (`GIGSTAMP_ENABLED=true`; explicitly `false` in `docker-compose.preview.yml`),
+  so no hand edit is required on the production host. Added read-time
+  cross-source deduplication in `gig_discovery_service.py` (preserving user
+  Going/Interested state), support-act matching, per-card `Gigstamp ↗`
+  citation links, and `GigstampCredit` in `DiscoverGigsTab.jsx`. Spec §8 in
+  `docs/superpowers/specs/2026-11-16-gig-discovery-design.md`.
 - **Dependency updates (2026-11-18, no version bump):** PyJWT 2.15.1 (backend),
   requests 2.34.2 and python-dotenv 1.2.4 (backend and worker). Sign-in tokens
   are unchanged: `backend/app/tests/test_jwt_compat.py` decodes a token minted by

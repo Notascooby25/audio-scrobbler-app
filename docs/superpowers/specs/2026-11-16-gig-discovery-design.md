@@ -168,3 +168,20 @@ Listings whose start date is already past (courses, exhibitions) are ignored. Th
 **Unknowns:** Skiddle publishes no daily or hourly limits and may change them at any time; watch worker logs for 429s. The per-artist and UK-window caps are the knobs (`SKIDDLE_ARTISTS_PER_USER`, `SKIDDLE_ARTIST_SEARCH_CAP`, `SKIDDLE_UK_*`).
 
 **Configuration:** `SKIDDLE_API_KEY` (and optional `SKIDDLE_USER_AGENT_URL`) in `.env` / `.env.production`, passed through both compose files. With no key the source does nothing; the Discover tab works when either key is set. The preview uses a placeholder key and has no internet, so Skiddle is never called from it.
+
+---
+
+## 8. Gigstamp mainstream UK source (added 2026-12-10, v0.59.0)
+
+**Why:** Ticketmaster's developer signup now restricts API keys to businesses and organisations (excluding personal/hobby apps). **Gigstamp** (`gigstamp.co.uk`) publishes a free, read-only JSON API covering 26 major UK touring cities and aggregates Ticketmaster, See Tickets, Gigantic, and Skiddle with an explicit `scale` (`major` vs `grassroots`) and `category` (`original`, `festival`, `comedy`, `tribute`, etc.).
+
+**Schema:** Migration `0041_add_discovered_gig_source_url` adds nullable `discovered_gigs.source_url` (`VARCHAR(512)`) so Gigstamp listings keep both their unmodified booking affiliate link (`ticket_url`) and the direct link back to each Gigstamp gig page (`source_url`).
+
+**Client (`backend/app/services/gigstamp_service.py`):** Enabled by default (`GIGSTAMP_ENABLED=true`; set to `false` in `docker-compose.preview.yml`). Throttled at 1 request/second, 8-second timeout, exponential back-off with jitter honouring `Retry-After`, stopping the sweep on 401/403 or repeated failures. Validates city slugs against `^[a-z0-9][a-z0-9-]{0,63}$`, validates all external URLs via `sanitize_external_url`, parses both headliner (`act`) and support acts (`support`) into `attraction_names`/`attraction_keys`, skips non-music categories (`comedy`, `tribute`, etc.), and formats lowercase UK city/venue names cleanly (preserving acronyms such as O2 and AO).
+
+**Sweeps (`gig_discovery_sync_service.py`):** Full 6-hourly sweeps query `GET /cities` and then `GET /cities/{slug}/gigs?scale=major&category=original&tributes=false&limit=500` across all supported UK cities (fetching one follow-up date page if a city hits 500, e.g. London). Single-user refreshes (after saving a home city) only query Gigstamp cities matching the user's `home_city`.
+
+**Cross-source deduplication (`gig_discovery_service.py`):** When different sources list the same artist on the same day in the same city or venue, `query_discovered_gigs` collapses them into one card at read time — keeping any row the user already marked **Going** or **Interested**, and otherwise preferring Ticketmaster > Gigstamp > Skiddle. Same-source events on the same day (e.g. matinee and evening) are never collapsed.
+
+**Display and terms:** Gigstamp cards keep the unmodified affiliate link on **Tickets ↗** and cite the Gigstamp gig page via **Gigstamp ↗** (falling back to a single **View on Gigstamp ↗** link when both URLs match). `GigstampCredit` renders at the bottom of Discover whenever Gigstamp listings appear.
+

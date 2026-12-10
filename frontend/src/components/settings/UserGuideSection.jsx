@@ -428,9 +428,10 @@ export default function UserGuideSection() {
         <ul>
           <li>
             <strong>Discover Upcoming &amp; Local Gigs:</strong> Open the <em>Discover</em> tab
-            under <em>Gigs</em> to see upcoming and newly announced shows (UK events come from
-            Skiddle) for your regularly played or seen-live artists (<em>My Artists</em>), or switch
-            to <em>Local Radar</em> to browse shows within a mile radius of your saved{" "}
+            under <em>Gigs</em> to see upcoming and newly announced shows (mainstream UK touring
+            rooms come from Gigstamp and grassroots/local UK events come from Skiddle) for your
+            regularly played or seen-live artists (<em>My Artists</em>), or switch to{" "}
+            <em>Local Radar</em> to browse shows within a mile radius of your saved{" "}
             <em>Home city</em> (tick <em>Only gigs by my artists</em> to narrow it). Pick{" "}
             <em>When</em> (any time, this weekend, next 7 or 30 days) and optionally <em>Only</em>{" "}
             newly announced or interested gigs. <em>Artist criteria</em> lets you choose between

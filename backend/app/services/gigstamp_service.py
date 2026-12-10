@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 from datetime import date
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -295,6 +296,16 @@ class GigstampClient:
         return collected
 
 
+def _sanitize_gigstamp_page_url(url: str | None) -> str | None:
+    cleaned = sanitize_external_url(url)
+    if not cleaned:
+        return None
+    host = (urlparse(cleaned).hostname or "").lower()
+    if host == "gigstamp.co.uk" or host.endswith(".gigstamp.co.uk"):
+        return cleaned
+    return None
+
+
 def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) -> dict[str, Any] | None:
     """Map one Gigstamp gig onto discovered_gigs columns, or None if unusable/non-music."""
     external_id = str(event.get("id") or "").strip()
@@ -337,7 +348,7 @@ def parse_gigstamp_event(event: dict[str, Any], city_slug: str | None = None) ->
     raw_city = venue.get("town") or event.get("citySlug") or city_slug or ""
     city = format_city_name(str(raw_city))
 
-    source_url = sanitize_external_url(event.get("url"))
+    source_url = _sanitize_gigstamp_page_url(event.get("url"))
     booking = event.get("booking") or {}
     booking_url = sanitize_external_url(booking.get("url"))
     ticket_url = booking_url or source_url
