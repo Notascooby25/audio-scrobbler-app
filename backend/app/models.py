@@ -548,6 +548,7 @@ class DiscoveredGig(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     last_synced_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     ticket_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_cancelled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
