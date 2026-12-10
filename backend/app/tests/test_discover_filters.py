@@ -48,6 +48,7 @@ def _gig(
     source: str = "skiddle",
     city: str = "Coventry",
     country_code: str = "GB",
+    event_name: str | None = None,
     **kw: Any,
 ):
     gig = DiscoveredGig(
@@ -57,7 +58,7 @@ def _gig(
         artist_key=ext,
         attraction_names=[ext],
         attraction_keys=[ext],
-        event_name=ext,
+        event_name=event_name or ext,
         venue_name="V",
         city=city,
         country_code=country_code,
@@ -272,3 +273,16 @@ def test_saved_filters_persist_scale_and_category_toggles(db: Session, user: Use
     by_id = {i["external_id"]: i for i in res["items"]}
     assert by_id["grass-tribute"]["scale"] == "grassroots"
     assert by_id["grass-tribute"]["category"] == "tribute"
+
+
+def test_read_time_fallback_catches_pre_sync_performer_as_star_tributes(db: Session, user: User):
+    _gig(
+        db,
+        "sk-amy",
+        source="skiddle",
+        scale="grassroots",
+        category="original",
+        event_name="Caroline Lowe as Amy Winehouse",
+    )
+    assert "sk-amy" not in _ids(db, user)
+    assert "sk-amy" in _ids(db, user, include_tributes=True)

@@ -24,7 +24,7 @@ from .gig_discovery_sync_service import (
     get_user_discovery_artists,
     merge_discovery_filters,
 )
-from .gig_discovery_text import canonical_artist_key, match_key
+from .gig_discovery_text import canonical_artist_key, classify_gig_category, match_key
 
 logger = logging.getLogger(__name__)
 
@@ -432,6 +432,8 @@ def query_discovered_gigs(
 
         gig_scale = (gig.scale or "grassroots").strip().lower()
         gig_category = (gig.category or "original").strip().lower()
+        if gig_category == "original":
+            gig_category = classify_gig_category(gig.event_name)
         if not effective_only_interested:
             if effective_scale in ("major", "grassroots") and gig_scale != effective_scale:
                 continue
