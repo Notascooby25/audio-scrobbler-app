@@ -26,6 +26,12 @@ from backend.app.services.gig_discovery_sync_service import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _disable_other_sources(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("SKIDDLE_API_KEY", "")
+    monkeypatch.setenv("GIGSTAMP_ENABLED", "false")
+
+
 @pytest.fixture
 def db_session():
     engine = create_engine("sqlite:///:memory:")

@@ -166,6 +166,7 @@ def setup_db(monkeypatch):
 def test_discover_unconfigured_returns_200_gracefully(monkeypatch):
     monkeypatch.setenv("TICKETMASTER_API_KEY", "")
     monkeypatch.setenv("SKIDDLE_API_KEY", "")
+    monkeypatch.setenv("GIGSTAMP_ENABLED", "false")
     res = client.get("/setlists/discover")
     assert res.status_code == 200
     body = res.json()

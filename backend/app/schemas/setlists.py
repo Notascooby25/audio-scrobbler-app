@@ -354,6 +354,7 @@ class DiscoveredGigItem(BaseModel):
     event_date: str
     event_time: str | None = None
     ticket_url: str | None = None
+    source_url: str | None = None
     image_url: str | None = None
     distance_miles: float | None = None
     is_my_artist: bool
