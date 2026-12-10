@@ -40,6 +40,7 @@ def _events() -> list[dict[str, Any]]:
 def only_skiddle_configured(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SKIDDLE_API_KEY", "test-skiddle-key")
     monkeypatch.setenv("TICKETMASTER_API_KEY", "")
+    monkeypatch.setenv("GIGSTAMP_ENABLED", "false")
 
 
 @pytest.fixture

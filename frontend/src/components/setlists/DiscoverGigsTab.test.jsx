@@ -212,6 +212,71 @@ describe("DiscoverGigsTab", () => {
     });
   });
 
+  describe("Gigstamp credit and gig page citation", () => {
+    const gigstampItem = {
+      ...SAMPLE_RESPONSE.items[0],
+      id: 31,
+      source: "gigstamp",
+      external_id: "gs-31",
+      artist_name: "The Darkness",
+      event_name: "The Darkness (with Feeder)",
+      venue_name: "AO Arena",
+      city: "Manchester",
+      ticket_url: "https://www.awin1.com/pclick.php?p=43317743440",
+      source_url:
+        "https://www.gigstamp.co.uk/manchester/the-darkness-manchester-ao-arena-2026-12-11",
+    };
+
+    const renderTab = () =>
+      render(
+        <MemoryRouter>
+          <DiscoverGigsTab token="tok" onOpenGig={vi.fn()} onGigAdded={vi.fn()} />
+        </MemoryRouter>
+      );
+
+    it("shows both the booking Tickets link and Gigstamp gig-page citation, plus footer credit", async () => {
+      setlistApi.fetchDiscoveredGigs.mockResolvedValue({
+        ...SAMPLE_RESPONSE,
+        items: [gigstampItem],
+      });
+      renderTab();
+
+      const tickets = await screen.findByRole("link", { name: /^Tickets/i });
+      expect(tickets).toHaveAttribute("href", gigstampItem.ticket_url);
+
+      const cite = screen.getByRole("link", { name: /^Gigstamp ↗$/i });
+      expect(cite).toHaveAttribute("href", gigstampItem.source_url);
+      expect(cite).toHaveAttribute("target", "_blank");
+      expect(cite.getAttribute("rel")).toContain("noopener");
+
+      const footerLink = screen.getByRole("link", { name: /^Gigstamp$/i });
+      expect(footerLink).toHaveAttribute("href", "https://www.gigstamp.co.uk/");
+      expect(
+        screen.getByText(/Always confirm dates, times and prices with the venue or ticket seller/i)
+      ).toBeInTheDocument();
+    });
+
+    it("falls back to a single View on Gigstamp link when booking URL equals source URL", async () => {
+      setlistApi.fetchDiscoveredGigs.mockResolvedValue({
+        ...SAMPLE_RESPONSE,
+        items: [{ ...gigstampItem, ticket_url: gigstampItem.source_url }],
+      });
+      renderTab();
+
+      const viewLink = await screen.findByRole("link", { name: /View on Gigstamp/i });
+      expect(viewLink).toHaveAttribute("href", gigstampItem.source_url);
+      expect(screen.queryByRole("link", { name: /^Gigstamp ↗$/i })).not.toBeInTheDocument();
+    });
+
+    it("hides Gigstamp credit when no gig comes from Gigstamp", async () => {
+      renderTab();
+      await waitFor(() => {
+        expect(screen.getByText("Fontaines D.C. Live")).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/Mainstream UK gig listings from/i)).not.toBeInTheDocument();
+    });
+  });
+
   it("shows a gig you already logged as Going, without the interested or going buttons", async () => {
     const onOpenGig = vi.fn();
     setlistApi.fetchDiscoveredGigs.mockResolvedValue({

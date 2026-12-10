@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.59.0",
+    date: "2026-12-10",
+    changes: [
+      "Gigs → Discover: added Gigstamp as a live source for mainstream UK touring rooms (arenas, academies and big theatres across 26 UK cities) alongside Skiddle, matching both headliners and support acts against your favourite artists.",
+      "Duplicate listings shared between Gigstamp and Skiddle are merged automatically into one card while preserving gigs you have already marked Interested or Going, with direct ticket links and Gigstamp attribution on each listing.",
+    ],
+  },
+  {
     version: "0.58.0",
     date: "2026-12-03",
     changes: [

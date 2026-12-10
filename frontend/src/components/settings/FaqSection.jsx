@@ -873,16 +873,17 @@ const FAQ_DATA = [
     question: "Where do the gigs on the Discover tab come from, and how fresh are they?",
     answer: (
       <p>
-        Discover shows upcoming events from <strong>Skiddle</strong>, which lists mostly UK shows,
-        from small venues to big ones. The app fetches them in the background a few times a day and
-        keeps a copy, so the tab opens instantly and a gig that was announced this morning may take
-        a few hours to appear. It is only as complete as Skiddle&apos;s own listings: shows that are
-        not listed there will not appear, and the details come from promoters, so check the date and
-        venue with the ticket seller before you buy. Use <em>View on Skiddle</em> to open the event
-        page. If you have already logged a gig (from Setlist.fm or by hand), Discover recognises it
-        by artist name and date, even when the spelling differs slightly, and shows{" "}
-        <strong>✓ Going</strong> instead of the Going button. This app is not affiliated with or
-        endorsed by Skiddle.
+        Discover combines upcoming UK events from <strong>Gigstamp</strong> (major arenas, academies
+        and big touring rooms across 26 UK cities, including support acts) and{" "}
+        <strong>Skiddle</strong> (local and grassroots UK venues and festivals). When both list the
+        same show on the same night, Discover merges them into a single card. The app fetches
+        updates in the background a few times a day and keeps a copy, so the tab opens instantly and
+        a gig that was announced this morning may take a few hours to appear. Always check the date,
+        time and price with the venue or ticket seller before you buy. Use <em>Tickets</em> or{" "}
+        <em>Gigstamp</em> (or <em>View on Skiddle</em>) to open the listing. If you have already
+        logged a gig (from Setlist.fm or by hand), Discover recognises it by artist name and date,
+        even when the spelling differs slightly, and shows <strong>✓ Going</strong> instead of the
+        Going button. This app is not affiliated with or endorsed by Skiddle or Gigstamp.
       </p>
     ),
   },

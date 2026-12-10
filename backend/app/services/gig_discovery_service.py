@@ -132,6 +132,66 @@ def trigger_worker_discovery_sync(user_id: int | None = None) -> None:
         logger.debug("Non-fatal worker discovery trigger skip: %s", exc)
 
 
+_SOURCE_PRIORITY: dict[str, int] = {
+    "ticketmaster": 3,
+    "gigstamp": 2,
+    "skiddle": 1,
+}
+
+
+def _item_priority(item: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Higher tuple wins when two different sources list the same show."""
+    return (
+        1 if item.get("already_going") else 0,
+        1 if item.get("is_interested") else 0,
+        0 if item.get("is_possible_match") else 1,
+        _SOURCE_PRIORITY.get(str(item.get("source") or ""), 0),
+    )
+
+
+def _same_show_across_sources(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """True when two listings from different sources describe the same show on the same day."""
+    if a.get("source") == b.get("source") or a.get("event_date") != b.get("event_date"):
+        return False
+
+    city_a, city_b = _loose(a.get("city")), _loose(b.get("city"))
+    venue_a, venue_b = _loose(a.get("venue_name")), _loose(b.get("venue_name"))
+    same_place = (bool(city_a and city_b) and city_a == city_b) or (bool(venue_a and venue_b) and venue_a == venue_b)
+    if not same_place:
+        return False
+
+    artist_a, artist_b = _loose(a.get("artist_name")), _loose(b.get("artist_name"))
+    if artist_a and artist_b and artist_a == artist_b:
+        return True
+
+    # Catch cases where Skiddle has only an event title containing the headliner's name.
+    title_a, title_b = f" {_loose(a.get('event_name'))} ", f" {_loose(b.get('event_name'))} "
+    if len(artist_a) >= _MIN_TITLE_MATCH_LENGTH and f" {artist_a} " in title_b:
+        return True
+    if len(artist_b) >= _MIN_TITLE_MATCH_LENGTH and f" {artist_b} " in title_a:
+        return True
+    return False
+
+
+def _deduplicate_cross_source(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse duplicate listings from different sources while preserving original ordering."""
+    kept: list[dict[str, Any]] = []
+    by_date_indices: dict[str, list[int]] = {}
+    for candidate in items:
+        day = str(candidate.get("event_date") or "")
+        match_index: int | None = None
+        for idx in by_date_indices.get(day, []):
+            if _same_show_across_sources(kept[idx], candidate):
+                match_index = idx
+                break
+        if match_index is None:
+            by_date_indices.setdefault(day, []).append(len(kept))
+            kept.append(candidate)
+        elif _item_priority(candidate) > _item_priority(kept[match_index]):
+            kept[match_index] = candidate
+    return kept
+
+
 def query_discovered_gigs(
     db: Session,
     user_id: int,
@@ -307,6 +367,7 @@ def query_discovered_gigs(
                 "event_date": gig.event_date.isoformat(),
                 "event_time": gig.event_time,
                 "ticket_url": gig.ticket_url,
+                "source_url": gig.source_url,
                 "image_url": gig.image_url,
                 "distance_miles": distance_miles,
                 "is_my_artist": is_my_artist,
@@ -318,6 +379,8 @@ def query_discovered_gigs(
                 "concert_id": already_concert_id,
             }
         )
+
+    items = _deduplicate_cross_source(items)
 
     return {
         "configured": True,

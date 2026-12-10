@@ -47,6 +47,8 @@ services:
       TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY:-}
       SKIDDLE_API_KEY: ${SKIDDLE_API_KEY:-}
       SKIDDLE_USER_AGENT_URL: ${SKIDDLE_USER_AGENT_URL:-}
+      GIGSTAMP_ENABLED: ${GIGSTAMP_ENABLED:-true}
+      GIGSTAMP_USER_AGENT_URL: ${GIGSTAMP_USER_AGENT_URL:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
       interval: 10s
@@ -88,6 +90,8 @@ services:
       TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY:-}
       SKIDDLE_API_KEY: ${SKIDDLE_API_KEY:-}
       SKIDDLE_USER_AGENT_URL: ${SKIDDLE_USER_AGENT_URL:-}
+      GIGSTAMP_ENABLED: ${GIGSTAMP_ENABLED:-true}
+      GIGSTAMP_USER_AGENT_URL: ${GIGSTAMP_USER_AGENT_URL:-}
     # To enable worker file-based import, mount a host directory at /data/imports and set WORKER_FILE_IMPORT_ENABLED=true:
     # volumes:
     #   - ./worker-imports:/data/imports

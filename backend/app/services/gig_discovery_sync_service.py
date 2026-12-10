@@ -20,10 +20,13 @@ from ..models import (
     UserPreferences,
 )
 
-from .gig_discovery_text import normalize_artist_key, sanitize_external_url
+from .gig_discovery_text import match_key, normalize_artist_key, sanitize_external_url
+from .gigstamp_service import GigstampClient, is_gigstamp_enabled, parse_gigstamp_event
 from .skiddle_service import SkiddleClient, parse_skiddle_event
 
 logger = logging.getLogger(__name__)
+
+GIGSTAMP_MAX_PAGES_PER_CITY = 2
 
 # Skiddle sweeps. Fewer, wider requests: one geo search per home location, and the UK-wide
 # list is read in date windows so far-off gigs are covered too (days from today: start, end).
@@ -91,12 +94,14 @@ def encode_geohash(lat: float, lng: float, precision: int = 7) -> str:
 
 
 def configured_sources() -> list[str]:
-    """Names of the discovery sources that currently have an API key."""
+    """Names of the discovery sources that are currently enabled / have an API key."""
     sources: list[str] = []
     if os.getenv("TICKETMASTER_API_KEY", "").strip("'\" \r\n"):
         sources.append("ticketmaster")
     if os.getenv("SKIDDLE_API_KEY", "").strip("'\" \r\n"):
         sources.append("skiddle")
+    if is_gigstamp_enabled():
+        sources.append("gigstamp")
     return sources
 
 
@@ -466,10 +471,71 @@ def _sweep_skiddle(
     return searches, upserted
 
 
+def _upsert_gigstamp_events(
+    db: Session,
+    raw_events: list[dict[str, Any]],
+    city_slug: str,
+    now: datetime,
+) -> int:
+    today = date.today()
+    parsed = [
+        p
+        for p in (parse_gigstamp_event(raw, city_slug=city_slug) for raw in raw_events)
+        if p and p["event_date"] >= today
+    ]
+    return _upsert_parsed(db, parsed, now)
+
+
+def _match_gigstamp_cities_for_home(home_cities: list[str], supported_cities: list[str]) -> list[str]:
+    """Match saved home_city text (e.g. 'Manchester, UK') to Gigstamp's supported city slugs."""
+    matched: list[str] = []
+    normalised_homes = [f" {match_key(home)} " for home in home_cities if match_key(home)]
+    if not normalised_homes:
+        return matched
+    for slug in supported_cities:
+        slug_key = match_key(slug.replace("-", " "))
+        if not slug_key:
+            continue
+        if any(f" {slug_key} " in home for home in normalised_homes):
+            matched.append(slug)
+    return matched
+
+
+def _sweep_gigstamp(
+    db: Session,
+    client: GigstampClient,
+    home_cities: list[str],
+    full_sweep: bool,
+    today: date,
+    now: datetime,
+) -> tuple[int, int]:
+    """Run polite Gigstamp sweeps for major UK music gigs. Returns (city queries, events stored)."""
+    supported_cities = client.list_cities()
+    if client.blocked or not supported_cities:
+        return 0, 0
+
+    target_cities = supported_cities if full_sweep else _match_gigstamp_cities_for_home(home_cities, supported_cities)
+    queries = 0
+    upserted = 0
+    for city_slug in target_cities:
+        if client.blocked:
+            break
+        events = client.fetch_city_major_gigs(
+            city_slug,
+            from_date=today,
+            max_pages=GIGSTAMP_MAX_PAGES_PER_CITY,
+        )
+        queries += 1
+        upserted += _upsert_gigstamp_events(db, events, city_slug, now)
+        db.commit()
+    return queries, upserted
+
+
 def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, int]:
-    """Sweep the configured sources (Ticketmaster, Skiddle) and cache results in the database."""
+    """Sweep the configured sources (Ticketmaster, Skiddle, Gigstamp) and cache results in the database."""
     client = TicketmasterClient()
     skiddle = SkiddleClient()
+    gigstamp = GigstampClient()
     stats = {
         "configured": 0,
         "upserted": 0,
@@ -478,8 +544,10 @@ def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, i
         "local_queries": 0,
         "skiddle_queries": 0,
         "skiddle_upserted": 0,
+        "gigstamp_queries": 0,
+        "gigstamp_upserted": 0,
     }
-    if not client.api_key and not skiddle.api_key:
+    if not client.api_key and not skiddle.api_key and not gigstamp.enabled:
         return stats
 
     now = utc_now()
@@ -497,6 +565,7 @@ def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, i
     ranked_by_user_full: list[list[str]] = []
     ranked_by_user: list[list[str]] = []
     local_targets: list[tuple[float, float, int]] = []
+    home_cities: list[str] = []
 
     for user in users:
         prefs = db.scalar(select(UserPreferences).where(UserPreferences.user_id == user.id))
@@ -505,6 +574,8 @@ def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, i
         ranked_by_user_full.append(ranked)
         ranked_by_user.append(ranked[:SKIDDLE_ARTISTS_PER_USER])
 
+        if prefs and prefs.home_city:
+            home_cities.append(prefs.home_city)
         if prefs and prefs.home_lat is not None and prefs.home_lng is not None:
             radius = max(int(prefs.local_gig_radius_miles or 10), 25)
             local_targets.append((prefs.home_lat, prefs.home_lng, min(radius, 100)))
@@ -555,6 +626,11 @@ def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, i
             db, skiddle, local_targets, skiddle_artists, include_uk, today, now
         )
 
+    gigstamp_queries = 0
+    gigstamp_upserted = 0
+    if gigstamp.enabled:
+        gigstamp_queries, gigstamp_upserted = _sweep_gigstamp(db, gigstamp, home_cities, user_id is None, today, now)
+
     db.commit()
     stats.update(
         {
@@ -565,6 +641,8 @@ def sync_discovered_gigs(db: Session, user_id: int | None = None) -> dict[str, i
             "local_queries": local_queries,
             "skiddle_queries": skiddle_queries,
             "skiddle_upserted": skiddle_upserted,
+            "gigstamp_queries": gigstamp_queries,
+            "gigstamp_upserted": gigstamp_upserted,
         }
     )
     return stats

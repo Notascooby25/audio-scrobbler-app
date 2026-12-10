@@ -1,0 +1,135 @@
+{
+  "city": "manchester",
+  "count": 5,
+  "gigs": [
+    {
+      "id": "38f26e6a-95dd-4866-aadd-2af2dbc09dc7",
+      "slug": "the-darkness-manchester-ao-arena-2026-12-11",
+      "url": "https://www.gigstamp.co.uk/manchester/the-darkness-manchester-ao-arena-2026-12-11",
+      "act": "The Darkness",
+      "support": "Feeder + The Subways",
+      "category": "original",
+      "eventStatus": "scheduled",
+      "scale": "major",
+      "citySlug": "manchester",
+      "venue": {
+        "slug": "manchester-ao-arena",
+        "name": "ao arena",
+        "locality": null,
+        "town": null,
+        "district": null,
+        "lat": 53.488164,
+        "lng": -2.244066
+      },
+      "date": "2026-12-11",
+      "endDate": null,
+      "startTime": "19:00",
+      "start": "2026-12-11T19:00:00",
+      "price": "from £45.00",
+      "booking": {
+        "url": "https://www.awin1.com/pclick.php?p=43317743440&a=2994161&m=7816&clickref=manchester-api",
+        "source": "seetickets"
+      },
+      "image": "https://s1.ticketm.net/dam/a/darkness.jpg"
+    },
+    {
+      "id": "6f4b2920-b501-4942-bcae-5d2e0f36a4db",
+      "slug": "jamie-cullum-london-royal-albert-hall-2026-12-10",
+      "url": "https://www.gigstamp.co.uk/london/jamie-cullum-london-royal-albert-hall-2026-12-10",
+      "act": "Jamie Cullum",
+      "support": null,
+      "category": "original",
+      "eventStatus": "scheduled",
+      "scale": "major",
+      "citySlug": "london",
+      "venue": {
+        "slug": "london-royal-albert-hall",
+        "name": "royal albert hall",
+        "locality": null,
+        "town": null,
+        "district": "kensington",
+        "lat": 51.501277,
+        "lng": -0.177552
+      },
+      "date": "2026-12-10",
+      "endDate": null,
+      "startTime": "18:45",
+      "start": "2026-12-10T18:45:00",
+      "price": "from £38.89",
+      "booking": null,
+      "image": "https://cdn2.gigantic.com/static/images/campaign/jamie_cullum.png"
+    },
+    {
+      "id": "5f0bb013-20f1-479c-acce-b764674bd86b",
+      "slug": "mo-gilligan-london-the-o2-arena-2026-12-10",
+      "url": "https://www.gigstamp.co.uk/london/mo-gilligan-london-the-o2-arena-2026-12-10",
+      "act": "Mo Gilligan",
+      "support": null,
+      "category": "comedy",
+      "eventStatus": "scheduled",
+      "scale": "major",
+      "citySlug": "london",
+      "venue": {
+        "slug": "london-the-o2-arena",
+        "name": "the o2 arena",
+        "lat": 51.501581,
+        "lng": 0.005519
+      },
+      "date": "2026-12-10",
+      "startTime": "18:30",
+      "booking": {
+        "url": "https://ticketmaster.evyy.net/example",
+        "source": "ticketmaster"
+      },
+      "image": null
+    },
+    {
+      "id": "aa11bb22-cc33-44dd-88ee-99ff00112233",
+      "slug": "biffy-clyro-stoke-on-trent-victoria-hall-2026-12-18",
+      "url": "https://www.gigstamp.co.uk/stoke-on-trent/biffy-clyro-stoke-on-trent-victoria-hall-2026-12-18",
+      "act": "Biffy Clyro",
+      "support": null,
+      "category": "original",
+      "eventStatus": "cancelled",
+      "scale": "major",
+      "citySlug": "stoke-on-trent",
+      "venue": {
+        "slug": "stoke-victoria-hall",
+        "name": "the o2 academy of music",
+        "lat": 53.025,
+        "lng": -2.176
+      },
+      "date": "2026-12-18",
+      "startTime": null,
+      "booking": {
+        "url": "javascript:alert(1)",
+        "source": "seetickets"
+      },
+      "image": "data:image/png;base64,abc"
+    },
+    {
+      "id": "bb22cc33-dd44-45ee-99ff-001122334455",
+      "slug": "echo-and-the-bunnymen-milton-keynes-bowl-2027-06-12",
+      "url": "https://www.gigstamp.co.uk/milton-keynes/echo-and-the-bunnymen-milton-keynes-bowl-2027-06-12",
+      "act": "Echo & The Bunnymen",
+      "support": "Echo and the Bunnymen + Pulp",
+      "category": "festival",
+      "eventStatus": "scheduled",
+      "scale": "major",
+      "citySlug": "milton-keynes",
+      "venue": {
+        "slug": "mk-bowl",
+        "name": "national bowl",
+        "lat": 52.022,
+        "lng": -0.785
+      },
+      "date": "2027-06-12",
+      "startTime": "16:00",
+      "booking": {
+        "url": "https://www.awin1.com/pclick.php?p=999",
+        "source": "seetickets"
+      },
+      "image": null
+    }
+  ]
+}
