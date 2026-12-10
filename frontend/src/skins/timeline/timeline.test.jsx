@@ -706,7 +706,7 @@ describe("Timeline Skin: Token Contract, Rules & Contrast Matrix", () => {
       expect(cssContent).toContain(
         '[data-skin="timeline"] .report-category-grid .library-rank-row'
       );
-      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions" !important');
+      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions"');
       expect(cssContent).toContain(
         '[data-skin="timeline"] .report-category-grid .library-row-copy'
       );

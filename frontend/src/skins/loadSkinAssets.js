@@ -19,7 +19,7 @@ export function loadSkinAssets(skinId) {
       import("@fontsource/schibsted-grotesk/500.css"),
       import("@fontsource/schibsted-grotesk/600.css"),
       import("@fontsource/schibsted-grotesk/700.css"),
-      import("./timeline/timeline.css"),
+      import("./timeline/timeline-layer.css"),
     ]);
   } else if (skinId === "sleeve") {
     promise = Promise.all([
@@ -28,7 +28,7 @@ export function loadSkinAssets(skinId) {
       import("@fontsource/hanken-grotesk/500.css"),
       import("@fontsource/hanken-grotesk/600.css"),
       import("@fontsource/hanken-grotesk/700.css"),
-      import("./sleeve/sleeve.css"),
+      import("./sleeve/sleeve-layer.css"),
     ]);
   } else {
     return Promise.resolve();

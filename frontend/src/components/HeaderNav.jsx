@@ -274,7 +274,7 @@ export default function HeaderNav() {
                       top: "-6px",
                       right: "-8px",
                       backgroundColor: "var(--color-danger, #ef4444)",
-                      color: "#ffffff",
+                      color: "var(--color-on-accent, #ffffff)",
                       borderRadius: "9999px",
                       padding: "1px 5px",
                       fontSize: "10px",

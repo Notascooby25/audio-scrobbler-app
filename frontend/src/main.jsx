@@ -2,7 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import App from "./App.jsx";
-import "./styles.css";
+import "./layers.css";
+import "./base-layer.css";
 import { detectInitialSkin } from "./skins/useSkin";
 import { loadSkinAssets } from "./skins/loadSkinAssets";
 

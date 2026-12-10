@@ -262,7 +262,9 @@ export default function FlatJukebox({
                   background: currentPick.is_completed
                     ? "var(--color-primary)"
                     : "var(--color-surface)",
-                  color: currentPick.is_completed ? "#FFFFFF" : "var(--color-ink)",
+                  color: currentPick.is_completed
+                    ? "var(--color-on-accent, #FFFFFF)"
+                    : "var(--color-ink)",
                   border: "1px solid var(--color-border)",
                   borderRadius: "4px",
                   padding: "3px 8px",
@@ -291,7 +293,9 @@ export default function FlatJukebox({
                   background: currentPick.is_completed
                     ? "var(--color-primary)"
                     : "var(--color-surface)",
-                  color: currentPick.is_completed ? "#FFFFFF" : "var(--color-ink)",
+                  color: currentPick.is_completed
+                    ? "var(--color-on-accent, #FFFFFF)"
+                    : "var(--color-ink)",
                   border: "1px solid var(--color-border)",
                   borderRadius: "4px",
                   padding: "3px 8px",
@@ -361,24 +365,12 @@ export default function FlatJukebox({
         </div>
       </div>
 
-      <div className="jukebox-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="jukebox-actions">
         <button
           type="button"
           className="jukebox-action-primary"
           disabled={busy || !canRoll}
           onClick={() => handleRoll(onLuckyDip)}
-          style={{
-            flex: 2,
-            padding: "10px 16px",
-            background: "var(--color-primary)",
-            color: "#FFFFFF",
-            border: "none",
-            borderRadius: "6px",
-            fontWeight: 600,
-            fontSize: "13px",
-            cursor: busy || !canRoll ? "not-allowed" : "pointer",
-            opacity: busy || !canRoll ? 0.5 : 1,
-          }}
         >
           🎲 Lucky Dip (Spin)
         </button>
@@ -387,18 +379,6 @@ export default function FlatJukebox({
           className="jukebox-action-reroll"
           disabled={busy || !sessionActive || outOfRolls}
           onClick={() => handleRoll(onReroll)}
-          style={{
-            flex: 1,
-            padding: "10px 12px",
-            background: "var(--color-surface)",
-            color: "var(--color-ink)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "6px",
-            fontWeight: 600,
-            fontSize: "13px",
-            cursor: busy || !sessionActive || outOfRolls ? "not-allowed" : "pointer",
-            opacity: busy || !sessionActive || outOfRolls ? 0.5 : 1,
-          }}
         >
           Re-roll ({rollsLeft} left)
         </button>
@@ -408,18 +388,6 @@ export default function FlatJukebox({
           target="_blank"
           rel="noopener noreferrer"
           onClick={onCommit}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "10px 14px",
-            background: "var(--color-spotify-fill, #15803D)",
-            color: "var(--color-on-accent, #FFFFFF)",
-            textDecoration: "none",
-            borderRadius: "6px",
-            fontWeight: 600,
-            fontSize: "13px",
-          }}
         >
           Open in Spotify ↗
         </a>

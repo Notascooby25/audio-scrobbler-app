@@ -92,7 +92,7 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
             borderRadius: "6px",
             border: "1px solid var(--color-border)",
             background: expanded ? "var(--color-primary)" : "var(--color-surface)",
-            color: expanded ? "#FFFFFF" : "var(--color-ink)",
+            color: expanded ? "var(--color-on-accent, #FFFFFF)" : "var(--color-ink)",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -155,7 +155,7 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
                     onClick={handlePromptBatch}
                     style={{
                       background: "var(--color-danger, #E11D48)",
-                      color: "#FFFFFF",
+                      color: "var(--color-on-accent, #FFFFFF)",
                       border: "none",
                       borderRadius: "6px",
                       padding: "6px 12px",

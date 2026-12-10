@@ -268,7 +268,7 @@ describe("Sleeve Skin Components", () => {
       const cssContent = fs.readFileSync(cssPath, "utf-8");
 
       expect(cssContent).toContain('[data-skin="sleeve"] .report-category-grid .library-rank-row');
-      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions" !important');
+      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions"');
       expect(cssContent).toContain('[data-skin="sleeve"] .report-category-grid .library-row-copy');
       expect(cssContent).toContain(
         '[data-skin="sleeve"] .report-category-grid .library-row-copy strong'
