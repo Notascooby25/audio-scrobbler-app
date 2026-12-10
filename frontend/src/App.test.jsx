@@ -101,17 +101,17 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "Play" })).toBeInTheDocument();
   });
 
-  it("renders the Gigs page at /gigs", () => {
+  it("renders the Gigs page at /gigs", async () => {
     window.history.pushState({}, "", "/gigs");
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Gigs" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Gigs" })).toBeInTheDocument();
   });
 
-  it("redirects /setlists to /gigs", () => {
+  it("redirects /setlists to /gigs", async () => {
     window.history.pushState({}, "", "/setlists");
     render(<App />);
     expect(window.location.pathname).toBe("/gigs");
-    expect(screen.getByRole("heading", { name: "Gigs" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Gigs" })).toBeInTheDocument();
   });
 
   it("shows an error after Spotify authorization is cancelled", () => {

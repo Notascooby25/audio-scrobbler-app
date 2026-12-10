@@ -1389,7 +1389,12 @@
   text-transform: none !important;
   cursor: pointer;
   white-space: nowrap !important;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
 [data-skin="sleeve"] button.sfm-tab:hover:not(:disabled) {
@@ -1818,7 +1823,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .sfm-tabbar-actions button.sfm-link:first-child:hover {
@@ -1841,7 +1851,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .sfm-tabbar-actions button.sfm-link:last-child:hover {
@@ -1892,7 +1907,12 @@
   font-size: 13px !important;
   font-weight: 500 !important;
   text-decoration: none !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .sfm-filter button.sfm-link:hover:not(.is-current) {
@@ -1943,7 +1963,12 @@
   align-items: center !important;
   gap: 16px !important;
   min-height: 64px !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .sfm-gig:nth-child(odd) {
@@ -2291,7 +2316,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .sfm-gig-actions button.sfm-link:hover,
@@ -2538,7 +2568,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .profile-button-row .profile-connect-button {
@@ -2683,7 +2718,12 @@
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
   min-height: 48px !important;
   width: 100% !important;
   box-sizing: border-box !important;
@@ -2717,7 +2757,12 @@
   align-items: center !important;
   justify-content: space-between !important;
   gap: 12px !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
   min-height: 64px !important;
 }
 
@@ -2759,7 +2804,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .blocked-list li .settings-link:hover {
@@ -2822,7 +2872,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .connect-source-card button:not(.secondary):hover,
@@ -2844,7 +2899,12 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .connect-source-card button.secondary:hover {
@@ -2958,7 +3018,12 @@
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .settings-form button:not(.destructive):not([role="tab"]):hover {
@@ -2997,7 +3062,12 @@
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease !important;
 }
 
 [data-skin="sleeve"] .settings-form button.destructive:hover {

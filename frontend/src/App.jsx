@@ -1,21 +1,22 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Layout from "./components/Layout";
-import FollowingPage from "./pages/FollowingPage";
 import HomePage from "./pages/HomePage";
 import LibraryPage from "./pages/LibraryPage";
 import OverviewPage from "./pages/OverviewPage";
-import ProfilePage from "./pages/ProfilePage";
-import ReportsPage from "./pages/ReportsPage";
-import WrappedPage from "./pages/WrappedPage";
-import SettingsPage from "./pages/SettingsPage";
-import ChangelogPage from "./pages/ChangelogPage";
-import SetlistsPage from "./components/setlists/SetlistsPage";
-import SetlistGigPage from "./components/setlists/SetlistGigPage";
 import { fetchUserSettings } from "./api";
 import { readSession } from "./session";
 import { SkinProvider } from "./skins/useSkin";
 import Slot from "./skins/Slot";
+
+const FollowingPage = lazy(() => import("./pages/FollowingPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const WrappedPage = lazy(() => import("./pages/WrappedPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
+const SetlistsPage = lazy(() => import("./components/setlists/SetlistsPage"));
+const SetlistGigPage = lazy(() => import("./components/setlists/SetlistGigPage"));
 
 function RedirectWithSearch({ to }) {
   const location = useLocation();

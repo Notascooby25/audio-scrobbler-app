@@ -781,7 +781,12 @@ h3 {
     sans-serif;
   color: var(--color-ink);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
   white-space: nowrap;
 }
 
@@ -2127,7 +2132,11 @@ button:disabled {
   text-decoration: none;
   font-size: 0.8rem;
   font-weight: 500;
-  transition: all 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
 }
 
 .profile-actions a:hover {
@@ -5176,7 +5185,12 @@ dd {
   color: var(--color-ink);
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
   box-sizing: border-box;
 }
 

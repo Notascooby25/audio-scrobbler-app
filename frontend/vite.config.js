@@ -33,6 +33,25 @@ const emitVersionJson = {
 export default defineConfig(({ command }) => ({
   plugins: [react(), emitVersionJson],
   define: command === "build" ? { "import.meta.env.VITE_BUILD_ID": JSON.stringify(buildId) } : {},
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("recharts") || id.includes("/d3-") || id.includes("victory-vendor")) {
+            return "charts";
+          }
+          if (id.includes("react-dom") || id.includes("react-router") || id.includes("/react/")) {
+            return "react-vendor";
+          }
+          if (id.includes("html-to-image")) {
+            return "share-export";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,
