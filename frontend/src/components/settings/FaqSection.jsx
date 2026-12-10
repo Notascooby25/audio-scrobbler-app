@@ -895,10 +895,13 @@ const FAQ_DATA = [
       <>
         <p>
           At the top, choose <strong>My Artists</strong> (shows by artists you listen to, with an
-          optional country) or <strong>Local Radar</strong> (everything on within a number of miles
-          of your home city, which you set in <em>Settings → General</em>). Open{" "}
-          <strong>Filters</strong> to narrow by <em>When</em> (Any time, This weekend, Next 7 days,
-          Next 30 days) and to show only <em>Newly announced</em> gigs or only ones you marked{" "}
+          optional country), <strong>Local Radar</strong> (everything on within a number of miles of
+          your home city, which you set in <em>Settings → General</em>), or{" "}
+          <strong>National</strong> (upcoming UK shows across major touring cities — tick as many
+          cities as you like, such as Birmingham and Oxford, or leave them all unticked for the
+          whole UK). Both Local Radar and National let you tick <em>Only gigs by my artists</em>.
+          Open <strong>Filters</strong> to narrow by <em>When</em> (Any time, This weekend, Next 7
+          days, Next 30 days) and to show only <em>Newly announced</em> gigs or only ones you marked{" "}
           <em>Interested</em>.
         </p>
         <p>

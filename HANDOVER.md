@@ -571,6 +571,14 @@ the NAS listing.** The live setup has drifted from the repos before.
   Going/Interested state), support-act matching, per-card `Gigstamp ↗`
   citation links, and `GigstampCredit` in `DiscoverGigsTab.jsx`. Spec §8 in
   `docs/superpowers/specs/2026-11-16-gig-discovery-design.md`.
+- **v0.60.0 (2026-12-10): Discover National mode & UK city checkboxes.** Added
+  `National` as a third scope beside `My Artists` and `Local Radar` in
+  `DiscoverFilters.jsx` / `DiscoverGigsTab.jsx` and `GET /setlists/discover`
+  (`scope=national`, comma-separated `cities` param, `cities` list in response).
+  Users can tick any combination of UK cities (e.g. Birmingham and Oxford),
+  optionally narrow to `Only gigs by my artists`, and save the choice in the
+  existing `user_preferences.gig_discovery_filters` JSON column
+  (`national_cities`, `national_only_my_artists`, no migration).
 - **Dependency updates (2026-11-18, no version bump):** PyJWT 2.15.1 (backend),
   requests 2.34.2 and python-dotenv 1.2.4 (backend and worker). Sign-in tokens
   are unchanged: `backend/app/tests/test_jwt_compat.py` decodes a token minted by

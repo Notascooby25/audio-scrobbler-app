@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.60.0",
+    date: "2026-12-10",
+    changes: [
+      "Gigs → Discover: added a National view alongside My Artists and Local Radar so you can browse upcoming UK gigs across major cities and tick any combination of cities (such as Birmingham and Oxford) with checkboxes.",
+      "Combine your chosen UK cities with Only gigs by my artists, When (This weekend / Next 7 days / Next 30 days), and Newly announced, and save your chosen cities as your default.",
+    ],
+  },
+  {
     version: "0.59.0",
     date: "2026-12-10",
     changes: [

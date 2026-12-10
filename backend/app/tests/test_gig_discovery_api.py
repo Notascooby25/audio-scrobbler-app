@@ -398,4 +398,3 @@ def test_national_scope_api_and_saved_cities():
     res_mine = client.get("/setlists/discover?scope=national&cities=Birmingham,Oxford&only_my_artists=true")
     assert res_mine.status_code == 200
     assert [i["external_id"] for i in res_mine.json()["items"]] == ["gs-bham"]
-
