@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { shareScrobbles } from "../../api";
 import { readSession } from "../../session";
+import { useDialogAccessibility } from "../ModalDialog";
 
 const fieldStyle = {
   width: "100%",
@@ -27,18 +28,8 @@ export default function ShareScrobblesModal({ userId, username, onClose }) {
   const [status, setStatus] = useState("idle"); // idle, loading, success, error
   const [errorMsg, setErrorMsg] = useState("");
   const [sharedCount, setSharedCount] = useState(0);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape" && status !== "loading") {
-        event.preventDefault();
-        onClose?.();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [status, onClose]);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, { isOpen: true, onClose, disabled: status === "loading" });
 
   const handleShare = async (e) => {
     e.preventDefault();
@@ -81,10 +72,12 @@ export default function ShareScrobblesModal({ userId, username, onClose }) {
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-scrobbles-title"
+        tabIndex={-1}
       >
         <h3
           id="share-scrobbles-title"

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { alreadyLoggedInfo, logManualConcert } from "../../api/setlists";
+import { useDialogAccessibility } from "../ModalDialog";
 import AlreadyLoggedModal from "./AlreadyLoggedModal";
 
 export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) {
@@ -17,6 +18,12 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateInfo, setDuplicateInfo] = useState(null);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(isOpen && !duplicateInfo),
+    onClose,
+    disabled: isSubmitting,
+  });
 
   if (!isOpen) return null;
 
@@ -63,10 +70,12 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
   return (
     <div className="modal-backdrop">
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-gig-title"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <div>

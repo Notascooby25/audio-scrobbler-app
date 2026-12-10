@@ -358,8 +358,13 @@ export default function GigOdysseyMap({
 
           {/* Home Beacon Marker */}
           <g transform={`translate(${homeX}, ${homeY})`} style={{ cursor: "default" }}>
-            <circle r="2.2" fill="#10b981" opacity="0.3" />
-            <circle r="1.4" fill="#10b981" stroke="#ffffff" strokeWidth="0.4" />
+            <circle r="2.2" fill="var(--color-success, #15803d)" opacity="0.3" />
+            <circle
+              r="1.4"
+              fill="var(--color-success, #15803d)"
+              stroke="var(--color-surface, #ffffff)"
+              strokeWidth="0.4"
+            />
             <title>{`Home: ${homeCity || "Configured"}`}</title>
           </g>
 
@@ -383,15 +388,14 @@ export default function GigOdysseyMap({
                 <circle
                   r={r}
                   fill={isSelected ? "var(--color-ink)" : "var(--color-primary)"}
-                  stroke="#ffffff"
+                  stroke="var(--color-surface, #ffffff)"
                   strokeWidth="0.3"
-                  style={{ filter: "drop-shadow(0 0.5px 1px rgba(0,0,0,0.3))" }}
                 />
                 {pin.gig_count > 1 && (
                   <text
                     textAnchor="middle"
                     dy="0.4"
-                    fill="#ffffff"
+                    fill="var(--color-on-accent, #ffffff)"
                     fontSize="1.1"
                     fontWeight="700"
                     pointerEvents="none"

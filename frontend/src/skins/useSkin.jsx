@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { DEFAULT_SKIN_ID, getSkin, SKINS } from "./index";
+import { loadSkinAssets } from "./loadSkinAssets";
 
 const SkinContext = createContext({
   id: DEFAULT_SKIN_ID,
@@ -9,7 +10,7 @@ const SkinContext = createContext({
 
 export const STORAGE_KEY = "audio-scrobbler-skin";
 
-function detectInitialSkin(initialSkin = null) {
+export function detectInitialSkin(initialSkin = null) {
   if (initialSkin && SKINS.some((s) => s.id === initialSkin)) {
     return initialSkin;
   }
@@ -73,6 +74,7 @@ export function SkinProvider({ initialSkin = null, children }) {
   }, [initialSkin]);
 
   useEffect(() => {
+    loadSkinAssets(skinId).catch(() => {});
     applySkinToDocument(skinId);
     if (skinId !== "sleeve" && typeof document !== "undefined") {
       document.documentElement.style.removeProperty("--sleeve");

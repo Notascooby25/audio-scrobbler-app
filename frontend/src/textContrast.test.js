@@ -137,22 +137,34 @@ describe("Primary Text Color & WCAG AA Contrast Verification", () => {
   describe("Song-Title Accent Presets Contrast and Tokens", () => {
     const ACCENT_PRESETS = [
       { id: "blue_monday", hex: "#0066FF" },
-      { id: "spotify_green", hex: "#169C46" },
-      { id: "red_red_wine", hex: "#E11D48" },
+      { id: "spotify_green", hex: "#117A37" },
+      { id: "red_red_wine", hex: "#D11640" },
       { id: "purple_rain", hex: "#7C3AED" },
-      { id: "fools_gold", hex: "#D97706" },
+      { id: "fools_gold", hex: "#B45309" },
       { id: "paint_it_black", hex: "#475569" },
-      { id: "pretty_in_pink", hex: "#EC4899" },
-      { id: "orange_crush", hex: "#EA580C" },
+      { id: "pretty_in_pink", hex: "#BE185D" },
+      { id: "orange_crush", hex: "#C2410C" },
     ];
 
     it.each(ACCENT_PRESETS)(
-      "confirms white text on $id ($hex) meets UI component contrast (≥ 3.0:1)",
+      "confirms white text on $id ($hex) meets WCAG AA text contrast (≥ 4.5:1)",
       ({ hex }) => {
         const ratio = getContrastRatio("#FFFFFF", hex);
-        expect(ratio).toBeGreaterThanOrEqual(3.0);
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
       }
     );
+
+    it.each(ACCENT_PRESETS)(
+      "confirms $id ($hex) on off-white canvas (#F7F7F7) meets WCAG AA text contrast (≥ 4.5:1)",
+      ({ hex }) => {
+        const ratio = getContrastRatio(hex, "#F7F7F7");
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      }
+    );
+
+    it("confirms Spotify button fill (#15803D) with white text meets WCAG AA (≥ 4.5:1)", () => {
+      expect(getContrastRatio("#FFFFFF", "#15803D")).toBeGreaterThanOrEqual(4.5);
+    });
 
     it.each(ACCENT_PRESETS)(
       'confirms styles.css defines :root[data-accent="$id"] rule',
@@ -184,13 +196,13 @@ describe("Primary Text Color & WCAG AA Contrast Verification", () => {
 
     const SLEEVE_TEST_CASES = [
       { id: "blue_monday", hex: "#0066FF" },
-      { id: "spotify_green", hex: "#169C46" },
-      { id: "red_red_wine", hex: "#E11D48" },
+      { id: "spotify_green", hex: "#117A37" },
+      { id: "red_red_wine", hex: "#D11640" },
       { id: "purple_rain", hex: "#7C3AED" },
-      { id: "fools_gold", hex: "#D97706" },
+      { id: "fools_gold", hex: "#B45309" },
       { id: "paint_it_black", hex: "#475569" },
-      { id: "pretty_in_pink", hex: "#EC4899" },
-      { id: "orange_crush", hex: "#EA580C" },
+      { id: "pretty_in_pink", hex: "#BE185D" },
+      { id: "orange_crush", hex: "#C2410C" },
       { id: "pure_white", hex: "#FFFFFF" },
       { id: "pure_black", hex: "#000000" },
       { id: "bright_yellow", hex: "#FFE100" },
@@ -246,9 +258,8 @@ describe("Primary Text Color & WCAG AA Contrast Verification", () => {
       );
     });
 
-    it("verifies sleeve.css overrides --sl-on-sleeve to #1a1305 for high-luminance accents", () => {
-      expect(sleeveCssContent).toMatch(/\[data-skin="sleeve"\]\[data-accent="fools_gold"\]/);
-      expect(sleeveCssContent).toMatch(/--sl-on-sleeve:\s*#1a1305;/);
+    it("verifies sleeve.css defaults --sl-on-sleeve to #ffffff for WCAG AA accents", () => {
+      expect(sleeveCssContent).toMatch(/--sl-on-sleeve:\s*#ffffff;/);
     });
   });
 });

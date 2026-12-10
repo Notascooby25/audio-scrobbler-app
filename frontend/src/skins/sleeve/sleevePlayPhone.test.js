@@ -54,7 +54,7 @@ const FLAT = `${S} [data-jukebox-view="flat"]`;
 describe("Sleeve Play page on a phone", () => {
   it("gives Lucky Dip its own full-width row and lets the other two share the next", () => {
     const row = ruleBody(phone, `${S} .jukebox-actions`);
-    expect(row).toMatch(/display:\s*grid\s*!important/);
+    expect(row).toMatch(/display:\s*grid\b/);
     expect(row).toMatch(/grid-template-columns:\s*1fr 1fr/);
     expect(ruleBody(phone, `${S} .jukebox-actions .jukebox-action-primary`)).toMatch(
       /grid-column:\s*1 \/ -1/
@@ -72,7 +72,7 @@ describe("Sleeve Play page on a phone", () => {
 
   it("shows the source tabs as two on the first row and Rough Trade across the second", () => {
     const tabs = ruleBody(phone, `${FLAT} .jukebox-source-tabs`);
-    expect(tabs).toMatch(/display:\s*grid\s*!important/);
+    expect(tabs).toMatch(/display:\s*grid\b/);
     expect(tabs).toMatch(/grid-template-columns:\s*1fr 1fr/);
     expect(ruleBody(phone, `${FLAT} .jukebox-source-tab-btn`)).toMatch(/white-space:\s*nowrap/);
     expect(ruleBody(phone, `${FLAT} .jukebox-source-tab-btn:last-child`)).toMatch(

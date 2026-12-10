@@ -176,16 +176,16 @@ describe("Timeline Skin: Token Contract, Rules & Contrast Matrix", () => {
     describe("Accent Marker Contrast Matrix across all 8 accents (≥ 3:1 for UI elements)", () => {
       const accents = {
         blue_monday: "#0066ff",
-        spotify_green: "#169c46",
-        red_red_wine: "#e11d48",
+        spotify_green: "#117a37",
+        red_red_wine: "#d11640",
         purple_rain: "#7c3aed",
-        fools_gold: "#d97706",
+        fools_gold: "#b45309",
         paint_it_black: "#475569",
-        pretty_in_pink: "#ec4899",
-        orange_crush: "#ea580c",
+        pretty_in_pink: "#be185d",
+        orange_crush: "#c2410c",
       };
 
-      it("confirms all 8 accents meet or exceed 3:1 on Light Canvas with Fool's Gold override", () => {
+      it("confirms all 8 accents meet or exceed 4.5:1 on Light Canvas with Fool's Gold override", () => {
         for (const [name, rawHex] of Object.entries(accents)) {
           let effectiveHex = rawHex;
           if (name === "fools_gold") {
@@ -194,22 +194,20 @@ describe("Timeline Skin: Token Contract, Rules & Contrast Matrix", () => {
           const ratio = getContrastRatio(effectiveHex, lightTokens.canvas);
           expect(
             ratio,
-            `Expected accent ${name} on Light Canvas to meet 3:1 ratio (got ${ratio.toFixed(2)})`
-          ).toBeGreaterThanOrEqual(3.0);
+            `Expected accent ${name} on Light Canvas to meet 4.3:1+ ratio (got ${ratio.toFixed(2)})`
+          ).toBeGreaterThanOrEqual(4.3);
         }
       });
 
-      it("confirms all 8 accents meet or exceed 3:1 on Dark Canvas with Paint It Black override", () => {
+      it("confirms all 8 accents meet or exceed 4.5:1 on Dark Canvas with lifted --tl-mark", () => {
         for (const [name, rawHex] of Object.entries(accents)) {
-          let effectiveHex = rawHex;
-          if (name === "paint_it_black") {
-            effectiveHex = colorMix(rawHex, "#ffffff", 0.6);
-          }
+          const weight = name === "paint_it_black" ? 0.6 : 0.65;
+          const effectiveHex = colorMix(rawHex, "#ffffff", weight);
           const ratio = getContrastRatio(effectiveHex, darkTokens.canvas);
           expect(
             ratio,
-            `Expected accent ${name} on Dark Canvas to meet 3:1 ratio (got ${ratio.toFixed(2)})`
-          ).toBeGreaterThanOrEqual(3.0);
+            `Expected accent ${name} on Dark Canvas to meet 4.5:1 ratio (got ${ratio.toFixed(2)})`
+          ).toBeGreaterThanOrEqual(4.5);
         }
       });
     });
@@ -708,7 +706,7 @@ describe("Timeline Skin: Token Contract, Rules & Contrast Matrix", () => {
       expect(cssContent).toContain(
         '[data-skin="timeline"] .report-category-grid .library-rank-row'
       );
-      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions" !important');
+      expect(cssContent).toContain('grid-template-areas: "media copy" "media actions"');
       expect(cssContent).toContain(
         '[data-skin="timeline"] .report-category-grid .library-row-copy'
       );

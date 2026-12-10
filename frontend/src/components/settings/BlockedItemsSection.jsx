@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDialogAccessibility } from "../ModalDialog";
 
-export default function BlockedItemsSection({
-  blocks = [],
-  error = "",
-  onUnblock = () => {},
-}) {
+export default function BlockedItemsSection({ blocks = [], error = "", onUnblock = () => {} }) {
   const [expanded, setExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [confirmDialog, setConfirmDialog] = useState(null); // { ids: [...], label: "..." }
   const [isBusy, setIsBusy] = useState(false);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(confirmDialog),
+    onClose: () => setConfirmDialog(null),
+    disabled: isBusy,
+  });
 
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
@@ -89,7 +92,7 @@ export default function BlockedItemsSection({
             borderRadius: "6px",
             border: "1px solid var(--color-border)",
             background: expanded ? "var(--color-primary)" : "var(--color-surface)",
-            color: expanded ? "#FFFFFF" : "var(--color-ink)",
+            color: expanded ? "var(--color-on-accent, #FFFFFF)" : "var(--color-ink)",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -108,7 +111,13 @@ export default function BlockedItemsSection({
       )}
 
       {expanded && (
-        <div style={{ marginTop: "16px", borderTop: "1px solid var(--color-border)", paddingTop: "14px" }}>
+        <div
+          style={{
+            marginTop: "16px",
+            borderTop: "1px solid var(--color-border)",
+            paddingTop: "14px",
+          }}
+        >
           {blocks.length === 0 ? (
             <p className="panel-meta" style={{ margin: 0 }}>
               Nothing is currently blocked. Use the action menu on library scrobbles to block items.
@@ -146,7 +155,7 @@ export default function BlockedItemsSection({
                     onClick={handlePromptBatch}
                     style={{
                       background: "var(--color-danger, #E11D48)",
-                      color: "#FFFFFF",
+                      color: "var(--color-on-accent, #FFFFFF)",
                       border: "none",
                       borderRadius: "6px",
                       padding: "6px 12px",
@@ -161,7 +170,16 @@ export default function BlockedItemsSection({
               </div>
 
               {/* Items List */}
-              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+              <ul
+                style={{
+                  listStyle: "none",
+                  padding: 0,
+                  margin: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                }}
+              >
                 {blocks.map((b) => {
                   const isChecked = selectedIds.has(b.id);
                   return (
@@ -174,11 +192,23 @@ export default function BlockedItemsSection({
                         padding: "8px 12px",
                         borderRadius: "6px",
                         border: "1px solid var(--color-border)",
-                        background: isChecked ? "var(--color-surface-hover, var(--color-canvas))" : "var(--color-surface)",
+                        background: isChecked
+                          ? "var(--color-surface-hover, var(--color-canvas))"
+                          : "var(--color-surface)",
                         gap: "12px",
                       }}
                     >
-                      <label style={{ display: "flex", alignItems: "center", gap: "10px", flex: 1, minWidth: 0, cursor: "pointer", margin: 0 }}>
+                      <label
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          flex: 1,
+                          minWidth: 0,
+                          cursor: "pointer",
+                          margin: 0,
+                        }}
+                      >
                         <input
                           type="checkbox"
                           checked={isChecked}
@@ -241,8 +271,9 @@ export default function BlockedItemsSection({
       {/* Confirmation Dialog */}
       {confirmDialog && (
         <div
-          role="dialog"
-          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isBusy) setConfirmDialog(null);
+          }}
           style={{
             position: "fixed",
             top: 0,
@@ -258,6 +289,11 @@ export default function BlockedItemsSection({
           }}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-unblock-title"
+            tabIndex={-1}
             style={{
               background: "var(--color-surface)",
               color: "var(--color-ink)",
@@ -265,13 +301,22 @@ export default function BlockedItemsSection({
               padding: "20px",
               maxWidth: "400px",
               width: "100%",
-              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
-              border: "1px solid var(--color-border)",
+              border: "0.5px solid var(--color-border)",
             }}
           >
-            <h4 style={{ margin: "0 0 10px 0", fontSize: "16px" }}>Confirm Unblock</h4>
-            <p style={{ margin: "0 0 16px 0", fontSize: "13px", color: "var(--color-muted)", lineHeight: 1.4 }}>
-              Are you sure you want to {confirmDialog.label}? They will reappear in your library and stats calculations.
+            <h4 id="confirm-unblock-title" style={{ margin: "0 0 10px 0", fontSize: "16px" }}>
+              Confirm Unblock
+            </h4>
+            <p
+              style={{
+                margin: "0 0 16px 0",
+                fontSize: "13px",
+                color: "var(--color-muted)",
+                lineHeight: 1.4,
+              }}
+            >
+              Are you sure you want to {confirmDialog.label}? They will reappear in your library and
+              stats calculations.
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
               <button
@@ -298,7 +343,7 @@ export default function BlockedItemsSection({
                 style={{
                   background: "var(--color-primary)",
                   border: "none",
-                  color: "#FFFFFF",
+                  color: "var(--color-on-accent, #FFFFFF)",
                   padding: "8px 14px",
                   borderRadius: "6px",
                   fontSize: "12px",

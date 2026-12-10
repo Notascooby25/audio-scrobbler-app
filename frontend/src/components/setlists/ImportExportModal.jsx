@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   cancelImportJob,
   cleanSetlistUsername,
@@ -7,6 +7,7 @@ import {
   importSetlistsFromFile,
   previewSetlistsImport,
 } from "../../api/setlists";
+import { useDialogAccessibility } from "../ModalDialog";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -64,6 +65,12 @@ export default function ImportExportModal({
   const [fileError, setFileError] = useState("");
   const [fileResult, setFileResult] = useState(null);
   const [pausedJob, setPausedJob] = useState(null);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(isOpen),
+    onClose,
+    disabled: Boolean(isImporting || isFileImporting),
+  });
 
   useEffect(() => {
     if (!isOpen || !token) return undefined;
@@ -225,12 +232,19 @@ export default function ImportExportModal({
   };
 
   return (
-    <div className="modal-backdrop">
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isImporting && !isFileImporting) onClose?.();
+      }}
+    >
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal sfm-modal-wide"
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-export-title"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <h3 id="import-export-title">Import & Export Set Lists</h3>

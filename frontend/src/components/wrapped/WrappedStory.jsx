@@ -3,6 +3,7 @@ import "./wrapped.css";
 import { buildSlides } from "./buildSlides";
 import { changedSlideIds } from "./changedSlides";
 import ShareSlideButton from "./ShareSlideButton";
+import { useDialogAccessibility } from "../ModalDialog";
 
 // The full-screen story. Tap the right side (or press the right arrow) to go on, the left side to go back.
 // Slides never move on by themselves, so there is nothing to pause.
@@ -23,9 +24,7 @@ export default function WrappedStory({ snapshot, onClose }) {
   const last = slides.length - 1;
   const slide = slides[index];
 
-  useEffect(() => {
-    rootRef.current?.focus();
-  }, []);
+  useDialogAccessibility(rootRef, { isOpen: true, onClose });
 
   // Cover art comes from other websites and can be slow, so ask for all of it as soon as the story opens and
   // later slides are ready by the time you reach them.
@@ -50,11 +49,10 @@ export default function WrappedStory({ snapshot, onClose }) {
     function onKey(event) {
       if (event.key === "ArrowRight") setIndex((value) => Math.min(value + 1, last));
       else if (event.key === "ArrowLeft") setIndex((value) => Math.max(value - 1, 0));
-      else if (event.key === "Escape") onClose?.();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [last, onClose]);
+  }, [last]);
 
   return (
     <div

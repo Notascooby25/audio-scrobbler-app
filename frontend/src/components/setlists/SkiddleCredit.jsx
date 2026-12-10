@@ -17,6 +17,8 @@ export default function SkiddleCredit() {
           className="sfm-skiddle-logo sfm-skiddle-logo-on-light"
           src="/skiddle/skiddle-logo-black-landscape.png"
           alt="Skiddle"
+          loading="lazy"
+          decoding="async"
           width="1080"
           height="418"
         />
@@ -25,6 +27,8 @@ export default function SkiddleCredit() {
           src="/skiddle/skiddle-logo-white-landscape.png"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           width="1080"
           height="418"
         />
