@@ -579,6 +579,19 @@ the NAS listing.** The live setup has drifted from the repos before.
   optionally narrow to `Only gigs by my artists`, and save the choice in the
   existing `user_preferences.gig_discovery_filters` JSON column
   (`national_cities`, `national_only_my_artists`, no migration).
+- **v0.62.0 (2026-12-10): Discover filters rework (scale & music-type filtering).**
+  Added `scale` (`major` / `grassroots`) and `category` (`original` / `tribute` /
+  `covers` / `open_mic` / `classical` / `festival`) columns to `discovered_gigs`
+  via Alembic migration `0042` (with immediate SQL backfill for existing rows),
+  title/description/genre classification for Skiddle listings, Gigstamp `withdrawn`
+  cancellation handling, and parent `citySlug` grouping (so out-of-centre arenas
+  like NEC Birmingham group under `Birmingham`). Extended `GET /setlists/discover`
+  and `user_preferences.gig_discovery_filters` with `scale` (`all` / `major` /
+  `grassroots`) and opt-in `include_open_mic`, `include_covers`,
+  `include_classical`, and `include_tributes` (all `False` by default; bypassed
+  when viewing the `Interested` shortlist). Reworked `DiscoverFilters.jsx` into a
+  compact top bar with a `Filters (N)` popover (accessible toggle switches,
+  active count badge, reset button) and a collapsible National `UK cities` picker.
 - **Dependency updates (2026-11-18, no version bump):** PyJWT 2.15.1 (backend),
   requests 2.34.2 and python-dotenv 1.2.4 (backend and worker). Sign-in tokens
   are unchanged: `backend/app/tests/test_jwt_compat.py` decodes a token minted by
