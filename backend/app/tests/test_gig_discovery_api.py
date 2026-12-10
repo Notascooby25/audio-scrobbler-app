@@ -336,3 +336,65 @@ def test_display_only_filter_save_does_not_trigger_worker_sync(monkeypatch):
     )
     assert res2.status_code == 200
     trigger_mock.assert_called_once_with(101)
+
+
+def test_national_scope_api_and_saved_cities():
+    today = date.today()
+    with TestingSession() as db:
+        db.add_all(
+            [
+                DiscoveredGig(
+                    source="gigstamp",
+                    external_id="gs-bham",
+                    artist_name="Fontaines D.C.",
+                    artist_key="fontaines d.c.",
+                    attraction_names=["Fontaines D.C."],
+                    attraction_keys=["fontaines d.c."],
+                    event_name="Fontaines D.C.",
+                    venue_name="O2 Academy Birmingham",
+                    city="Birmingham",
+                    country_code="GB",
+                    event_date=today + timedelta(days=12),
+                ),
+                DiscoveredGig(
+                    source="gigstamp",
+                    external_id="gs-oxf",
+                    artist_name="Random Touring Band",
+                    artist_key="random touring band",
+                    attraction_names=["Random Touring Band"],
+                    attraction_keys=["random touring band"],
+                    event_name="Random Touring Band",
+                    venue_name="O2 Academy Oxford",
+                    city="Oxford",
+                    country_code="GB",
+                    event_date=today + timedelta(days=13),
+                ),
+            ]
+        )
+        db.commit()
+
+    # Save National with Birmingham + Oxford as defaults
+    save = client.patch(
+        "/users/me/settings/gig-discovery",
+        json={
+            "gig_discovery_filters": {
+                "scope": "national",
+                "national_cities": ["Birmingham", "Oxford", "birmingham"],
+                "national_only_my_artists": False,
+            }
+        },
+    )
+    assert save.status_code == 200
+    assert save.json()["gig_discovery_filters"]["national_cities"] == ["Birmingham", "Oxford"]
+
+    # Default GET /setlists/discover applies saved National + Birmingham/Oxford
+    res = client.get("/setlists/discover")
+    assert res.status_code == 200
+    body = res.json()
+    assert sorted(i["external_id"] for i in body["items"]) == ["gs-bham", "gs-oxf"]
+    assert "Birmingham" in body["cities"] and "Oxford" in body["cities"]
+
+    # Narrowing National to only_my_artists=true returns only Fontaines D.C. in Birmingham
+    res_mine = client.get("/setlists/discover?scope=national&cities=Birmingham,Oxford&only_my_artists=true")
+    assert res_mine.status_code == 200
+    assert [i["external_id"] for i in res_mine.json()["items"]] == ["gs-bham"]

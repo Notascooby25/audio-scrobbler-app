@@ -46,6 +46,8 @@ _BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz"
 DEFAULT_DISCOVERY_FILTERS: dict[str, Any] = {
     "scope": "my_artists",
     "local_only_my_artists": False,
+    "national_only_my_artists": False,
+    "national_cities": [],
     "date_window": "all",
     "only_new": False,
     "only_interested": False,
@@ -106,11 +108,12 @@ def configured_sources() -> list[str]:
 
 
 def merge_discovery_filters(raw: dict[str, Any] | None) -> dict[str, Any]:
-    merged = dict(DEFAULT_DISCOVERY_FILTERS)
+    merged: dict[str, Any] = {k: list(v) if isinstance(v, list) else v for k, v in DEFAULT_DISCOVERY_FILTERS.items()}
     if isinstance(raw, dict):
         for key in DEFAULT_DISCOVERY_FILTERS:
             if key in raw and raw[key] is not None:
-                merged[key] = raw[key]
+                val = raw[key]
+                merged[key] = list(val) if isinstance(val, list) else val
     return merged
 
 

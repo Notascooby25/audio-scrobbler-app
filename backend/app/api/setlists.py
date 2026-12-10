@@ -811,6 +811,7 @@ def get_discovered_gigs(
     only_new: bool | None = Query(default=None),
     only_interested: bool | None = Query(default=None),
     country: str | None = Query(default=None),
+    cities: str | None = Query(default=None, max_length=2000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
@@ -824,6 +825,7 @@ def get_discovered_gigs(
         only_new=only_new,
         only_interested=only_interested,
         country=country,
+        cities=cities,
     )
 
 

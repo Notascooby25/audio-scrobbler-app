@@ -373,6 +373,7 @@ class DiscoveredGigsResponse(BaseModel):
     saved_radius_miles: int
     saved_filters: dict[str, Any] = Field(default_factory=dict)
     countries: list[str] = Field(default_factory=list)
+    cities: list[str] = Field(default_factory=list)
     items: list[DiscoveredGigItem] = Field(default_factory=list)
 
 

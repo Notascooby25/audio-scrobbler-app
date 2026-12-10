@@ -185,3 +185,6 @@ Listings whose start date is already past (courses, exhibitions) are ignored. Th
 
 **Display and terms:** Gigstamp cards keep the unmodified affiliate link on **Tickets ↗** and cite the Gigstamp gig page via **Gigstamp ↗** (falling back to a single **View on Gigstamp ↗** link when both URLs match). `GigstampCredit` renders at the bottom of Discover whenever Gigstamp listings appear.
 
+**National mode & UK city checkboxes (added 2026-12-10, v0.60.0):** Discover's top switch adds **National** alongside **My Artists** and **Local Radar**. `GET /setlists/discover` accepts `scope=national` and comma-separated `cities` (`""` explicitly clears saved cities to show all UK) and returns an A–Z `cities` list (preferring major-source UK cities, with a Skiddle fallback capped at 30 cities and unioned with any saved selection). `user_preferences.gig_discovery_filters` stores `national_cities` (validated list, max 50) and `national_only_my_artists` with no schema migration.
+
+

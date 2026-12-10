@@ -23,6 +23,8 @@ afterEach(() => {
 const SAVED = {
   scope: "my_artists",
   local_only_my_artists: false,
+  national_only_my_artists: false,
+  national_cities: [],
   date_window: "all",
   only_new: false,
   only_interested: false,
@@ -69,6 +71,7 @@ function response(items, overrides = {}) {
     saved_radius_miles: 10,
     saved_filters: SAVED,
     countries: ["GB", "IE"],
+    cities: ["Birmingham", "London", "Manchester", "Oxford"],
     items,
     ...overrides,
   };
@@ -91,7 +94,7 @@ beforeEach(() => {
 });
 
 describe("Discover filters", () => {
-  it("shows where to look as a two-way switch with the current choice pressed", async () => {
+  it("shows where to look as a three-way switch with the current choice pressed", async () => {
     renderTab();
     await screen.findByText("Band 1 Live");
     const group = screen.getByRole("group", { name: "Where to look" });
@@ -100,11 +103,51 @@ describe("Discover filters", () => {
       "true"
     );
     const local = within(group).getByRole("button", { name: "Local Radar" });
+    const national = within(group).getByRole("button", { name: "National" });
     expect(local).toHaveAttribute("aria-pressed", "false");
+    expect(national).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(local);
     await waitFor(() => expect(lastCall().scope).toBe("local"));
     expect(local).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(national);
+    await waitFor(() => expect(lastCall().scope).toBe("national"));
+    expect(national).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lets the user tick multiple UK cities in National mode, clear them, and save as default", async () => {
+    renderTab();
+    await screen.findByText("Band 1 Live");
+
+    fireEvent.click(screen.getByRole("button", { name: "National" }));
+    expect(await screen.findByText("1 gig across the UK")).toBeInTheDocument();
+
+    const cityGroup = screen.getByRole("group", { name: "UK cities" });
+    fireEvent.click(within(cityGroup).getByLabelText("Birmingham"));
+    await waitFor(() => expect(lastCall().cities).toEqual(["Birmingham"]));
+    expect(await screen.findByText("1 gig in Birmingham")).toBeInTheDocument();
+
+    fireEvent.click(within(cityGroup).getByLabelText("Oxford"));
+    await waitFor(() => expect(lastCall().cities).toEqual(["Birmingham", "Oxford"]));
+    expect(await screen.findByText("1 gig in Birmingham and Oxford")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Only gigs by my artists"));
+    await waitFor(() => expect(lastCall().onlyMyArtists).toBe(true));
+    expect(
+      await screen.findByText("1 gig by your artists in Birmingham and Oxford")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save these as my default/i }));
+    await waitFor(() => expect(setlistApi.saveGigDiscoverySettings).toHaveBeenCalled());
+    expect(setlistApi.saveGigDiscoverySettings.mock.calls[0][0].gigDiscoveryFilters).toMatchObject({
+      scope: "national",
+      national_cities: ["Birmingham", "Oxford"],
+      national_only_my_artists: true,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear cities" }));
+    await waitFor(() => expect(lastCall().cities).toEqual([]));
   });
 
   it("keeps the date window and the Only filters separate and combinable", async () => {

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 DATE_RANGES = {"last.week", "last.month", "last.year", "all.time", "custom"}
@@ -59,8 +59,10 @@ class UserPreferencesResponse(BaseModel):
 
 
 class GigDiscoveryFiltersUpdate(BaseModel):
-    scope: Literal["my_artists", "local"] | None = None
+    scope: Literal["my_artists", "local", "national"] | None = None
     local_only_my_artists: bool | None = None
+    national_only_my_artists: bool | None = None
+    national_cities: list[str] | None = Field(default=None, max_length=50)
     date_window: Literal["all", "weekend", "7d", "30d", "newly_announced", "interested"] | None = None
     only_new: bool | None = None
     only_interested: bool | None = None
@@ -70,6 +72,21 @@ class GigDiscoveryFiltersUpdate(BaseModel):
     my_artists_min_plays: int | None = Field(default=None, ge=1, le=500)
     my_artists_months: int | None = Field(default=None, ge=0, le=120)
     include_seen_live: bool | None = None
+
+    @field_validator("national_cities")
+    @classmethod
+    def _clean_national_cities(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for entry in value:
+            text = str(entry or "").strip()[:128]
+            key = text.lower()
+            if text and key not in seen:
+                seen.add(key)
+                cleaned.append(text)
+        return cleaned
 
 
 class GigDiscoverySettingsUpdate(BaseModel):

@@ -3,6 +3,7 @@ import { useId } from "react";
 const SCOPES = [
   { id: "my_artists", label: "My Artists" },
   { id: "local", label: "Local Radar" },
+  { id: "national", label: "National" },
 ];
 
 const DATE_WINDOWS = [
@@ -51,6 +52,12 @@ export default function DiscoverFilters({
   onRadiusCommit,
   onlyMyArtists,
   onOnlyMyArtistsChange,
+  nationalOnlyMyArtists,
+  onNationalOnlyMyArtistsChange,
+  cities,
+  selectedCities,
+  onToggleCity,
+  onClearCities,
   country,
   countries,
   onCountryChange,
@@ -70,6 +77,7 @@ export default function DiscoverFilters({
   onOpenCriteria,
 }) {
   const bodyId = useId();
+  const selectedSet = new Set((selectedCities || []).map((c) => c.toLowerCase()));
   return (
     <section className="sfm-discover-filters" aria-label="Discover filters">
       <div className="sfm-discover-filters-head">
@@ -134,6 +142,55 @@ export default function DiscoverFilters({
               />
               <span>Only gigs by my artists</span>
             </label>
+          </div>
+        ) : scope === "national" ? (
+          <div className="sfm-discover-national">
+            <div className="sfm-discover-national-head">
+              <span className="sfm-discover-national-label">
+                UK cities{" "}
+                <span className="sfm-discover-national-count">
+                  {selectedCities?.length ? `(${selectedCities.length} selected)` : "(All UK)"}
+                </span>
+              </span>
+              {selectedCities?.length > 0 && (
+                <button
+                  type="button"
+                  className="sfm-discover-clear-cities sfm-btn-mixed"
+                  onClick={onClearCities}
+                >
+                  Clear cities
+                </button>
+              )}
+              <label className="sfm-discover-toggle">
+                <input
+                  type="checkbox"
+                  checked={nationalOnlyMyArtists}
+                  onChange={(event) => onNationalOnlyMyArtistsChange(event.target.checked)}
+                />
+                <span>Only gigs by my artists</span>
+              </label>
+            </div>
+            {(cities || []).length > 0 ? (
+              <div className="sfm-city-grid" role="group" aria-label="UK cities">
+                {(cities || []).map((city) => {
+                  const checked = selectedSet.has(city.toLowerCase());
+                  return (
+                    <label key={city} className={`sfm-city-option ${checked ? "is-checked" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => onToggleCity(city)}
+                      />
+                      <span>{city}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="sfm-discover-context">
+                UK cities will appear here once gigs have synced.
+              </p>
+            )}
           </div>
         ) : (
           <div className="sfm-discover-context">
