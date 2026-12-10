@@ -364,6 +364,8 @@ class DiscoveredGigItem(BaseModel):
     is_interested: bool
     already_going: bool
     concert_id: int | None = None
+    scale: str = "grassroots"
+    category: str = "original"
 
 
 class DiscoveredGigsResponse(BaseModel):

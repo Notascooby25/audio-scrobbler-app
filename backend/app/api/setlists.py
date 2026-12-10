@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -810,6 +810,11 @@ def get_discovered_gigs(
     date_window: str | None = Query(default=None),
     only_new: bool | None = Query(default=None),
     only_interested: bool | None = Query(default=None),
+    scale: Literal["all", "major", "grassroots"] | None = Query(default=None),
+    include_open_mic: bool | None = Query(default=None),
+    include_covers: bool | None = Query(default=None),
+    include_classical: bool | None = Query(default=None),
+    include_tributes: bool | None = Query(default=None),
     country: str | None = Query(default=None),
     cities: str | None = Query(default=None, max_length=2000),
     db: Session = Depends(get_db),
@@ -824,6 +829,11 @@ def get_discovered_gigs(
         date_window=date_window,
         only_new=only_new,
         only_interested=only_interested,
+        scale=scale,
+        include_open_mic=include_open_mic,
+        include_covers=include_covers,
+        include_classical=include_classical,
+        include_tributes=include_tributes,
         country=country,
         cities=cities,
     )

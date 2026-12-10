@@ -398,3 +398,78 @@ def test_national_scope_api_and_saved_cities():
     res_mine = client.get("/setlists/discover?scope=national&cities=Birmingham,Oxford&only_my_artists=true")
     assert res_mine.status_code == 200
     assert [i["external_id"] for i in res_mine.json()["items"]] == ["gs-bham"]
+
+
+def test_scale_and_music_type_filters_api_and_validation():
+    today = date.today()
+    with TestingSession() as db:
+        db.add_all(
+            [
+                DiscoveredGig(
+                    source="gigstamp",
+                    external_id="gs-major",
+                    artist_name="Big Band",
+                    artist_key="big band",
+                    attraction_names=["Big Band"],
+                    attraction_keys=["big band"],
+                    event_name="Big Band Arena",
+                    venue_name="O2 Arena",
+                    city="London",
+                    country_code="GB",
+                    event_date=today + timedelta(days=8),
+                    scale="major",
+                    category="original",
+                ),
+                DiscoveredGig(
+                    source="skiddle",
+                    external_id="sk-trib",
+                    artist_name="Pure Queen",
+                    artist_key="pure queen",
+                    attraction_names=["Pure Queen"],
+                    attraction_keys=["pure queen"],
+                    event_name="Pure Queen - Tribute to Queen",
+                    venue_name="Local Pub",
+                    city="London",
+                    country_code="GB",
+                    event_date=today + timedelta(days=9),
+                    scale="grassroots",
+                    category="tribute",
+                ),
+            ]
+        )
+        db.commit()
+
+    # Invalid scale is rejected by query validation
+    assert client.get("/setlists/discover?scope=national&scale=stadium").status_code == 422
+
+    # Default hides tributes; opting in includes them
+    default_ids = [i["external_id"] for i in client.get("/setlists/discover?scope=national&cities=London").json()["items"]]
+    assert "gs-major" in default_ids
+    assert "sk-trib" not in default_ids
+
+    with_trib = client.get("/setlists/discover?scope=national&cities=London&include_tributes=true").json()["items"]
+    assert "sk-trib" in [i["external_id"] for i in with_trib]
+    trib_item = next(i for i in with_trib if i["external_id"] == "sk-trib")
+    assert trib_item["scale"] == "grassroots"
+    assert trib_item["category"] == "tribute"
+
+    # Saving scale + music-type toggles persists to saved_filters
+    saved = client.patch(
+        "/users/me/settings/gig-discovery",
+        json={
+            "gig_discovery_filters": {
+                "scope": "national",
+                "national_cities": ["London"],
+                "scale": "major",
+                "include_tributes": True,
+            }
+        },
+    )
+    assert saved.status_code == 200
+    assert saved.json()["gig_discovery_filters"]["scale"] == "major"
+    assert saved.json()["gig_discovery_filters"]["include_tributes"] is True
+
+    # Saved scale=major keeps only major shows
+    after_ids = [i["external_id"] for i in client.get("/setlists/discover").json()["items"]]
+    assert "gs-major" in after_ids
+    assert "sk-trib" not in after_ids

@@ -212,3 +212,63 @@ def test_available_cities_falls_back_to_skiddle_and_keeps_saved_city_visible(db:
     _gig(db, "sk-war", source="skiddle", city="Warwick")
     res = query_discovered_gigs(db, user.id, scope="national", cities="Oxford")
     assert res["cities"] == ["Coventry", "Oxford", "Warwick"]
+
+
+# ---- Venue scale & "Within music" category filters --------------------------------------
+
+
+def _seed_classified(db: Session, user: User) -> None:
+    _gig(db, "major-orig", source="gigstamp", scale="major", category="original")
+    _gig(db, "grass-orig", source="skiddle", scale="grassroots", category="original")
+    _gig(db, "grass-fest", source="gigstamp", scale="major", category="festival")
+    trib = _gig(db, "grass-tribute", source="skiddle", scale="grassroots", category="tribute")
+    _gig(db, "grass-covers", source="skiddle", scale="grassroots", category="covers")
+    _gig(db, "grass-mic", source="skiddle", scale="grassroots", category="open_mic")
+    _gig(db, "grass-class", source="skiddle", scale="grassroots", category="classical")
+    db.add(DiscoveredGigInterest(user_id=user.id, discovered_gig_id=trib.id))
+    db.commit()
+
+
+def test_non_original_categories_are_hidden_by_default_and_individually_opt_in(db: Session, user: User):
+    _seed_classified(db, user)
+    # Default hides tributes, covers, open mics and classical while keeping original + festival
+    assert sorted(_ids(db, user)) == ["grass-fest", "grass-orig", "major-orig"]
+
+    assert "grass-tribute" in _ids(db, user, include_tributes=True)
+    assert "grass-covers" not in _ids(db, user, include_tributes=True)
+
+    assert "grass-covers" in _ids(db, user, include_covers=True)
+    assert "grass-mic" in _ids(db, user, include_open_mic=True)
+    assert "grass-class" in _ids(db, user, include_classical=True)
+
+
+def test_scale_filter_narrows_to_major_or_grassroots(db: Session, user: User):
+    _seed_classified(db, user)
+    assert sorted(_ids(db, user, scale="major")) == ["grass-fest", "major-orig"]
+    assert _ids(db, user, scale="grassroots") == ["grass-orig"]
+    assert sorted(_ids(db, user, scale="grassroots", include_tributes=True)) == ["grass-orig", "grass-tribute"]
+
+
+def test_shortlist_keeps_interested_gigs_even_when_hidden_by_category_or_scale(db: Session, user: User):
+    _seed_classified(db, user)
+    assert _ids(db, user, only_interested=True, scale="major", include_tributes=False) == ["grass-tribute"]
+
+
+def test_saved_filters_persist_scale_and_category_toggles(db: Session, user: User):
+    _seed_classified(db, user)
+    prefs = db.query(UserPreferences).filter_by(user_id=user.id).one()
+    prefs.gig_discovery_filters = {
+        "scope": "local",
+        "scale": "grassroots",
+        "include_tributes": True,
+    }
+    db.commit()
+
+    res = query_discovered_gigs(db, user.id, radius_miles=100)
+    assert res["saved_filters"]["scale"] == "grassroots"
+    assert res["saved_filters"]["include_tributes"] is True
+    assert res["saved_filters"]["include_covers"] is False
+    assert sorted(i["external_id"] for i in res["items"]) == ["grass-orig", "grass-tribute"]
+    by_id = {i["external_id"]: i for i in res["items"]}
+    assert by_id["grass-tribute"]["scale"] == "grassroots"
+    assert by_id["grass-tribute"]["category"] == "tribute"
