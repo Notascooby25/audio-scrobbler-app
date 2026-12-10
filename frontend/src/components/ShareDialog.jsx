@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDialogAccessibility } from "./ModalDialog";
 import { toBlob } from "html-to-image";
 import ShareCard from "./ShareCard";
 import { fetchLibraryCollection, fetchReportsSummary } from "../api";
@@ -46,7 +47,9 @@ export default function ShareDialog({
   const [imageBlob, setImageBlob] = useState(null);
   const [error, setError] = useState("");
   const cardRef = useRef(null);
+  const dialogRef = useRef(null);
   const generationRef = useRef(0);
+  useDialogAccessibility(dialogRef, { isOpen: Boolean(open), onClose });
 
   const activeDim = DIMENSIONS.find((d) => d.id === dimension) || DIMENSIONS[3];
   const targetSize = activeDim.count;
@@ -62,18 +65,6 @@ export default function ShareDialog({
       setError("");
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose?.();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
 
   // Fetch report summary if any infusion checkbox is enabled
   useEffect(() => {
@@ -229,10 +220,12 @@ export default function ShareDialog({
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog share-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-dialog-title"
+        tabIndex={-1}
       >
         <div className="share-dialog-scroll">
           <h3 id="share-dialog-title" className="modal-title">

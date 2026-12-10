@@ -199,9 +199,9 @@ export default function FollowingPage() {
 
           <div style={{ marginTop: "3rem" }}>
             <div className="section-heading">
-              <h3 style={{ fontSize: "1.2rem", marginBottom: "1rem" }}>
+              <h2 style={{ fontSize: "1.2rem", marginBottom: "1rem" }}>
                 Followers ({followers.length})
-              </h3>
+              </h2>
             </div>
             {removeError && (
               <p className="notice notice-error" role="alert">
@@ -218,7 +218,7 @@ export default function FollowingPage() {
           {discover.length > 0 && (
             <div style={{ marginTop: "3rem" }}>
               <div className="section-heading">
-                <h3 style={{ fontSize: "1.2rem", marginBottom: "1rem" }}>Discover Users</h3>
+                <h2 style={{ fontSize: "1.2rem", marginBottom: "1rem" }}>Discover Users</h2>
               </div>
               <ul className="blocked-list">{discover.map(renderUser)}</ul>
             </div>

@@ -51,7 +51,7 @@ export default function LibraryScrobbleList({
       ) : (
         Object.entries(groups).map(([label, entries]) => (
           <div className="scrobble-day" key={label}>
-            <h3>{label}</h3>
+            <h2 className="scrobble-day-heading">{label}</h2>
             <ul className="library-scrobble-list">
               {entries.map((scrobble) => (
                 <li className="library-scrobble-row" key={scrobble.id}>

@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export default function SupportActsPromptModal({
   isOpen,
@@ -9,6 +10,12 @@ export default function SupportActsPromptModal({
   isSubmitting,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(isOpen && mainSetlist),
+    onClose,
+    disabled: Boolean(isSubmitting),
+  });
 
   useEffect(() => {
     // Default all support acts to checked
@@ -35,12 +42,19 @@ export default function SupportActsPromptModal({
   const eventDate = mainSetlist?.eventDate || "";
 
   return (
-    <div className="modal-backdrop">
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose?.();
+      }}
+    >
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="support-acts-title"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <div>

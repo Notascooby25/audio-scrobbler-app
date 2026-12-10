@@ -307,7 +307,7 @@ export default function HomePage() {
               >
                 Spotify
               </span>
-              <h3>Spotify Streaming</h3>
+              <h2>Spotify Streaming</h2>
             </div>
             {token ? (
               <span className="connect-source-status connected">Connected</span>
@@ -373,7 +373,7 @@ export default function HomePage() {
               >
                 Files
               </span>
-              <h3>History File Import</h3>
+              <h2>History File Import</h2>
             </div>
           </div>
           <p className="connect-source-desc">
@@ -407,7 +407,7 @@ export default function HomePage() {
               >
                 Tools
               </span>
-              <h3>Radio & Liked Songs</h3>
+              <h2>Radio & Liked Songs</h2>
             </div>
           </div>
           <p className="connect-source-desc">
@@ -437,7 +437,7 @@ export default function HomePage() {
         >
           <div className="section-heading" style={{ marginBottom: "1rem" }}>
             <div>
-              <h3>Monthly archive ledger</h3>
+              <h2>Monthly archive ledger</h2>
               <p style={{ color: "var(--color-muted)", fontSize: "0.875rem", margin: "4px 0 0 0" }}>
                 Historical listening breakdown across all ingested data sources.
               </p>
@@ -553,7 +553,7 @@ export default function HomePage() {
       {status === "ready" && (
         <div className="connect-handoff-card">
           <div className="connect-handoff-content">
-            <h4>Explore Play & Reports</h4>
+            <h2>Explore Play & Reports</h2>
             <p>
               Looking for something to spin or deeper insights? Open the Jukebox & Time Capsule in
               Play or view breakdown reports in Reports.

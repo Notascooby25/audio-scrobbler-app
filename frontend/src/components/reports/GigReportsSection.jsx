@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   fetchArtistsSeenLeaderboard,
@@ -20,11 +20,12 @@ import GigBadgesCatalog from "./GigBadgesCatalog";
 import GigCadenceHeatmap from "./GigCadenceHeatmap";
 import GigDayOfWeekChart from "./GigDayOfWeekChart";
 import GigHeroStatsBar from "./GigHeroStatsBar";
-import GigOdysseyMap from "./GigOdysseyMap";
 import LiveArtistsSeenList from "./LiveArtistsSeenList";
 import SetlistReplayHighlights from "./SetlistReplayHighlights";
 import VenueRoyaltyList from "./VenueRoyaltyList";
 import InfoHint from "../InfoHint";
+
+const GigOdysseyMap = lazy(() => import("./GigOdysseyMap"));
 
 const YEARS_SHOWN = 5;
 const LIVE_GAP_SHOWN = 5;
@@ -365,16 +366,18 @@ export default function GigReportsSection({ token, userId }) {
         {(activeTab === "all" || activeTab === "travel") && (
           <>
             {widgets.map && travelStats?.home_set && (
-              <GigOdysseyMap
-                homeSet={travelStats.home_set}
-                homeCity={travelStats.home_city}
-                homeCoords={
-                  travelStats.home_lat && travelStats.home_lng
-                    ? [travelStats.home_lat, travelStats.home_lng]
-                    : null
-                }
-                pins={mapPins}
-              />
+              <Suspense fallback={<div className="chart-panel">Loading gig map…</div>}>
+                <GigOdysseyMap
+                  homeSet={travelStats.home_set}
+                  homeCity={travelStats.home_city}
+                  homeCoords={
+                    travelStats.home_lat && travelStats.home_lng
+                      ? [travelStats.home_lat, travelStats.home_lng]
+                      : null
+                  }
+                  pins={mapPins}
+                />
+              </Suspense>
             )}
 
             {widgets.venues && travelStats?.venue_royalty?.length > 0 && (

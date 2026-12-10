@@ -358,16 +358,7 @@ export default function JukeboxCard({ token }) {
         }}
       >
         {/* Source Switcher */}
-        <div
-          className="jukebox-source-tabs"
-          style={{
-            display: "inline-flex",
-            background: "var(--color-surface-hover, var(--color-canvas))",
-            border: "1px solid var(--color-border)",
-            borderRadius: "8px",
-            padding: "3px",
-          }}
-        >
+        <div className="jukebox-source-tabs">
           <button
             type="button"
             className={`jukebox-source-tab-btn ${sourceMode === "library" ? "active" : ""}`}

@@ -470,6 +470,8 @@ export default function LiveRadioTools() {
                         <img
                           src={track.artwork_url}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           width={36}
                           height={36}
                           style={{ borderRadius: "3px", objectFit: "cover", flexShrink: 0 }}

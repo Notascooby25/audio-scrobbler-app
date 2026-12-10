@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { fetchFollowing, sendRecommendation } from "../../api";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export default function RecommendModal({ token, item, onClose }) {
   const [following, setFollowing] = useState([]);
@@ -9,6 +10,8 @@ export default function RecommendModal({ token, item, onClose }) {
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, { isOpen: true, onClose, disabled: submitting });
 
   useEffect(() => {
     let active = true;
@@ -27,14 +30,6 @@ export default function RecommendModal({ token, item, onClose }) {
       active = false;
     };
   }, [token]);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
 
   const itemTitle = String(item?.title || "").trim();
 
@@ -82,16 +77,21 @@ export default function RecommendModal({ token, item, onClose }) {
 
   const modalContent = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="recommend-modal-title"
       className="modal-backdrop"
       style={{ zIndex: 10000 }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="modal-dialog" style={{ maxWidth: "460px" }}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recommend-modal-title"
+        tabIndex={-1}
+        className="modal-dialog"
+        style={{ maxWidth: "460px" }}
+      >
         <div
           style={{
             display: "flex",

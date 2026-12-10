@@ -53,13 +53,13 @@ A reductive, monochromatic palette anchored by a customisable signature accent c
 ### Primary & Accent Palette
 Users can personalise their signature accent colour in *Settings → General*. The palette consists of 8 curated song-title presets that dynamically customise the primary colour token (`--color-primary`, `--color-accent`) and all derived shades via modern CSS `color-mix()`:
 - **Blue Monday** (`#0066FF`, New Order - Default)
-- **Green Eyes** (`#169C46`, Coldplay - tuned for WCAG AA contrast)
-- **Red Red Wine** (`#E11D48`, UB40)
+- **Green Eyes** (`#117A37`, Coldplay - tuned for WCAG AA ≥ 4.5:1 contrast)
+- **Red Red Wine** (`#D11640`, UB40 - tuned for WCAG AA ≥ 4.5:1 contrast)
 - **Purple Rain** (`#7C3AED`, Prince)
-- **Fool's Gold** (`#D97706`, The Stone Roses - bright warm gold)
+- **Fool's Gold** (`#B45309`, The Stone Roses - tuned for WCAG AA ≥ 4.5:1 contrast)
 - **Paint It Black** (`#475569`, The Rolling Stones - slate)
-- **Pretty in Pink** (`#EC4899`, The Psychedelic Furs)
-- **Orange Crush** (`#EA580C`, R.E.M. - tuned for WCAG AA contrast)
+- **Pretty in Pink** (`#BE185D`, The Psychedelic Furs - tuned for WCAG AA ≥ 4.5:1 contrast)
+- **Orange Crush** (`#C2410C`, R.E.M. - tuned for WCAG AA ≥ 4.5:1 contrast)
 
 ### Neutral
 - **Off-White Background** (#F7F7F7): The canvas for all views.

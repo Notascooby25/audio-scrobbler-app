@@ -579,6 +579,18 @@ the NAS listing.** The live setup has drifted from the repos before.
   optionally narrow to `Only gigs by my artists`, and save the choice in the
   existing `user_preferences.gig_discovery_filters` JSON column
   (`national_cities`, `national_only_my_artists`, no migration).
+- **v0.61.0 (2026-12-10): Whole-site accessibility, performance, mobile & skin
+  polish (`/impeccable audit`).** Tuned all 8 accent presets, dark-mode accent
+  text tokens, Spotify button fill (`--color-spotify-fill`), and Timeline's Now
+  Playing badge to WCAG AA (≥ 4.5:1); added shared `ModalDialog` /
+  `useDialogAccessibility` focus trapping + `Escape` across modals, skip link in
+  `Layout.jsx`, `:focus-visible` ring on `.faq-search-input`, and sequential
+  headings; split heavy routes + `GigOdysseyMap` with `React.lazy()` and lazy
+  skin CSS/fonts (`loadSkinAssets.js`) cutting initial JS from 980.5 kB to
+  278.5 kB; narrowed all `transition: all` rules; expanded mobile touch targets
+  to 44px; introduced `@layer base, skins;` (`layers.css`, `base-layer.css`,
+  `timeline-layer.css`, `sleeve-layer.css`) removing 2,794 `!important` rules
+  and tokenising all 165 raw skin hex literals.
 - **v0.62.0 (2026-12-10): Discover filters rework (scale & music-type filtering).**
   Added `scale` (`major` / `grassroots`) and `category` (`original` / `tribute` /
   `covers` / `open_mic` / `classical` / `festival`) columns to `discovered_gigs`

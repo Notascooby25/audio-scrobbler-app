@@ -60,7 +60,7 @@ describe("Timeline Play page control scale", () => {
   });
 
   it("fades a disabled Re-roll through colour only, not opacity as well", () => {
-    expect(ruleBody(`${T} .jukebox-action-reroll:disabled`)).toMatch(/opacity:\s*1\s*!important/);
+    expect(ruleBody(`${T} .jukebox-action-reroll:disabled`)).toMatch(/opacity:\s*1\b/);
   });
 
   it("restyles the jukebox header controls only in the flat view, never the arcade cabinet", () => {

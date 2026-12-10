@@ -47,4 +47,11 @@ describe("phone layout does not scroll sideways", () => {
     expect(fields).toMatch(/max-width:\s*100%/);
     expect(fields).toMatch(/min-width:\s*0/);
   });
+
+  it("sets 44px minimum mobile touch targets on icon row actions and sub-tabs", () => {
+    expect(css).toMatch(
+      /\.liked-heart-btn,\s*\.recommend-btn-list,\s*\.library-count-bar\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/
+    );
+    expect(css).toMatch(/\.sfm-tab,\s*\.segmented-tab,\s*\.settings-tab[\s\S]*min-height:\s*44px;/);
+  });
 });

@@ -241,7 +241,7 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div className="profile-track-details">
-                  <h4 className="profile-track-title">{nowPlaying.track_name}</h4>
+                  <h3 className="profile-track-title">{nowPlaying.track_name}</h3>
                   <p className="profile-track-artist">{nowPlaying.artist_name}</p>
                   {nowPlaying.album_name && (
                     <p className="profile-track-album">{nowPlaying.album_name}</p>
@@ -268,7 +268,7 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div className="profile-track-details">
-                  <h4 className="profile-track-title">{profile.last_scrobble.track_name}</h4>
+                  <h3 className="profile-track-title">{profile.last_scrobble.track_name}</h3>
                   <p className="profile-track-artist">{profile.last_scrobble.artist_name}</p>
                   {profile.last_scrobble.album_name && (
                     <p className="profile-track-album">{profile.last_scrobble.album_name}</p>

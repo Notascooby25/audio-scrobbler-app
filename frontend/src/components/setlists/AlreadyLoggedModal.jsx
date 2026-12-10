@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useDialogAccessibility } from "../ModalDialog";
 import { parseDateParts } from "./SetlistDateBadge";
 
 /**
@@ -11,6 +13,13 @@ export default function AlreadyLoggedModal({
   isSubmitting,
   isEdit = false,
 }) {
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, {
+    isOpen: Boolean(info),
+    onClose: onCancel,
+    disabled: Boolean(isSubmitting),
+  });
+
   if (!info) return null;
 
   const { existing, same_show: sameShow } = info;
@@ -26,11 +35,13 @@ export default function AlreadyLoggedModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog sfm-modal"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="already-logged-title"
         aria-describedby="already-logged-desc"
+        tabIndex={-1}
       >
         <div className="sfm-modal-head">
           <h3 id="already-logged-title">Gig already logged</h3>

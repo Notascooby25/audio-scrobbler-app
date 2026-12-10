@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export const DEFAULT_WIDGET_PREFERENCES = {
   showMilestones: true,
@@ -17,6 +18,9 @@ export const DEFAULT_WIDGET_PREFERENCES = {
 };
 
 export default function ReportCustomiseModal({ isOpen, preferences, onSave, onClose }) {
+  const dialogRef = useRef(null);
+  useDialogAccessibility(dialogRef, { isOpen: Boolean(isOpen), onClose });
+
   const [draft, setDraft] = useState(() => ({
     ...DEFAULT_WIDGET_PREFERENCES,
     ...(preferences || {}),
@@ -60,10 +64,12 @@ export default function ReportCustomiseModal({ isOpen, preferences, onSave, onCl
   return (
     <div className="customise-modal-backdrop" onClick={onClose} role="presentation">
       <div
+        ref={dialogRef}
         className="customise-modal-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="customise-modal-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="customise-modal-header">
