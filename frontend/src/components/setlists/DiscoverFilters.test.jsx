@@ -28,6 +28,11 @@ const SAVED = {
   date_window: "all",
   only_new: false,
   only_interested: false,
+  scale: "all",
+  include_open_mic: false,
+  include_covers: false,
+  include_classical: false,
+  include_tributes: false,
   country_code: "",
   my_artists_mode: "top_n",
   my_artists_limit: 100,
@@ -59,6 +64,8 @@ function gig(id, overrides = {}) {
     is_interested: false,
     already_going: false,
     concert_id: null,
+    scale: "grassroots",
+    category: "original",
     ...overrides,
   };
 }
@@ -116,12 +123,17 @@ describe("Discover filters", () => {
     expect(national).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("lets the user tick multiple UK cities in National mode, clear them, and save as default", async () => {
+  it("lets the user open the collapsible UK cities picker, tick multiple cities, clear, and save as default", async () => {
     renderTab();
     await screen.findByText("Band 1 Live");
 
     fireEvent.click(screen.getByRole("button", { name: "National" }));
     expect(await screen.findByText("1 gig across the UK")).toBeInTheDocument();
+
+    const citiesTrigger = screen.getByRole("button", { name: /UK cities/i });
+    expect(citiesTrigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(citiesTrigger);
+    expect(citiesTrigger).toHaveAttribute("aria-expanded", "true");
 
     const cityGroup = screen.getByRole("group", { name: "UK cities" });
     fireEvent.click(within(cityGroup).getByLabelText("Birmingham"));
@@ -150,38 +162,62 @@ describe("Discover filters", () => {
     await waitFor(() => expect(lastCall().cities).toEqual([]));
   });
 
-  it("keeps the date window and the Only filters separate and combinable", async () => {
+  it("opens the Filters popover with scale and Within music switches, counts active filters, and resets them", async () => {
     renderTab();
     await screen.findByText("Band 1 Live");
     fireEvent.click(screen.getByRole("button", { name: "Next 7 days" }));
     await waitFor(() => expect(lastCall().dateWindow).toBe("7d"));
 
-    const only = screen.getByRole("group", { name: "Show only" });
-    fireEvent.click(within(only).getByRole("button", { name: "Newly announced" }));
+    const trigger = screen.getByRole("button", { name: /Filters/i });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    const popover = screen.getByRole("region", { name: "Gig filters" });
+    const newSwitch = within(popover).getByRole("switch", { name: "New this week only" });
+    fireEvent.click(newSwitch);
     await waitFor(() => expect(lastCall().onlyNew).toBe(true));
     expect(lastCall().dateWindow).toBe("7d");
-    expect(within(only).getByRole("button", { name: "Newly announced" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(screen.getByRole("button", { name: "Next 7 days" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    expect(newSwitch).toBeChecked();
+
+    const scaleGroup = within(popover).getByRole("group", { name: "Venue scale" });
+    fireEvent.click(within(scaleGroup).getByRole("button", { name: "Major" }));
+    await waitFor(() => expect(lastCall().scale).toBe("major"));
+
+    const tributeSwitch = within(popover).getByRole("switch", { name: "Include tribute acts" });
+    expect(tributeSwitch).not.toBeChecked();
+    fireEvent.click(tributeSwitch);
+    await waitFor(() => expect(lastCall().includeTributes).toBe(true));
+
+    // Active badge reflects 3 non-default popover filters (onlyNew, scale=major, includeTributes)
+    expect(within(trigger).getByLabelText("3 active")).toHaveTextContent("3");
+
+    fireEvent.click(within(popover).getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => {
+      expect(lastCall().onlyNew).toBe(false);
+      expect(lastCall().scale).toBe("all");
+      expect(lastCall().includeTributes).toBe(false);
+    });
+    expect(within(trigger).queryByLabelText(/active/)).toBeNull();
+
+    // Pressing Escape closes the popover
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("maps old saved 'newly announced' and 'interested' dates onto the Only filters", async () => {
+  it("maps old saved 'newly announced' dates onto the New this week switch", async () => {
     setlistApi.fetchDiscoveredGigs.mockResolvedValue(
       response([gig(1)], { saved_filters: { ...SAVED, date_window: "newly_announced" } })
     );
     renderTab();
     await screen.findByText("Band 1 Live");
-    const only = screen.getByRole("group", { name: "Show only" });
+
+    const trigger = screen.getByRole("button", { name: /Filters/i });
+    expect(within(trigger).getByLabelText("1 active")).toHaveTextContent("1");
+    fireEvent.click(trigger);
+
     await waitFor(() =>
-      expect(within(only).getByRole("button", { name: "Newly announced" })).toHaveAttribute(
-        "aria-pressed",
-        "true"
-      )
+      expect(screen.getByRole("switch", { name: "New this week only" })).toBeChecked()
     );
     expect(screen.getByRole("button", { name: "Any time" })).toHaveAttribute(
       "aria-pressed",
@@ -219,6 +255,11 @@ describe("Discover filters", () => {
       date_window: "weekend",
       only_new: false,
       only_interested: false,
+      scale: "all",
+      include_open_mic: false,
+      include_covers: false,
+      include_classical: false,
+      include_tributes: false,
     });
     expect(await screen.findByText("Saved as your default")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save these as my default/i })).toBeNull();
@@ -299,14 +340,13 @@ describe("Discover filters", () => {
     ).toBeInTheDocument();
   });
 
-  it("folds the filters behind a summary button on small screens", async () => {
+  it("shows a subtle category tag when viewing non-original gigs such as tributes", async () => {
+    setlistApi.fetchDiscoveredGigs.mockResolvedValue(
+      response([gig(1, { event_name: "Pure Queen", category: "tribute" })])
+    );
     renderTab();
-    await screen.findByText("Band 1 Live");
-    const toggle = screen.getByRole("button", { name: /Filters/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent("My Artists · Any time");
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("Pure Queen")).toBeInTheDocument();
+    expect(screen.getByText("Tribute")).toBeInTheDocument();
   });
 
   it("does not repeat the artist name when the title already has it", async () => {

@@ -8081,8 +8081,8 @@ button.sfm-row-remove:hover:not(:disabled) {
 .sfm-discover-filters {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 12px 16px;
   border: 0.5px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -8090,12 +8090,13 @@ button.sfm-row-remove:hover:not(:disabled) {
 
 .sfm-discover-filters-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
 }
 
-/* Where to look: the one big choice, so it is a two-way switch, not another chip. */
+/* Where to look: the one big choice, so it is a segmented switch, not another chip. */
 .sfm-segmented {
   display: inline-flex;
   border: 0.5px solid var(--color-border);
@@ -8129,15 +8130,205 @@ button.sfm-row-remove:hover:not(:disabled) {
   color: var(--color-on-accent);
 }
 
-/* Phone only: the filters fold away behind a one-line summary. */
-.sfm-discover-filters-toggle {
-  display: none;
+/* Compact Filters (N) popover trigger + panel */
+.sfm-discover-popover-wrap {
+  position: relative;
 }
 
-.sfm-discover-filters-body {
+.sfm-discover-popover-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.sfm-discover-popover-trigger:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.sfm-discover-popover-trigger.is-open,
+.sfm-discover-popover-trigger.has-active {
+  border-color: var(--color-accent);
+}
+
+.sfm-discover-sliders-icon {
+  flex: 0 0 auto;
+}
+
+.sfm-discover-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sfm-discover-caret {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.sfm-discover-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 312px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 0;
+  border: 0.5px solid var(--color-border-strong, var(--color-border));
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.sfm-discover-popover-group {
   display: flex;
   flex-direction: column;
+}
+
+.sfm-discover-popover-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.sfm-segmented-compact {
+  display: flex;
+  width: 100%;
+}
+
+.sfm-discover .sfm-segmented-compact .sfm-segment {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.sfm-discover-popover-section-label {
+  display: block;
+  padding: 8px 14px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.sfm-discover-popover-scale .sfm-discover-popover-section-label {
+  padding: 0;
+}
+
+.sfm-discover-popover-divider {
+  height: 0;
+  margin: 4px 0;
+  border-top: 0.5px solid var(--color-border);
+}
+
+.sfm-discover-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 14px 4px;
+}
+
+.sfm-discover-reset-btn {
+  background: transparent;
+  border: 0;
+  color: var(--color-accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 6px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Flat-By-Default accessible toggle switch */
+.sfm-switch-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-ink);
+  user-select: none;
+}
+
+.sfm-switch-row:hover {
+  background: var(--color-surface-hover);
+}
+
+.sfm-switch-label {
+  flex: 1;
+  line-height: 1.3;
+}
+
+.sfm-switch-input {
+  position: relative;
+  flex: 0 0 auto;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--color-ink);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.sfm-switch-input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.sfm-switch-input:checked {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.sfm-switch-input:checked::before {
+  transform: translateX(18px);
+  background: var(--color-on-accent);
+}
+
+.sfm-switch-input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sfm-discover-context-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .sfm-discover-context {
@@ -8188,28 +8379,55 @@ button.sfm-row-remove:hover:not(:disabled) {
   margin: 0;
 }
 
-.sfm-discover-national {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sfm-discover-national-head {
+.sfm-discover-cities-wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  font-size: 14px;
-  color: var(--color-ink);
+  width: 100%;
 }
 
-.sfm-discover-national-label {
+.sfm-discover-cities-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.sfm-discover-cities-trigger:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.sfm-discover-cities-trigger.is-open,
+.sfm-discover-cities-trigger.has-active {
+  border-color: var(--color-accent);
+}
+
+.sfm-discover-cities-value {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.sfm-discover-cities-trigger.has-active .sfm-discover-cities-value {
+  color: var(--color-accent);
   font-weight: 500;
 }
 
-.sfm-discover-national-count {
-  font-weight: 400;
-  color: var(--color-muted);
+.sfm-discover-cities-panel {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
 }
 
 .sfm-discover-clear-cities {
@@ -8264,14 +8482,24 @@ button.sfm-row-remove:hover:not(:disabled) {
   accent-color: var(--color-accent);
 }
 
+.sfm-discover-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--color-border);
+}
+
 .sfm-discover-filter-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .sfm-discover-filter-label {
-  flex: 0 0 44px;
+  flex: 0 0 auto;
   font-size: 12px;
   color: var(--color-muted);
 }
@@ -8305,13 +8533,11 @@ button.sfm-row-remove:hover:not(:disabled) {
   color: var(--color-ink);
 }
 
-.sfm-discover-settings-row {
+.sfm-discover-utility-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  padding-top: 12px;
-  border-top: 0.5px solid var(--color-border);
 }
 
 .sfm-discover-save-message {
@@ -8667,6 +8893,8 @@ button.sfm-row-remove:hover:not(:disabled) {
   .sfm-discover-radius input,
   .sfm-discover-country select,
   .sfm-discover-key-toggle,
+  .sfm-discover-popover-trigger,
+  .sfm-discover-cities-trigger,
   .sfm-city-option {
     min-height: 44px;
   }
@@ -8680,42 +8908,20 @@ button.sfm-row-remove:hover:not(:disabled) {
     height: 22px;
   }
 
-  .sfm-discover-filters-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 44px;
-    padding: 6px 12px;
-    background: var(--color-surface);
-    border: 0.5px solid var(--color-border);
-    color: var(--color-ink);
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-align: left;
+  .sfm-discover-popover-wrap {
+    width: 100%;
   }
 
-  .sfm-discover-filters-toggle:hover:not(:disabled) {
-    background: var(--color-surface-hover);
+  .sfm-discover-popover-trigger {
+    width: 100%;
+    justify-content: center;
   }
 
-  .sfm-discover-filters-summary {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--color-muted);
-  }
-
-  .sfm-discover-filters-body {
-    display: none;
-  }
-
-  .sfm-discover-filters-body.is-open {
-    display: flex;
+  .sfm-discover-popover {
+    position: static;
+    width: 100%;
+    max-width: none;
+    margin-top: 8px;
   }
 
   .sfm-discover-filter-row {

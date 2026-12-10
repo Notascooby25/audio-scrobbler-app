@@ -109,7 +109,9 @@ test.describe("discover", () => {
     expect(saved?.gig_discovery_filters?.my_artists_mode).toBe("min_plays");
   });
 
-  test("National mode allows ticking multiple UK cities", async ({ page }) => {
+  test("National mode allows ticking multiple UK cities via the collapsible picker", async ({
+    page,
+  }) => {
     const requestedUrls = [];
     page.on("request", (req) => {
       if (req.url().includes("/setlists/discover")) requestedUrls.push(req.url());
@@ -119,9 +121,37 @@ test.describe("discover", () => {
     await page.getByRole("button", { name: "National", exact: true }).click();
     await expect(page.getByText("25 gigs across the UK")).toBeVisible();
 
+    await page.getByRole("button", { name: /UK cities:/i }).click();
     await page.getByLabel("Birmingham", { exact: true }).check();
     await page.getByLabel("Oxford", { exact: true }).check();
     await expect(page.getByText("25 gigs in Birmingham and Oxford")).toBeVisible();
     expect(requestedUrls.some((url) => url.includes("cities=Birmingham%2COxford"))).toBe(true);
+  });
+
+  test("Filters popover toggles venue scale and Within music switches", async ({ page }) => {
+    const requestedUrls = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/setlists/discover")) requestedUrls.push(req.url());
+    });
+
+    await page.goto("/gigs?tab=discover");
+    const trigger = page.getByRole("button", { name: /Filters/i });
+    await trigger.click();
+
+    const popover = page.getByRole("region", { name: "Gig filters" });
+    await expect(popover).toBeVisible();
+
+    await popover.getByRole("button", { name: "Major", exact: true }).click();
+    await popover.getByRole("switch", { name: "Include tribute acts", exact: true }).check();
+
+    await expect(trigger.getByLabel("2 active")).toHaveText("2");
+    expect(
+      requestedUrls.some(
+        (url) => url.includes("scale=major") && url.includes("include_tributes=true")
+      )
+    ).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
   });
 });

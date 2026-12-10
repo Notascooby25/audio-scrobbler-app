@@ -88,7 +88,7 @@ describe("DiscoverGigsTab", () => {
       expect(screen.getByText("Fontaines D.C. Live")).toBeInTheDocument();
     });
 
-    expect(screen.getAllByText("Newly announced").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Newly announced")).toBeInTheDocument();
     expect(screen.getByText("Your artist")).toBeInTheDocument();
     expect(screen.getByText("Seen live")).toBeInTheDocument();
 

@@ -16,13 +16,6 @@ import SkiddleCredit from "./SkiddleCredit";
 const PAGE_SIZE = 20;
 const RADIUS_DEBOUNCE_MS = 500;
 
-const DATE_LABELS = {
-  all: "Any time",
-  weekend: "This weekend",
-  "7d": "Next 7 days",
-  "30d": "Next 30 days",
-};
-
 function clampRadius(value) {
   return Math.max(1, Math.min(100, Math.round(Number(value)) || 1));
 }
@@ -96,6 +89,13 @@ function describeResults({
     : `${count} ${noun} by your artists`;
 }
 
+const CATEGORY_BADGES = {
+  tribute: "Tribute",
+  covers: "Covers",
+  open_mic: "Open mic",
+  classical: "Classical",
+};
+
 export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const [scope, setScope] = useState("my_artists");
   const [onlyMyArtists, setOnlyMyArtists] = useState(false);
@@ -106,6 +106,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const [dateWindow, setDateWindow] = useState("all");
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyInterested, setOnlyInterested] = useState(false);
+  const [scale, setScale] = useState("all");
+  const [includeOpenMic, setIncludeOpenMic] = useState(false);
+  const [includeCovers, setIncludeCovers] = useState(false);
+  const [includeClassical, setIncludeClassical] = useState(false);
+  const [includeTributes, setIncludeTributes] = useState(false);
   const [country, setCountry] = useState("");
   const initializedFromPrefsRef = useRef(false);
   const userChangedFiltersRef = useRef(false);
@@ -152,6 +157,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
           cities: effectiveCities,
           onlyNew: overrides.onlyNew ?? (isInit ? onlyNew : undefined),
           onlyInterested: overrides.onlyInterested ?? (isInit ? onlyInterested : undefined),
+          scale: overrides.scale ?? (isInit ? scale : undefined),
+          includeOpenMic: overrides.includeOpenMic ?? (isInit ? includeOpenMic : undefined),
+          includeCovers: overrides.includeCovers ?? (isInit ? includeCovers : undefined),
+          includeClassical: overrides.includeClassical ?? (isInit ? includeClassical : undefined),
+          includeTributes: overrides.includeTributes ?? (isInit ? includeTributes : undefined),
         });
         // A newer request has started since this one: its answer is the one to show.
         if (requestId !== latestRequestRef.current) return;
@@ -167,6 +177,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
             const nextSelectedCities = Array.isArray(sf.national_cities) ? sf.national_cities : [];
             const nextRadius = res.saved_radius_miles || 10;
             const nextCountry = sf.country_code || "";
+            const nextScale = sf.scale || "all";
+            const nextIncludeOpenMic = Boolean(sf.include_open_mic);
+            const nextIncludeCovers = Boolean(sf.include_covers);
+            const nextIncludeClassical = Boolean(sf.include_classical);
+            const nextIncludeTributes = Boolean(sf.include_tributes);
             if (
               nextScope !== scope ||
               nextOnlyMyArtists !== onlyMyArtists ||
@@ -176,6 +191,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
               legacy.dateWindow !== dateWindow ||
               legacy.onlyNew !== onlyNew ||
               legacy.onlyInterested !== onlyInterested ||
+              nextScale !== scale ||
+              nextIncludeOpenMic !== includeOpenMic ||
+              nextIncludeCovers !== includeCovers ||
+              nextIncludeClassical !== includeClassical ||
+              nextIncludeTributes !== includeTributes ||
               nextCountry !== country
             ) {
               skipNextFetchRef.current = true;
@@ -188,6 +208,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
               setDateWindow(legacy.dateWindow);
               setOnlyNew(legacy.onlyNew);
               setOnlyInterested(legacy.onlyInterested);
+              setScale(nextScale);
+              setIncludeOpenMic(nextIncludeOpenMic);
+              setIncludeCovers(nextIncludeCovers);
+              setIncludeClassical(nextIncludeClassical);
+              setIncludeTributes(nextIncludeTributes);
               setCountry(nextCountry);
             }
           }
@@ -210,6 +235,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
       country,
       onlyNew,
       onlyInterested,
+      scale,
+      includeOpenMic,
+      includeCovers,
+      includeClassical,
+      includeTributes,
     ]
   );
 
@@ -249,6 +279,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
       dateWindow !== savedLegacy.dateWindow ||
       onlyNew !== savedLegacy.onlyNew ||
       onlyInterested !== savedLegacy.onlyInterested ||
+      scale !== (saved.scale || "all") ||
+      includeOpenMic !== Boolean(saved.include_open_mic) ||
+      includeCovers !== Boolean(saved.include_covers) ||
+      includeClassical !== Boolean(saved.include_classical) ||
+      includeTributes !== Boolean(saved.include_tributes) ||
       country !== (saved.country_code || "") ||
       radiusMiles !== (data.saved_radius_miles || 10));
 
@@ -265,6 +300,11 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
         date_window: dateWindow,
         only_new: onlyNew,
         only_interested: onlyInterested,
+        scale,
+        include_open_mic: includeOpenMic,
+        include_covers: includeCovers,
+        include_classical: includeClassical,
+        include_tributes: includeTributes,
         country_code: country,
       };
       const radius = clampRadius(radiusMiles);
@@ -370,32 +410,29 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const items = data?.items || [];
   const shownItems = items.slice(0, visibleCount);
   const needsHomeCity = scope === "local" && !onlyInterested && data && !data.has_home_city;
-  const nationalCitySummary =
-    selectedCities.length === 0
-      ? "All UK"
-      : selectedCities.length <= 2
-        ? selectedCities.join(", ")
-        : `${selectedCities.length} cities`;
-
-  const filterSummary = [
-    scope === "local" ? "Local Radar" : scope === "national" ? "National" : "My Artists",
-    scope === "local"
-      ? `${radiusMiles} mi`
-      : scope === "national"
-        ? nationalCitySummary
-        : country
-          ? countryName(country)
-          : null,
-    DATE_LABELS[dateWindow],
-    onlyNew ? "New" : null,
-    onlyInterested ? "Interested" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const activeFilterCount =
+    (onlyNew ? 1 : 0) +
+    (onlyInterested ? 1 : 0) +
+    (scale !== "all" ? 1 : 0) +
+    (includeOpenMic ? 1 : 0) +
+    (includeCovers ? 1 : 0) +
+    (includeClassical ? 1 : 0) +
+    (includeTributes ? 1 : 0);
 
   const userSet = (setter) => (value) => {
     userChangedFiltersRef.current = true;
     setter(value);
+  };
+
+  const handleResetFilters = () => {
+    userChangedFiltersRef.current = true;
+    setOnlyNew(false);
+    setOnlyInterested(false);
+    setScale("all");
+    setIncludeOpenMic(false);
+    setIncludeCovers(false);
+    setIncludeClassical(false);
+    setIncludeTributes(false);
   };
 
   const handleToggleCity = (city) => {
@@ -445,9 +482,21 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
         onOnlyNewChange={userSet(setOnlyNew)}
         onlyInterested={onlyInterested}
         onOnlyInterestedChange={userSet(setOnlyInterested)}
-        summary={filterSummary}
+        scale={scale}
+        onScaleChange={userSet(setScale)}
+        includeOpenMic={includeOpenMic}
+        onIncludeOpenMicChange={userSet(setIncludeOpenMic)}
+        includeCovers={includeCovers}
+        onIncludeCoversChange={userSet(setIncludeCovers)}
+        includeClassical={includeClassical}
+        onIncludeClassicalChange={userSet(setIncludeClassical)}
+        includeTributes={includeTributes}
+        onIncludeTributesChange={userSet(setIncludeTributes)}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={handleResetFilters}
         open={filtersOpen}
         onToggleOpen={() => setFiltersOpen((value) => !value)}
+        onClosePopover={() => setFiltersOpen(false)}
         isDirty={isDirty}
         saving={savingDefaults}
         saveMessage={saveMessage}
@@ -496,7 +545,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
           {!items.length ? (
             <div className="sfm-empty">
               No upcoming gigs match these filters yet. Try a wider radius, choose{" "}
-              <strong>Any time</strong>, or turn off the <strong>Only</strong> filters.
+              <strong>Any time</strong>, or adjust your <strong>Filters</strong>.
             </div>
           ) : (
             <div className={`sfm-discover-list ${loading ? "is-loading" : ""}`} aria-busy={loading}>
@@ -509,6 +558,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                 const showGigstampCite = Boolean(
                   isGigstamp && gig.source_url && gig.source_url !== gig.ticket_url
                 );
+                const categoryBadge = CATEGORY_BADGES[gig.category] || null;
                 const ticketLabel =
                   gig.source === "skiddle"
                     ? "View on Skiddle ↗"
@@ -531,6 +581,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
                           <span className="sfm-badge sfm-badge-possible">Check line-up</span>
                         )}
                         {gig.is_seen_live && <span className="sfm-badge">Seen live</span>}
+                        {categoryBadge && <span className="sfm-badge">{categoryBadge}</span>}
                       </div>
                       <div className="sfm-discover-meta">
                         {showArtist && (

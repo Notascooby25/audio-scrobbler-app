@@ -527,6 +527,11 @@ export async function fetchDiscoveredGigs({
   cities,
   onlyNew,
   onlyInterested,
+  scale,
+  includeOpenMic,
+  includeCovers,
+  includeClassical,
+  includeTributes,
 }) {
   const params = new URLSearchParams();
   if (scope) params.set("scope", scope);
@@ -544,6 +549,19 @@ export async function fetchDiscoveredGigs({
   if (onlyNew !== undefined && onlyNew !== null) params.set("only_new", String(onlyNew));
   if (onlyInterested !== undefined && onlyInterested !== null) {
     params.set("only_interested", String(onlyInterested));
+  }
+  if (scale) params.set("scale", scale);
+  if (includeOpenMic !== undefined && includeOpenMic !== null) {
+    params.set("include_open_mic", String(includeOpenMic));
+  }
+  if (includeCovers !== undefined && includeCovers !== null) {
+    params.set("include_covers", String(includeCovers));
+  }
+  if (includeClassical !== undefined && includeClassical !== null) {
+    params.set("include_classical", String(includeClassical));
+  }
+  if (includeTributes !== undefined && includeTributes !== null) {
+    params.set("include_tributes", String(includeTributes));
   }
   const qs = params.toString() ? `?${params.toString()}` : "";
   const response = await fetch(`${API_BASE_URL}/setlists/discover${qs}`, {
