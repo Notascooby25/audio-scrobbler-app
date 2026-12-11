@@ -148,21 +148,22 @@ describe("SettingsPage", () => {
       </MemoryRouter>
     );
 
-    // Verify dropdown is rendered with current value and options
-    await waitFor(() => expect(screen.getByLabelText("Accent colour")).toHaveValue("blue_monday"));
-    const options = screen.getByLabelText("Accent colour").querySelectorAll("option");
-    expect(options).toHaveLength(8);
-    expect(screen.getByRole("option", { name: "Blue Monday" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Green Eyes" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Red Red Wine" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Purple Rain" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Fool's Gold" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Paint It Black" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Pretty in Pink" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Orange Crush" })).toBeInTheDocument();
+    // Verify swatch radiogroup is rendered with current value and options
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Blue Monday" })).toHaveAttribute("aria-checked", "true")
+    );
+    const radios = screen.getByRole("radiogroup", { name: "Accent colour" }).querySelectorAll('[role="radio"]');
+    expect(radios).toHaveLength(8);
+    expect(screen.getByRole("radio", { name: "Green Eyes" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Red Red Wine" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Purple Rain" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Fool's Gold" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Paint It Black" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Pretty in Pink" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Orange Crush" })).toBeInTheDocument();
 
     // Select Purple Rain
-    fireEvent.change(screen.getByLabelText("Accent colour"), { target: { value: "purple_rain" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Purple Rain" }));
 
     await waitFor(
       () =>
@@ -586,6 +587,9 @@ describe("SettingsPage", () => {
         </SkinProvider>
       </MemoryRouter>
     );
+
+    const skinSelect = await screen.findByLabelText("Skin");
+    fireEvent.change(skinSelect, { target: { value: "sleeve" } });
 
     const toggle = await screen.findByLabelText("Match the album sleeve");
     expect(toggle).toBeInTheDocument();

@@ -131,7 +131,7 @@ export default function SetlistsPage() {
       showToast(doneMessage);
       loadData();
     } catch (err) {
-      alert(`Couldn't remove gig: ${err.message}`);
+      showToast(`Couldn't remove gig: ${err.message}`);
     } finally {
       setIsRemoving(false);
     }
@@ -230,7 +230,7 @@ export default function SetlistsPage() {
         setTotalSearchResults(data.total);
       }
     } catch (err) {
-      alert(`Error loading more shows: ${err.message}`);
+      showToast(`Error loading more shows: ${err.message}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -291,7 +291,7 @@ export default function SetlistsPage() {
         setIsSupportModalOpen(false);
         setDuplicatePrompt({ info, chosenSupportIds });
       } else {
-        alert(`Error logging concert: ${err.message}`);
+        showToast(`Error logging concert: ${err.message}`);
       }
     } finally {
       setIsLogging(false);
@@ -319,7 +319,7 @@ export default function SetlistsPage() {
       }
       loadData();
     } catch (err) {
-      alert(`Import error: ${err.message}`);
+      showToast(`Import error: ${err.message}`);
     } finally {
       setIsImporting(false);
     }

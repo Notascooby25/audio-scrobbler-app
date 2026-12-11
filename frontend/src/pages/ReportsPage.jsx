@@ -287,7 +287,11 @@ export default function ReportsPage() {
             <FriendsComparisonSection token={session.accessToken} dateRange={dateRange} />
           )}
           {report && (
-            <div className="report-facts">
+            <div
+              className="report-facts"
+              aria-busy={loading}
+              style={{ opacity: loading ? 0.65 : 1, transition: "opacity 150ms ease" }}
+            >
               <div className="report-fact-card">
                 <strong>{Number(report.summary.period_scrobbles || 0).toLocaleString()}</strong>
                 <span>Scrobbles this period</span>

@@ -211,6 +211,9 @@ export default function ProfilePage() {
               <Link className="profile-settings-button" to="/settings">
                 Settings
               </Link>
+              <Link className="profile-settings-button" to="/connect">
+                Connect
+              </Link>
               <Link className="profile-settings-button" to="/following">
                 Following
               </Link>

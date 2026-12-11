@@ -95,7 +95,8 @@ export default function DateRangeSelector({ value, onChange, showCompare = true 
         </div>
         <select
           id="date-range-native-select"
-          aria-label="Range"
+          aria-hidden="true"
+          tabIndex={-1}
           value={value.range}
           onChange={handlePresetChange}
           className="visually-hidden-accessible"

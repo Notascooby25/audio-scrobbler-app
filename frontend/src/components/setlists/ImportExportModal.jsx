@@ -228,7 +228,7 @@ export default function ImportExportModal({
         a.click();
         a.remove();
       })
-      .catch((err) => alert(`Export failed: ${err.message}`));
+      .catch((err) => setFileError(`Export failed: ${err.message}`));
   };
 
   return (

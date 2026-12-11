@@ -117,7 +117,7 @@ export default function UserGuideSection() {
       <article id="guide-connecting" className="guide-chapter">
         <h3>2. Connecting & Importing History</h3>
         <p>
-          You can access all data sources from the <strong>Connect</strong> page in the top menu.
+          You can access all data sources from the <strong>Connect</strong> page (linked from your Profile).
         </p>
         <ol className="guide-steps">
           <li>
