@@ -298,30 +298,49 @@ export default function GigReportsSection({ token, userId }) {
           ))}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <select
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", maxWidth: "100%" }}>
+          <div
+            role="group"
             aria-label="Filter gig reports by year"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
             style={{
-              fontSize: "12px",
-              minHeight: "44px",
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-ink)",
-              padding: "8px 12px",
-              borderRadius: "var(--radius-sm)",
-              cursor: "pointer",
-              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              gap: "4px",
+              overflowX: "auto",
+              maxWidth: "360px",
+              paddingBottom: "2px",
+              scrollbarWidth: "thin",
             }}
           >
-            <option value="all">All data</option>
-            {availableYears.map((yr) => (
-              <option key={yr} value={yr}>
-                {yr}
-              </option>
-            ))}
-          </select>
+            {["all", ...availableYears].map((yr) => {
+              const isSelected = selectedYear === yr;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  aria-pressed={isSelected}
+                  className={`sfm-link ${isSelected ? "is-current" : ""}`}
+                  style={{
+                    flex: "0 0 auto",
+                    minHeight: "44px",
+                    padding: "8px 12px",
+                    borderRadius: "var(--radius-pill)",
+                    border: "1px solid var(--color-border)",
+                    background: isSelected ? "var(--color-primary)" : "var(--color-surface)",
+                    color: isSelected ? "var(--color-on-primary, #ffffff)" : "var(--color-ink)",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    fontSize: "12px",
+                    textTransform: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                  onClick={() => setSelectedYear(yr)}
+                >
+                  {yr === "all" ? "All data" : yr}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
