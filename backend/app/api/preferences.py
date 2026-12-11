@@ -22,7 +22,9 @@ router = APIRouter(prefix="/users/me/settings", tags=["preferences"])
 
 
 @router.get("", response_model=UserPreferencesResponse)
-def get_settings(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> UserPreferencesResponse:
+def get_settings(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+) -> UserPreferencesResponse:
     return UserPreferencesResponse.model_validate(preferences_service.get_or_create(db, current_user.id))
 
 

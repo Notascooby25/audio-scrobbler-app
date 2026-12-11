@@ -192,9 +192,11 @@ def get_user_discovery_artists(
     artists = set(get_user_ranked_artist_keys(db, user_id, filters))
     cfg = {**DEFAULT_DISCOVERY_FILTERS, **(filters or {})}
     if cfg.get("include_spotify_followed"):
-        followed_rows = db.execute(
-            select(SpotifyFollowedArtist.artist_name).where(SpotifyFollowedArtist.user_id == user_id)
-        ).scalars().all()
+        followed_rows = (
+            db.execute(select(SpotifyFollowedArtist.artist_name).where(SpotifyFollowedArtist.user_id == user_id))
+            .scalars()
+            .all()
+        )
         for name in followed_rows:
             key = normalize_artist_key(name)
             if key:

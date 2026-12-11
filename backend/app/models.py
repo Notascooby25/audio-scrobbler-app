@@ -108,9 +108,7 @@ class UserPreferences(Base):
     notify_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     recap_frequency: Mapped[str] = mapped_column(String(16), nullable=False, default="weekly")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class ListeningEvent(Base):
@@ -183,9 +181,7 @@ class RealtimePlaybackState(Base):
     scrobbled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     raw_metadata: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     is_playing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class UserScrobbleSettings(Base):
@@ -207,9 +203,7 @@ class UserScrobbleSettings(Base):
     realtime_sync_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     scrobble_threshold_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class LikedTrack(Base):
@@ -226,9 +220,7 @@ class LikedTrack(Base):
     artist_artwork_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     added_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     raw_metadata: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class SavedAlbum(Base):
@@ -433,9 +425,7 @@ class SetlistImportJob(Base):
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
     resume_after: Mapped[datetime] = mapped_column(DateTime, index=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class GigCompanion(Base):
@@ -453,9 +443,7 @@ class GigCompanion(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True, nullable=False)
     friend_concert_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now, onupdate=utc_now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
 
 class SetlistApiUsage(Base):
@@ -525,9 +513,7 @@ class UserRoughTradePendingConfirmation(Base):
 
 class DiscoveredGig(Base):
     __tablename__ = "discovered_gigs"
-    __table_args__ = (
-        UniqueConstraint("source", "external_id", name="uq_discovered_gigs_source_external_id"),
-    )
+    __table_args__ = (UniqueConstraint("source", "external_id", name="uq_discovered_gigs_source_external_id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     source: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="ticketmaster")
@@ -561,9 +547,7 @@ class DiscoveredGig(Base):
 
 class DiscoveredGigInterest(Base):
     __tablename__ = "discovered_gig_interests"
-    __table_args__ = (
-        UniqueConstraint("user_id", "discovered_gig_id", name="uq_discovered_gig_interest_user_gig"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "discovered_gig_id", name="uq_discovered_gig_interest_user_gig"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
@@ -577,9 +561,7 @@ class DiscoveredGigInterest(Base):
 
 class SpotifyFollowedArtist(Base):
     __tablename__ = "spotify_followed_artists"
-    __table_args__ = (
-        UniqueConstraint("user_id", "spotify_artist_id", name="uq_spotify_followed_artist_user_artist"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "spotify_artist_id", name="uq_spotify_followed_artist_user_artist"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
@@ -588,6 +570,3 @@ class SpotifyFollowedArtist(Base):
     spotify_artist_id: Mapped[str] = mapped_column(String(128), nullable=False)
     artist_name: Mapped[str] = mapped_column(String(255), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
-
-
-

@@ -668,7 +668,8 @@ def get_gig_map_pins(
 ) -> list[GigMapPinItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
     return [
-        GigMapPinItem.model_validate(item) for item in GigReportsService(db=db).get_gig_map_pins(target_user_id, year=year)
+        GigMapPinItem.model_validate(item)
+        for item in GigReportsService(db=db).get_gig_map_pins(target_user_id, year=year)
     ]
 
 

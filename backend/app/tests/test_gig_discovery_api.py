@@ -443,7 +443,9 @@ def test_scale_and_music_type_filters_api_and_validation():
     assert client.get("/setlists/discover?scope=national&scale=stadium").status_code == 422
 
     # Default hides tributes; opting in includes them
-    default_ids = [i["external_id"] for i in client.get("/setlists/discover?scope=national&cities=London").json()["items"]]
+    default_ids = [
+        i["external_id"] for i in client.get("/setlists/discover?scope=national&cities=London").json()["items"]
+    ]
     assert "gs-major" in default_ids
     assert "sk-trib" not in default_ids
 
@@ -548,4 +550,3 @@ def test_discover_spotify_followed_artists_and_search_query():
     brixton_ids = [i["external_id"] for i in search_brixton]
     assert "tm-wetleg" in brixton_ids
     assert "tm-other" not in brixton_ids
-
