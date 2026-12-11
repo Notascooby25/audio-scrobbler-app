@@ -71,42 +71,25 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("discover", () => {
-  test("Artist criteria opens a real dialog over the page, and Cancel closes it", async ({
+  test("Filters popover opens over the page and toggles Spotify followed artists", async ({
     page,
   }) => {
-    await page.goto("/gigs?tab=discover");
-    await page.getByRole("button", { name: "Artist criteria", exact: true }).click();
-
-    const dialog = page.getByRole("dialog", { name: /artists criteria/i });
-    await expect(dialog).toBeVisible();
-
-    // It has to sit on top of the page, inside the visible window, not at the bottom of a long list
-    const viewport = page.viewportSize();
-    const box = await dialog.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-    const backdrop = await page
-      .locator(".modal-backdrop")
-      .evaluate((el) => getComputedStyle(el).position);
-    expect(backdrop).toBe("fixed");
-
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toBeHidden();
-  });
-
-  test("Saving the criteria sends the choice to the server", async ({ page }) => {
     let saved = null;
     await page.route("**/users/me/settings/gig-discovery", (route) => {
       saved = route.request().postDataJSON();
-      return route.fulfill({ json: {} });
+      return route.fulfill({ json: { gig_discovery_filters: { include_spotify_followed: true } } });
     });
     await page.goto("/gigs?tab=discover");
-    await page.getByRole("button", { name: "Artist criteria", exact: true }).click();
-    await page.getByLabel("Played at least X times").check();
-    await page.getByRole("button", { name: "Save criteria", exact: true }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    expect(saved?.gig_discovery_filters?.my_artists_mode).toBe("min_plays");
+    await page.getByRole("button", { name: /Filters/i }).click();
+
+    const popover = page.getByRole("region", { name: "Gig filters" });
+    await expect(popover).toBeVisible();
+
+    await popover.getByRole("switch", { name: /Include artists I follow on Spotify/i }).click();
+    await expect.poll(() => Boolean(saved)).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
   });
 
   test("National mode allows ticking multiple UK cities via the collapsible picker", async ({

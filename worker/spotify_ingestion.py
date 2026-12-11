@@ -142,7 +142,9 @@ def submit_event_with_retries(backend_url: str, worker_token: str, event: dict[s
             timeout=10,
         )
         if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-            retry_after = min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2 ** attempt
+            retry_after = (
+                min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2**attempt
+            )
             time.sleep(retry_after)
             continue
         response.raise_for_status()
@@ -150,7 +152,9 @@ def submit_event_with_retries(backend_url: str, worker_token: str, event: dict[s
     raise requests.HTTPError("Backend ingestion failed after retries")
 
 
-def submit_liked_tracks_with_retries(backend_url: str, worker_token: str, user_id: int, tracks: list[dict[str, object]]):
+def submit_liked_tracks_with_retries(
+    backend_url: str, worker_token: str, user_id: int, tracks: list[dict[str, object]]
+):
     payload = {"user_id": user_id, "tracks": tracks}
     for attempt in range(3):
         response = requests.post(
@@ -160,7 +164,9 @@ def submit_liked_tracks_with_retries(backend_url: str, worker_token: str, user_i
             timeout=15,
         )
         if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-            retry_after = min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2 ** attempt
+            retry_after = (
+                min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2**attempt
+            )
             time.sleep(retry_after)
             continue
         response.raise_for_status()
@@ -168,7 +174,9 @@ def submit_liked_tracks_with_retries(backend_url: str, worker_token: str, user_i
     raise requests.HTTPError("Backend liked-tracks sync failed after retries")
 
 
-def submit_saved_albums_with_retries(backend_url: str, worker_token: str, user_id: int, albums: list[dict[str, object]]):
+def submit_saved_albums_with_retries(
+    backend_url: str, worker_token: str, user_id: int, albums: list[dict[str, object]]
+):
     payload = {"user_id": user_id, "albums": albums}
     for attempt in range(3):
         response = requests.post(
@@ -178,7 +186,9 @@ def submit_saved_albums_with_retries(backend_url: str, worker_token: str, user_i
             timeout=15,
         )
         if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-            retry_after = min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2 ** attempt
+            retry_after = (
+                min(float(response.headers.get("Retry-After", "1")), 30) if response.status_code == 429 else 2**attempt
+            )
             time.sleep(retry_after)
             continue
         response.raise_for_status()
@@ -205,7 +215,7 @@ def normalize_saved_album_item(
         return None
     artist_id = primary_artist.get("id")
     genres = (artist_genres_map or {}).get(artist_id, []) if isinstance(artist_id, str) else []
-    
+
     release_date = album.get("release_date")
     release_year = None
     if isinstance(release_date, str) and len(release_date) >= 4 and release_date[:4].isdigit():
@@ -221,7 +231,11 @@ def normalize_saved_album_item(
     images = album.get("images")
     artwork_url = images[0].get("url") if isinstance(images, list) and images and isinstance(images[0], dict) else None
     external_urls = album.get("external_urls")
-    spotify_url = external_urls.get("spotify") if isinstance(external_urls, dict) and isinstance(external_urls.get("spotify"), str) else None
+    spotify_url = (
+        external_urls.get("spotify")
+        if isinstance(external_urls, dict) and isinstance(external_urls.get("spotify"), str)
+        else None
+    )
     label = album.get("label") if isinstance(album.get("label"), str) else None
 
     return {
@@ -238,12 +252,6 @@ def normalize_saved_album_item(
         "spotify_url": spotify_url,
         "added_at": added_at.isoformat(),
     }
-
-
-
-
-
-
 
 
 def _parse_added_at(value: object) -> datetime | None:
@@ -325,14 +333,23 @@ class SpotifyClient:
         self.refresh_token_key = refresh_token_key
 
     def refresh_access_token(self, refresh_token: str) -> tuple[str, str | None]:
-        response = self._request("post", SPOTIFY_TOKEN_URL, data={"grant_type": "refresh_token", "refresh_token": refresh_token}, auth=(self.client_id, self.client_secret))
+        response = self._request(
+            "post",
+            SPOTIFY_TOKEN_URL,
+            data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+            auth=(self.client_id, self.client_secret),
+        )
         response.raise_for_status()
         data = response.json()
         return data["access_token"], data.get("refresh_token")
 
-
     def get_client_credentials_token(self) -> str:
-        response = self._request("post", SPOTIFY_TOKEN_URL, data={"grant_type": "client_credentials"}, auth=(self.client_id, self.client_secret))
+        response = self._request(
+            "post",
+            SPOTIFY_TOKEN_URL,
+            data={"grant_type": "client_credentials"},
+            auth=(self.client_id, self.client_secret),
+        )
         response.raise_for_status()
         return response.json()["access_token"]
 
@@ -357,30 +374,44 @@ class SpotifyClient:
         params = {"limit": 50}
         if after is not None:
             params["after"] = int(after.replace(tzinfo=timezone.utc).timestamp() * 1000)
-        response = self._request("get", SPOTIFY_RECENT_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params)
+        response = self._request(
+            "get", SPOTIFY_RECENT_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params
+        )
         response.raise_for_status()
         items = response.json().get("items", [])
         return [event for event in items if isinstance(event, dict)]
 
-    def saved_tracks(self, access_token: str, *, offset: int = 0, limit: int = SPOTIFY_SAVED_TRACKS_LIMIT) -> list[dict[str, object]]:
+    def saved_tracks(
+        self, access_token: str, *, offset: int = 0, limit: int = SPOTIFY_SAVED_TRACKS_LIMIT
+    ) -> list[dict[str, object]]:
         # One page per call, capped at `limit` (40) — the caller (sync_liked_tracks_for_user)
         # is responsible for spreading a large backlog across multiple scheduler ticks
         # rather than looping pages here, which is what caused the previous rate-limit failures.
         params = {"limit": limit, "offset": offset}
-        response = self._request("get", SPOTIFY_SAVED_TRACKS_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params)
+        response = self._request(
+            "get", SPOTIFY_SAVED_TRACKS_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params
+        )
         response.raise_for_status()
         items = response.json().get("items", [])
         return [item for item in items if isinstance(item, dict)]
 
-    def saved_albums(self, access_token: str, *, offset: int = 0, limit: int = SPOTIFY_SAVED_ALBUMS_LIMIT) -> list[dict[str, object]]:
+    def saved_albums(
+        self, access_token: str, *, offset: int = 0, limit: int = SPOTIFY_SAVED_ALBUMS_LIMIT
+    ) -> list[dict[str, object]]:
         params = {"limit": limit, "offset": offset}
-        response = self._request("get", SPOTIFY_SAVED_ALBUMS_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params)
+        response = self._request(
+            "get", SPOTIFY_SAVED_ALBUMS_URL, headers={"Authorization": f"Bearer {access_token}"}, params=params
+        )
         response.raise_for_status()
         items = response.json().get("items", [])
         return [item for item in items if isinstance(item, dict)]
 
     def currently_playing(self, access_token: str) -> dict[str, object] | None:
-        response = self._request("get", "https://api.spotify.com/v1/me/player/currently-playing", headers={"Authorization": f"Bearer {access_token}"})
+        response = self._request(
+            "get",
+            "https://api.spotify.com/v1/me/player/currently-playing",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
         if response.status_code == 204:
             return None
         response.raise_for_status()
@@ -410,7 +441,7 @@ class SpotifyClient:
                     continue
                 raise SpotifyRateLimitedError(_mark_spotify_rate_limited(response.headers.get("Retry-After")))
             if response.status_code >= 500 and attempt < 2:
-                time.sleep(2 ** attempt)
+                time.sleep(2**attempt)
                 continue
             response.raise_for_status()
             return response
@@ -473,12 +504,14 @@ def sync_currently_playing(
             raise
 
     now = _utc_now()
-    
+
     state = session.query(RealtimePlaybackStateRecord).filter(RealtimePlaybackStateRecord.user_id == user.id).first()
     if not state:
-        state = RealtimePlaybackStateRecord(user_id=user.id, track_id="", duration_ms=0, max_progress_ms=0, scrobbled=False)
+        state = RealtimePlaybackStateRecord(
+            user_id=user.id, track_id="", duration_ms=0, max_progress_ms=0, scrobbled=False
+        )
         session.add(state)
-        
+
     if not current or not current.get("is_playing") or not current.get("item"):
         state.is_playing = False
         state.updated_at = now
@@ -487,7 +520,7 @@ def sync_currently_playing(
         track_id = item.get("id") or item.get("uri")
         progress_ms = current.get("progress_ms", 0)
         duration_ms = item.get("duration_ms", 0)
-        
+
         if track_id != state.track_id:
             state.track_id = track_id
             state.duration_ms = duration_ms
@@ -498,24 +531,26 @@ def sync_currently_playing(
             if progress_ms > state.max_progress_ms:
                 state.max_progress_ms = progress_ms
             state.raw_metadata = current
-            
+
         state.is_playing = True
         state.updated_at = now
-        
+
         # Check if we should scrobble
         threshold = settings.scrobble_threshold_percent
         if not state.scrobbled and duration_ms > 0 and (state.max_progress_ms / duration_ms) >= (threshold / 100.0):
             # scrobble it
             played_at = (now - timedelta(milliseconds=state.max_progress_ms)).replace(microsecond=0)
-            
+
             # extract artists/name
             track_name = item.get("name")
             artists = item.get("artists", [])
             artist_name = artists[0].get("name") if artists else "Unknown Artist"
             album_name = item.get("album", {}).get("name") if item.get("album") else None
-            
+
             images = item.get("album", {}).get("images") if item.get("album") else None
-            artwork_url = images[0].get("url") if isinstance(images, list) and images and isinstance(images[0], dict) else None
+            artwork_url = (
+                images[0].get("url") if isinstance(images, list) and images and isinstance(images[0], dict) else None
+            )
 
             event = {
                 "user_id": user.id,
@@ -535,8 +570,8 @@ def sync_currently_playing(
                 submit_event_with_retries(backend_url, worker_token, event)
                 state.scrobbled = True
             except Exception:
-                pass # will retry next tick if not skipped
-                
+                pass  # will retry next tick if not skipped
+
     session.commit()
     return True
 
@@ -685,7 +720,7 @@ def sync_saved_albums_for_user(
 
     offset = settings.saved_albums_backfill_offset or 0
     raw_items = client.saved_albums(access_token, offset=offset)
-    
+
     # Collect primary artist IDs to map genres if possible
     artist_ids = []
     for item in raw_items:
@@ -708,10 +743,7 @@ def sync_saved_albums_for_user(
 
     normalized = [
         album
-        for album in (
-            normalize_saved_album_item(item, user.id, artist_genres_map)
-            for item in raw_items
-        )
+        for album in (normalize_saved_album_item(item, user.id, artist_genres_map) for item in raw_items)
         if album is not None
     ]
     page_is_full = len(raw_items) == SPOTIFY_SAVED_ALBUMS_LIMIT
@@ -753,12 +785,10 @@ def submit_genre_cache_with_retries(backend_url: str, worker_token: str, items: 
             timeout=10,
         )
         if response.status_code in (500, 502, 503, 504) and attempt < 2:
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
             continue
         response.raise_for_status()
         return
-
-
 
 
 def _clean_genres(raw: object) -> list[str]:
@@ -881,3 +911,95 @@ def backfill_artist_genres(
         stats["failures"] += 1
     return stats
 
+
+def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
+    """Fetch all artists followed by the authenticated Spotify user.
+
+    Returns None if the user has not granted user-follow-read (HTTP 403) or if rate-limited.
+    """
+    artists: list[dict[str, str]] = []
+    after: str | None = None
+    headers = {"Authorization": f"Bearer {access_token}"}
+    for _ in range(40):  # Up to 2,000 followed artists
+        params: dict[str, object] = {"type": "artist", "limit": 50}
+        if after:
+            params["after"] = after
+        resp = requests.get(
+            "https://api.spotify.com/v1/me/following",
+            headers=headers,
+            params=params,
+            timeout=15,
+        )
+        if resp.status_code == 403:
+            return None
+        if resp.status_code == 429:
+            logger.warning("Spotify rate-limited while fetching followed artists")
+            return None
+        resp.raise_for_status()
+        data = resp.json().get("artists") or {}
+        items = data.get("items") or []
+        for item in items:
+            artist_id = str(item.get("id") or "").strip()
+            artist_name = str(item.get("name") or "").strip()
+            if artist_id and artist_name:
+                artists.append({"id": artist_id, "name": artist_name})
+        cursors = data.get("cursors") or {}
+        next_after = cursors.get("after")
+        if not next_after or not items:
+            break
+        after = str(next_after)
+    return artists
+
+
+def sync_followed_artists_for_active_users(
+    backend_url: str,
+    worker_token: str,
+    client_id: str,
+    client_secret: str,
+    user_id: int | None = None,
+) -> int:
+    """Sync followed Spotify artists for active users to the backend cache."""
+    if not client_id or not client_secret:
+        return 0
+    try:
+        users_resp = requests.get(
+            f"{backend_url}/internal/users",
+            headers={"X-Worker-Token": worker_token},
+            timeout=15,
+        )
+        users_resp.raise_for_status()
+        users = users_resp.json().get("users") or []
+    except Exception:
+        logger.warning("Failed to fetch active Spotify users for followed-artists sync")
+        return 0
+
+    spotify_client = SpotifyClient(client_id=client_id, client_secret=client_secret)
+    synced = 0
+    for user in users:
+        uid = user.get("user_id")
+        if user_id is not None and uid != user_id:
+            continue
+        refresh_token = user.get("refresh_token")
+        if not uid or not refresh_token:
+            continue
+        try:
+            access_token, _ = spotify_client.refresh_access_token(
+                refresh_token=str(refresh_token),
+                user_id=int(uid),
+            )
+            if not access_token:
+                continue
+            artists = fetch_followed_artists(access_token)
+            if artists is None:
+                continue
+            resp = requests.post(
+                f"{backend_url}/setlists/internal/followed-artists",
+                json={"user_id": int(uid), "artists": artists},
+                headers={"X-Worker-Token": worker_token},
+                timeout=30,
+            )
+            resp.raise_for_status()
+            synced += 1
+        except Exception as exc:
+            logger.warning("Followed-artists sync failed for user_id=%s: %s", uid, exc)
+    return synced

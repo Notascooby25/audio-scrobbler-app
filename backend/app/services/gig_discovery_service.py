@@ -270,6 +270,7 @@ def query_discovered_gigs(
     include_covers: bool | None = None,
     include_classical: bool | None = None,
     include_tributes: bool | None = None,
+    q: str | None = None,
 ) -> dict[str, Any]:
     prefs = db.scalar(select(UserPreferences).where(UserPreferences.user_id == user_id))
     saved_radius = int(prefs.local_gig_radius_miles if prefs and prefs.local_gig_radius_miles else 10)
@@ -306,6 +307,8 @@ def query_discovered_gigs(
     effective_include_tributes = (
         bool(include_tributes) if include_tributes is not None else bool(saved_filters.get("include_tributes", False))
     )
+    if effective_scope == "interested":
+        effective_only_interested = True
     # Older saved settings and clients used date_window for these two; keep them working.
     if effective_window == "newly_announced":
         effective_window, effective_only_new = "all", True
@@ -380,9 +383,16 @@ def query_discovered_gigs(
     available_cities = _collect_available_uk_cities(all_upcoming, effective_cities)
     weekend_start, weekend_end = _weekend_bounds(today)
 
+    search_q = (q or "").strip().lower()
     blocked_loose = {_loose(k) for k in blocked if _loose(k)}
     items: list[dict[str, Any]] = []
     for gig in all_upcoming:
+        if search_q:
+            haystack = " ".join(
+                part for part in (gig.artist_name, gig.event_name, gig.venue_name, gig.city) if part
+            ).lower()
+            if search_q not in haystack:
+                continue
         gig_keys = [match_key(k) for k in (gig.attraction_keys or []) if k]
         artist_key = match_key(gig.artist_key)
         if artist_key and artist_key not in gig_keys:
@@ -455,6 +465,13 @@ def query_discovered_gigs(
         elif effective_window == "30d":
             if gig.event_date > today + timedelta(days=30):
                 continue
+        elif len(effective_window) == 7 and effective_window[4] == "-":
+            try:
+                target_year, target_month = int(effective_window[:4]), int(effective_window[5:7])
+                if gig.event_date.year != target_year or gig.event_date.month != target_month:
+                    continue
+            except ValueError:
+                pass
         if effective_only_new and not is_newly:
             continue
 

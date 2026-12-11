@@ -16,6 +16,7 @@ from ..models import (
     BlockedItem,
     DiscoveredGig,
     ListeningEvent,
+    SpotifyFollowedArtist,
     User,
     UserPreferences,
 )
@@ -62,6 +63,7 @@ DEFAULT_DISCOVERY_FILTERS: dict[str, Any] = {
     "my_artists_min_plays": 5,
     "my_artists_months": 12,
     "include_seen_live": True,
+    "include_spotify_followed": False,
 }
 
 
@@ -187,7 +189,19 @@ def get_user_discovery_artists(
     filters: dict[str, Any] | None = None,
 ) -> set[str]:
     """Return normalized artist keys matching the user's configured 'My Artists' criteria."""
-    return set(get_user_ranked_artist_keys(db, user_id, filters))
+    artists = set(get_user_ranked_artist_keys(db, user_id, filters))
+    cfg = {**DEFAULT_DISCOVERY_FILTERS, **(filters or {})}
+    if cfg.get("include_spotify_followed"):
+        followed_rows = (
+            db.execute(select(SpotifyFollowedArtist.artist_name).where(SpotifyFollowedArtist.user_id == user_id))
+            .scalars()
+            .all()
+        )
+        for name in followed_rows:
+            key = normalize_artist_key(name)
+            if key:
+                artists.add(key)
+    return artists
 
 
 class TicketmasterClient:

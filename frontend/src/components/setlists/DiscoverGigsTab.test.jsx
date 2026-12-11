@@ -122,11 +122,8 @@ describe("DiscoverGigsTab", () => {
       expect(screen.getByText("Fontaines D.C. Live")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Artist criteria/i }));
-    expect(screen.getByText(/Played at least X times/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText(/Played at least X times/i));
-    fireEvent.click(screen.getByRole("button", { name: "Save criteria" }));
+    fireEvent.click(screen.getByRole("button", { name: /Filters/i }));
+    fireEvent.click(screen.getByRole("switch", { name: /Include artists I follow on Spotify/i }));
 
     await waitFor(() => {
       expect(setlistApi.saveGigDiscoverySettings).toHaveBeenCalled();

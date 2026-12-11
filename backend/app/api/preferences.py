@@ -22,7 +22,9 @@ router = APIRouter(prefix="/users/me/settings", tags=["preferences"])
 
 
 @router.get("", response_model=UserPreferencesResponse)
-def get_settings(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> UserPreferencesResponse:
+def get_settings(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+) -> UserPreferencesResponse:
     return UserPreferencesResponse.model_validate(preferences_service.get_or_create(db, current_user.id))
 
 
@@ -83,6 +85,7 @@ def patch_gig_discovery_settings(
             "my_artists_min_plays",
             "my_artists_months",
             "include_seen_live",
+            "include_spotify_followed",
         }
         for key, value in payload.gig_discovery_filters.model_dump(exclude_unset=True).items():
             if key in merged:

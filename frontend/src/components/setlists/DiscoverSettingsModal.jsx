@@ -16,6 +16,9 @@ export default function DiscoverSettingsModal({
   const [includeSeenLive, setIncludeSeenLive] = useState(
     initialFilters?.include_seen_live !== false
   );
+  const [includeSpotifyFollowed, setIncludeSpotifyFollowed] = useState(
+    Boolean(initialFilters?.include_spotify_followed)
+  );
   const dialogRef = useRef(null);
   useDialogAccessibility(dialogRef, {
     isOpen: Boolean(isOpen),
@@ -30,6 +33,7 @@ export default function DiscoverSettingsModal({
     setMinPlays(String(initialFilters?.my_artists_min_plays || 5));
     setMonths(String(initialFilters?.my_artists_months ?? 12));
     setIncludeSeenLive(initialFilters?.include_seen_live !== false);
+    setIncludeSpotifyFollowed(Boolean(initialFilters?.include_spotify_followed));
   }, [isOpen, initialFilters]);
 
   if (!isOpen) return null;
@@ -42,6 +46,7 @@ export default function DiscoverSettingsModal({
       my_artists_min_plays: Math.max(1, Math.min(500, Number(minPlays) || 5)),
       my_artists_months: Math.max(0, Math.min(120, Number(months) || 0)),
       include_seen_live: includeSeenLive,
+      include_spotify_followed: includeSpotifyFollowed,
     });
   };
 
@@ -132,6 +137,15 @@ export default function DiscoverSettingsModal({
               onChange={(e) => setIncludeSeenLive(e.target.checked)}
             />
             <span>Include artists I&apos;ve seen live</span>
+          </label>
+
+          <label className="sfm-discover-checkbox">
+            <input
+              type="checkbox"
+              checked={includeSpotifyFollowed}
+              onChange={(e) => setIncludeSpotifyFollowed(e.target.checked)}
+            />
+            <span>Include artists I follow on Spotify</span>
           </label>
 
           {errorMessage && <div className="sfm-error">{errorMessage}</div>}

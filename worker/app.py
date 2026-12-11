@@ -28,6 +28,7 @@ from spotify_ingestion import (
     encrypt_refresh_token,
     spotify_rate_limit_blocked_until,
     sync_currently_playing,
+    sync_followed_artists_for_active_users,
     sync_liked_tracks_for_user,
     sync_saved_albums_for_user,
     sync_user,
@@ -106,7 +107,6 @@ last_genre_cache_sync_at = "never"
 last_genre_cache_sync_processed = 0
 last_genre_cache_sync_resolved = 0
 last_genre_cache_sync_failures = 0
-
 
 
 def build_fixture_event() -> dict[str, object]:
@@ -198,12 +198,20 @@ def run_currently_playing_sync() -> None:
     session = sessionmaker(bind=engine)()
     client = SpotifyClient(spotify_client_id, spotify_client_secret, refresh_token_key)
     try:
-        enabled_settings = session.query(ScrobbleSettingsRecord).filter(ScrobbleSettingsRecord.realtime_sync_enabled.is_(True)).all()
+        enabled_settings = (
+            session.query(ScrobbleSettingsRecord).filter(ScrobbleSettingsRecord.realtime_sync_enabled.is_(True)).all()
+        )
         user_ids = [record.user_id for record in enabled_settings]
-        users_by_id = {
-            user.id: user
-            for user in session.query(UserRecord).filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True)).all()
-        } if user_ids else {}
+        users_by_id = (
+            {
+                user.id: user
+                for user in session.query(UserRecord)
+                .filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True))
+                .all()
+            }
+            if user_ids
+            else {}
+        )
         for settings in enabled_settings:
             user = users_by_id.get(settings.user_id)
             if user:
@@ -219,7 +227,11 @@ def run_currently_playing_sync() -> None:
 
 
 def run_liked_tracks_ingestion() -> None:
-    global last_liked_tracks_sync_at, last_liked_tracks_sync_users, last_liked_tracks_sync_failures, last_liked_tracks_sync_events
+    global \
+        last_liked_tracks_sync_at, \
+        last_liked_tracks_sync_users, \
+        last_liked_tracks_sync_failures, \
+        last_liked_tracks_sync_events
     if not spotify_enabled or not spotify_client_id or not spotify_client_secret:
         return
     blocked_until = spotify_rate_limit_blocked_until()
@@ -236,10 +248,16 @@ def run_liked_tracks_ingestion() -> None:
             .all()
         )
         user_ids = [record.user_id for record in enabled_settings]
-        users_by_id = {
-            user.id: user
-            for user in session.query(UserRecord).filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True)).all()
-        } if user_ids else {}
+        users_by_id = (
+            {
+                user.id: user
+                for user in session.query(UserRecord)
+                .filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True))
+                .all()
+            }
+            if user_ids
+            else {}
+        )
         failures = 0
         events = 0
         for settings in enabled_settings:
@@ -279,10 +297,16 @@ def run_saved_albums_ingestion() -> None:
             .all()
         )
         user_ids = [record.user_id for record in enabled_settings]
-        users_by_id = {
-            user.id: user
-            for user in session.query(UserRecord).filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True)).all()
-        } if user_ids else {}
+        users_by_id = (
+            {
+                user.id: user
+                for user in session.query(UserRecord)
+                .filter(UserRecord.id.in_(user_ids), UserRecord.is_active.is_(True))
+                .all()
+            }
+            if user_ids
+            else {}
+        )
         for settings in enabled_settings:
             user = users_by_id.get(settings.user_id)
             if user is None:
@@ -299,11 +323,12 @@ def run_saved_albums_ingestion() -> None:
         engine.dispose()
 
 
-
-
-
 def run_genre_cache_backfill() -> None:
-    global last_genre_cache_sync_at, last_genre_cache_sync_processed, last_genre_cache_sync_resolved, last_genre_cache_sync_failures
+    global \
+        last_genre_cache_sync_at, \
+        last_genre_cache_sync_processed, \
+        last_genre_cache_sync_resolved, \
+        last_genre_cache_sync_failures
     if not spotify_enabled or not spotify_client_id or not spotify_client_secret:
         return
     # While Spotify is rate-limiting the app, no Spotify token is requested and genres
@@ -334,7 +359,7 @@ def run_genre_cache_backfill() -> None:
                 continue
             except Exception:
                 continue
-                
+
         if not access_token and not blocked_until:
             logger.warning("Genre cache backfill: no active user token available, using MusicBrainz only")
 
@@ -364,6 +389,7 @@ def run_genre_cache_backfill() -> None:
     finally:
         session.close()
 
+
 def run_file_import() -> None:
     global last_file_import_at, last_file_import_processed, last_file_import_failed
     if not file_import_enabled:
@@ -372,9 +398,7 @@ def run_file_import() -> None:
     last_file_import_at = datetime.now(timezone.utc).isoformat()
     last_file_import_processed = result["processed"]
     last_file_import_failed = result["failed"]
-    logger.info(
-        "File import completed: %s processed, %s failed", last_file_import_processed, last_file_import_failed
-    )
+    logger.info("File import completed: %s processed, %s failed", last_file_import_processed, last_file_import_failed)
 
 
 def run_setlist_import_resume() -> None:
@@ -493,6 +517,13 @@ def schedule_wrapped_checks(target: BackgroundScheduler) -> None:
 
 
 def run_gig_discovery_sync(user_id: int | None = None) -> None:
+    sync_followed_artists_for_active_users(
+        backend_url=backend_url,
+        worker_token=worker_token,
+        client_id=spotify_client_id,
+        client_secret=spotify_client_secret,
+        user_id=user_id,
+    )
     params = {"user_id": user_id} if user_id is not None else {}
     try:
         # One sync at a time: Skiddle's terms ask for sequential requests, so a user-triggered
@@ -568,12 +599,10 @@ def health_check() -> dict[str, str]:
         "last_setlist_resume_failed": str(last_setlist_resume_failed),
         "last_setlist_artwork_at": last_setlist_artwork_at or "never",
         "last_setlist_artwork_updated": str(last_setlist_artwork_updated),
-
         "last_genre_cache_sync_at": last_genre_cache_sync_at,
         "last_genre_cache_sync_processed": str(last_genre_cache_sync_processed),
         "last_genre_cache_sync_resolved": str(last_genre_cache_sync_resolved),
         "last_genre_cache_sync_failures": str(last_genre_cache_sync_failures),
-
     }
 
 
@@ -581,57 +610,59 @@ def health_check() -> dict[str, str]:
 def metrics() -> str:
     last_sync = 0 if last_spotify_sync_at == "never" or last_spotify_sync_at is None else 1
     rate_limited = 1 if spotify_rate_limit_blocked_until() else 0
-    return "\n".join([
-        "# HELP audio_scrobbler_worker_scheduler_running Scheduler state.",
-        "# TYPE audio_scrobbler_worker_scheduler_running gauge",
-        f"audio_scrobbler_worker_scheduler_running {int(scheduler.running)}",
-        "# HELP audio_scrobbler_worker_spotify_rate_limited Whether the Spotify quota block is currently active.",
-        "# TYPE audio_scrobbler_worker_spotify_rate_limited gauge",
-        f"audio_scrobbler_worker_spotify_rate_limited {rate_limited}",
-        "# HELP audio_scrobbler_worker_spotify_sync_success Last sync completed.",
-        "# TYPE audio_scrobbler_worker_spotify_sync_success gauge",
-        f"audio_scrobbler_worker_spotify_sync_success {last_sync}",
-        "# HELP audio_scrobbler_worker_spotify_sync_users Users attempted in the last sync.",
-        "# TYPE audio_scrobbler_worker_spotify_sync_users gauge",
-        f"audio_scrobbler_worker_spotify_sync_users {last_spotify_sync_users}",
-        "# HELP audio_scrobbler_worker_spotify_sync_failures Failures in the last sync.",
-        "# TYPE audio_scrobbler_worker_spotify_sync_failures gauge",
-        f"audio_scrobbler_worker_spotify_sync_failures {last_spotify_sync_failures}",
-        "# HELP audio_scrobbler_worker_spotify_sync_events Events submitted in the last sync.",
-        "# TYPE audio_scrobbler_worker_spotify_sync_events gauge",
-        f"audio_scrobbler_worker_spotify_sync_events {last_spotify_sync_events}",
-        "# HELP audio_scrobbler_worker_liked_tracks_sync_success Last liked-tracks sync completed.",
-        "# TYPE audio_scrobbler_worker_liked_tracks_sync_success gauge",
-        f"audio_scrobbler_worker_liked_tracks_sync_success {0 if last_liked_tracks_sync_at is None else 1}",
-        "# HELP audio_scrobbler_worker_liked_tracks_sync_users Users attempted in the last liked-tracks sync.",
-        "# TYPE audio_scrobbler_worker_liked_tracks_sync_users gauge",
-        f"audio_scrobbler_worker_liked_tracks_sync_users {last_liked_tracks_sync_users}",
-        "# HELP audio_scrobbler_worker_liked_tracks_sync_failures Failures in the last liked-tracks sync.",
-        "# TYPE audio_scrobbler_worker_liked_tracks_sync_failures gauge",
-        f"audio_scrobbler_worker_liked_tracks_sync_failures {last_liked_tracks_sync_failures}",
-        "# HELP audio_scrobbler_worker_liked_tracks_sync_events Tracks submitted in the last liked-tracks sync.",
-        "# TYPE audio_scrobbler_worker_liked_tracks_sync_events gauge",
-        f"audio_scrobbler_worker_liked_tracks_sync_events {last_liked_tracks_sync_events}",
-        "# HELP audio_scrobbler_worker_file_import_processed Files processed in the last file import run.",
-        "# TYPE audio_scrobbler_worker_file_import_processed gauge",
-        f"audio_scrobbler_worker_file_import_processed {last_file_import_processed}",
-        "# HELP audio_scrobbler_worker_genre_cache_processed Total genre cache items processed.",
-        "# TYPE audio_scrobbler_worker_genre_cache_processed gauge",
-        f"audio_scrobbler_worker_genre_cache_processed {last_genre_cache_sync_processed}",
-        "# HELP audio_scrobbler_worker_genre_cache_resolved Total genre cache items resolved.",
-        "# TYPE audio_scrobbler_worker_genre_cache_resolved gauge",
-        f"audio_scrobbler_worker_genre_cache_resolved {last_genre_cache_sync_resolved}",
-        "# HELP audio_scrobbler_worker_file_import_failed Files failed in the last file import run.",
-        "# TYPE audio_scrobbler_worker_file_import_failed gauge",
-        f"audio_scrobbler_worker_file_import_failed {last_file_import_failed}",
-        "# HELP audio_scrobbler_worker_setlist_resume_processed Paused Setlist.fm imports processed in the last run.",
-        "# TYPE audio_scrobbler_worker_setlist_resume_processed gauge",
-        f"audio_scrobbler_worker_setlist_resume_processed {last_setlist_resume_processed}",
-        "# HELP audio_scrobbler_worker_setlist_artwork_updated Gig scrobbles given artwork in the last run.",
-        "# TYPE audio_scrobbler_worker_setlist_artwork_updated gauge",
-        f"audio_scrobbler_worker_setlist_artwork_updated {last_setlist_artwork_updated}",
-        "",
-    ])
+    return "\n".join(
+        [
+            "# HELP audio_scrobbler_worker_scheduler_running Scheduler state.",
+            "# TYPE audio_scrobbler_worker_scheduler_running gauge",
+            f"audio_scrobbler_worker_scheduler_running {int(scheduler.running)}",
+            "# HELP audio_scrobbler_worker_spotify_rate_limited Whether the Spotify quota block is currently active.",
+            "# TYPE audio_scrobbler_worker_spotify_rate_limited gauge",
+            f"audio_scrobbler_worker_spotify_rate_limited {rate_limited}",
+            "# HELP audio_scrobbler_worker_spotify_sync_success Last sync completed.",
+            "# TYPE audio_scrobbler_worker_spotify_sync_success gauge",
+            f"audio_scrobbler_worker_spotify_sync_success {last_sync}",
+            "# HELP audio_scrobbler_worker_spotify_sync_users Users attempted in the last sync.",
+            "# TYPE audio_scrobbler_worker_spotify_sync_users gauge",
+            f"audio_scrobbler_worker_spotify_sync_users {last_spotify_sync_users}",
+            "# HELP audio_scrobbler_worker_spotify_sync_failures Failures in the last sync.",
+            "# TYPE audio_scrobbler_worker_spotify_sync_failures gauge",
+            f"audio_scrobbler_worker_spotify_sync_failures {last_spotify_sync_failures}",
+            "# HELP audio_scrobbler_worker_spotify_sync_events Events submitted in the last sync.",
+            "# TYPE audio_scrobbler_worker_spotify_sync_events gauge",
+            f"audio_scrobbler_worker_spotify_sync_events {last_spotify_sync_events}",
+            "# HELP audio_scrobbler_worker_liked_tracks_sync_success Last liked-tracks sync completed.",
+            "# TYPE audio_scrobbler_worker_liked_tracks_sync_success gauge",
+            f"audio_scrobbler_worker_liked_tracks_sync_success {0 if last_liked_tracks_sync_at is None else 1}",
+            "# HELP audio_scrobbler_worker_liked_tracks_sync_users Users attempted in the last liked-tracks sync.",
+            "# TYPE audio_scrobbler_worker_liked_tracks_sync_users gauge",
+            f"audio_scrobbler_worker_liked_tracks_sync_users {last_liked_tracks_sync_users}",
+            "# HELP audio_scrobbler_worker_liked_tracks_sync_failures Failures in the last liked-tracks sync.",
+            "# TYPE audio_scrobbler_worker_liked_tracks_sync_failures gauge",
+            f"audio_scrobbler_worker_liked_tracks_sync_failures {last_liked_tracks_sync_failures}",
+            "# HELP audio_scrobbler_worker_liked_tracks_sync_events Tracks submitted in the last liked-tracks sync.",
+            "# TYPE audio_scrobbler_worker_liked_tracks_sync_events gauge",
+            f"audio_scrobbler_worker_liked_tracks_sync_events {last_liked_tracks_sync_events}",
+            "# HELP audio_scrobbler_worker_file_import_processed Files processed in the last file import run.",
+            "# TYPE audio_scrobbler_worker_file_import_processed gauge",
+            f"audio_scrobbler_worker_file_import_processed {last_file_import_processed}",
+            "# HELP audio_scrobbler_worker_genre_cache_processed Total genre cache items processed.",
+            "# TYPE audio_scrobbler_worker_genre_cache_processed gauge",
+            f"audio_scrobbler_worker_genre_cache_processed {last_genre_cache_sync_processed}",
+            "# HELP audio_scrobbler_worker_genre_cache_resolved Total genre cache items resolved.",
+            "# TYPE audio_scrobbler_worker_genre_cache_resolved gauge",
+            f"audio_scrobbler_worker_genre_cache_resolved {last_genre_cache_sync_resolved}",
+            "# HELP audio_scrobbler_worker_file_import_failed Files failed in the last file import run.",
+            "# TYPE audio_scrobbler_worker_file_import_failed gauge",
+            f"audio_scrobbler_worker_file_import_failed {last_file_import_failed}",
+            "# HELP audio_scrobbler_worker_setlist_resume_processed Paused Setlist.fm imports processed in the last run.",
+            "# TYPE audio_scrobbler_worker_setlist_resume_processed gauge",
+            f"audio_scrobbler_worker_setlist_resume_processed {last_setlist_resume_processed}",
+            "# HELP audio_scrobbler_worker_setlist_artwork_updated Gig scrobbles given artwork in the last run.",
+            "# TYPE audio_scrobbler_worker_setlist_artwork_updated gauge",
+            f"audio_scrobbler_worker_setlist_artwork_updated {last_setlist_artwork_updated}",
+            "",
+        ]
+    )
 
 
 @app.get("/readyz", response_model=None)
@@ -652,7 +683,7 @@ def readiness_check() -> dict[str, str] | JSONResponse:
 
 @app.on_event("startup")
 def start_scheduler() -> None:
-    
+
     if spotify_enabled:
         scheduler.add_job(
             run_genre_cache_backfill,
@@ -664,17 +695,10 @@ def start_scheduler() -> None:
         )
 
     scheduler.start()
-    
+
     # Schedule Recaps Generation daily at 8:00 AM UTC
     try:
-        scheduler.add_job(
-            generate_recaps, 
-            "cron", 
-            hour=8, 
-            minute=0, 
-            id="recaps-generation",
-            replace_existing=True
-        )
+        scheduler.add_job(generate_recaps, "cron", hour=8, minute=0, id="recaps-generation", replace_existing=True)
     except Exception as e:
         logger.error(f"Failed to schedule recaps: {e}")
 
@@ -683,8 +707,12 @@ def start_scheduler() -> None:
     if spotify_enabled:
         scheduler.add_job(run_spotify_ingestion, "interval", minutes=spotify_interval_minutes, id="spotify-ingestion")
         scheduler.add_job(run_currently_playing_sync, "interval", seconds=10, id="currently-playing-sync")
-        scheduler.add_job(run_liked_tracks_ingestion, "interval", minutes=liked_tracks_interval_minutes, id="liked-tracks-ingestion")
-        scheduler.add_job(run_saved_albums_ingestion, "interval", minutes=liked_tracks_interval_minutes, id="saved-albums-ingestion")
+        scheduler.add_job(
+            run_liked_tracks_ingestion, "interval", minutes=liked_tracks_interval_minutes, id="liked-tracks-ingestion"
+        )
+        scheduler.add_job(
+            run_saved_albums_ingestion, "interval", minutes=liked_tracks_interval_minutes, id="saved-albums-ingestion"
+        )
     if file_import_enabled:
         scheduler.add_job(run_file_import, "interval", minutes=file_import_interval_minutes, id="file-import")
     scheduler.add_job(

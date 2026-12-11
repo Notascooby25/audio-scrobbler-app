@@ -8195,6 +8195,21 @@ button.sfm-row-remove:hover:not(:disabled) {
   gap: 10px 12px;
 }
 
+.sfm-discover-search-wrap {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.sfm-discover-search-input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 0.9rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
 /* Where to look: the one big choice, so it is a segmented switch, not another chip. */
 .sfm-segmented {
   display: inline-flex;

@@ -165,7 +165,7 @@ describe("Discover filters", () => {
   it("opens the Filters popover with scale and Within music switches, counts active filters, and resets them", async () => {
     renderTab();
     await screen.findByText("Band 1 Live");
-    fireEvent.click(screen.getByRole("button", { name: "Next 7 days" }));
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "7d" } });
     await waitFor(() => expect(lastCall().dateWindow).toBe("7d"));
 
     const trigger = screen.getByRole("button", { name: /Filters/i });
@@ -219,10 +219,7 @@ describe("Discover filters", () => {
     await waitFor(() =>
       expect(screen.getByRole("switch", { name: "New this week only" })).toBeChecked()
     );
-    expect(screen.getByRole("button", { name: "Any time" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    expect(screen.getByLabelText("When")).toHaveValue("all");
   });
 
   it("says how many gigs it found and what for", async () => {
@@ -246,7 +243,7 @@ describe("Discover filters", () => {
     await screen.findByText("Band 1 Live");
     expect(screen.queryByRole("button", { name: /Save these as my default/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "This weekend" }));
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "weekend" } });
     const save = await screen.findByRole("button", { name: /Save these as my default/i });
     fireEvent.click(save);
     await waitFor(() => expect(setlistApi.saveGigDiscoverySettings).toHaveBeenCalled());
@@ -295,8 +292,8 @@ describe("Discover filters", () => {
       .mockImplementationOnce(() => new Promise((resolve) => (resolveOld = resolve)))
       .mockImplementationOnce(() => new Promise((resolve) => (resolveNew = resolve)));
 
-    fireEvent.click(screen.getByRole("button", { name: "Next 7 days" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next 30 days" }));
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "7d" } });
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "30d" } });
     await act(async () => {
       resolveNew(response([gig(2)]));
     });
@@ -312,7 +309,7 @@ describe("Discover filters", () => {
     renderTab();
     await screen.findByText("Band 1 Live");
     setlistApi.fetchDiscoveredGigs.mockImplementationOnce(() => new Promise(() => {}));
-    fireEvent.click(screen.getByRole("button", { name: "This weekend" }));
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "weekend" } });
     expect(await screen.findByText("Updating...")).toBeInTheDocument();
     expect(screen.getByText("Band 1 Live")).toBeInTheDocument();
   });

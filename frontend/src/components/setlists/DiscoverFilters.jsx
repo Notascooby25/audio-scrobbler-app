@@ -4,6 +4,7 @@ const SCOPES = [
   { id: "my_artists", label: "My Artists" },
   { id: "local", label: "Local Radar" },
   { id: "national", label: "National" },
+  { id: "interested", label: "Interested" },
 ];
 
 const DATE_WINDOWS = [
@@ -12,6 +13,19 @@ const DATE_WINDOWS = [
   { id: "7d", label: "Next 7 days" },
   { id: "30d", label: "Next 30 days" },
 ];
+
+function buildMonthOptions() {
+  const options = [];
+  const now = new Date();
+  for (let i = 0; i < 12; i += 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const label = d.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    options.push({ id: `${yyyy}-${mm}`, label });
+  }
+  return options;
+}
 
 const SCALES = [
   { id: "all", label: "All" },
@@ -34,18 +48,7 @@ export function countryName(code) {
   }
 }
 
-function Chip({ active, onClick, children }) {
-  return (
-    <button
-      type="button"
-      className={`sfm-chip sfm-btn-mixed ${active ? "is-active" : ""}`}
-      aria-pressed={active}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
+
 
 function SwitchRow({ label, checked, onChange }) {
   return (
@@ -118,7 +121,6 @@ export default function DiscoverFilters({
   onlyNew,
   onOnlyNewChange,
   onlyInterested,
-  onOnlyInterestedChange,
   scale,
   onScaleChange,
   includeOpenMic,
@@ -138,7 +140,12 @@ export default function DiscoverFilters({
   saving,
   saveMessage,
   onSaveDefaults,
-  onOpenCriteria,
+  searchQuery = "",
+  onSearchQueryChange,
+  includeSeenLive = true,
+  onIncludeSeenLiveChange,
+  includeSpotifyFollowed = false,
+  onIncludeSpotifyFollowedChange,
 }) {
   const popoverId = useId();
   const citiesPanelId = useId();
@@ -192,6 +199,17 @@ export default function DiscoverFilters({
   return (
     <section className="sfm-discover-filters" aria-label="Discover filters">
       <div className="sfm-discover-filters-head">
+        <div className="sfm-discover-search-wrap">
+          <input
+            type="search"
+            className="sfm-discover-search-input"
+            value={searchQuery}
+            onChange={(event) => onSearchQueryChange?.(event.target.value)}
+            placeholder="Search artist, venue, or city..."
+            aria-label="Search potential gigs"
+          />
+        </div>
+
         <div className="sfm-segmented" role="group" aria-label="Where to look">
           {SCOPES.map((item) => (
             <button
@@ -243,9 +261,14 @@ export default function DiscoverFilters({
                   onChange={onOnlyNewChange}
                 />
                 <SwitchRow
-                  label="Shortlist only (Interested)"
-                  checked={onlyInterested}
-                  onChange={onOnlyInterestedChange}
+                  label="Include artists I've seen live"
+                  checked={includeSeenLive}
+                  onChange={onIncludeSeenLiveChange}
+                />
+                <SwitchRow
+                  label="Include artists I follow on Spotify"
+                  checked={includeSpotifyFollowed}
+                  onChange={onIncludeSpotifyFollowedChange}
                 />
               </div>
 
@@ -440,27 +463,30 @@ export default function DiscoverFilters({
       </div>
 
       <div className="sfm-discover-subbar">
-        <div className="sfm-discover-filter-row" role="group" aria-label="When">
-          <span className="sfm-discover-filter-label" aria-hidden="true">
+        <div className="sfm-discover-filter-row">
+          <label className="sfm-discover-filter-label" htmlFor="discover-when-select">
             When
-          </span>
-          <div className="sfm-chips">
+          </label>
+          <select
+            id="discover-when-select"
+            className="sfm-discover-select"
+            value={dateWindow}
+            onChange={(event) => onDateWindowChange(event.target.value)}
+          >
             {DATE_WINDOWS.map((item) => (
-              <Chip
-                key={item.id}
-                active={dateWindow === item.id}
-                onClick={() => onDateWindowChange(item.id)}
-              >
+              <option key={item.id} value={item.id}>
                 {item.label}
-              </Chip>
+              </option>
             ))}
-          </div>
+            {buildMonthOptions().map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="sfm-discover-utility-actions">
-          <button type="button" className="sfm-action sfm-btn-mixed" onClick={onOpenCriteria}>
-            Artist criteria
-          </button>
           {isDirty && (
             <button
               type="button"

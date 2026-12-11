@@ -19,6 +19,7 @@ from backend.app.models import (
     BlockedItem,
     DiscoveredGig,
     ListeningEvent,
+    SpotifyFollowedArtist,
     User,
     UserPreferences,
 )
@@ -443,7 +444,9 @@ def test_scale_and_music_type_filters_api_and_validation():
     assert client.get("/setlists/discover?scope=national&scale=stadium").status_code == 422
 
     # Default hides tributes; opting in includes them
-    default_ids = [i["external_id"] for i in client.get("/setlists/discover?scope=national&cities=London").json()["items"]]
+    default_ids = [
+        i["external_id"] for i in client.get("/setlists/discover?scope=national&cities=London").json()["items"]
+    ]
     assert "gs-major" in default_ids
     assert "sk-trib" not in default_ids
 
@@ -473,3 +476,76 @@ def test_scale_and_music_type_filters_api_and_validation():
     after_ids = [i["external_id"] for i in client.get("/setlists/discover").json()["items"]]
     assert "gs-major" in after_ids
     assert "sk-trib" not in after_ids
+
+
+def test_discover_spotify_followed_artists_and_search_query():
+    db_session = TestingSession()
+    user = db_session.query(User).first()
+    assert user is not None
+
+    db_session.add(
+        SpotifyFollowedArtist(
+            user_id=user.id,
+            spotify_artist_id="sp-123",
+            artist_name="Wet Leg",
+        )
+    )
+    future = date.today() + timedelta(days=10)
+    db_session.add(
+        DiscoveredGig(
+            external_id="tm-wetleg",
+            source="ticketmaster",
+            artist_name="Wet Leg",
+            artist_key="wet leg",
+            attraction_keys=["wet leg"],
+            event_name="Wet Leg Live",
+            venue_name="Brixton Academy",
+            city="London",
+            country_code="GB",
+            event_date=future,
+            scale="major",
+            category="original",
+        )
+    )
+    db_session.add(
+        DiscoveredGig(
+            external_id="tm-other",
+            source="ticketmaster",
+            artist_name="Other Band",
+            artist_key="other band",
+            attraction_keys=["other band"],
+            event_name="Other Band Tour",
+            venue_name="O2 Ritz",
+            city="Manchester",
+            country_code="GB",
+            event_date=future,
+            scale="major",
+            category="original",
+        )
+    )
+    db_session.commit()
+
+    # Without include_spotify_followed, Wet Leg is not in My Artists
+    before = client.get("/setlists/discover?scope=my_artists").json()["items"]
+    assert "tm-wetleg" not in [i["external_id"] for i in before]
+
+    # Enable include_spotify_followed
+    saved = client.patch(
+        "/users/me/settings/gig-discovery",
+        json={"gig_discovery_filters": {"include_spotify_followed": True}},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["gig_discovery_filters"]["include_spotify_followed"] is True
+
+    after = client.get("/setlists/discover?scope=my_artists").json()["items"]
+    assert "tm-wetleg" in [i["external_id"] for i in after]
+
+    # Search bar q filters by artist, venue, or city
+    search_manchester = client.get("/setlists/discover?scope=national&q=Manchester").json()["items"]
+    manchester_ids = [i["external_id"] for i in search_manchester]
+    assert "tm-other" in manchester_ids
+    assert "tm-wetleg" not in manchester_ids
+    search_brixton = client.get("/setlists/discover?scope=national&q=brixton").json()["items"]
+    brixton_ids = [i["external_id"] for i in search_brixton]
+    assert "tm-wetleg" in brixton_ids
+    assert "tm-other" not in brixton_ids
