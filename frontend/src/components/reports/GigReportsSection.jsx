@@ -262,21 +262,23 @@ export default function GigReportsSection({ token, userId }) {
       >
         <div className="sfm-filter" style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {[
-            { id: "all", label: "All Intelligence" },
-            { id: "travel", label: "📍 Travel & Map" },
-            { id: "badges", label: "🏆 Badges & Streaks" },
-            { id: "discovery", label: "⚡ Discoveries & Bump" },
+            { id: "all", icon: null, label: "All Intelligence" },
+            { id: "travel", icon: "📍", label: "Travel & Map" },
+            { id: "badges", icon: "🏆", label: "Badges & Streaks" },
+            { id: "discovery", icon: "⚡", label: "Discoveries & Bump" },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
+              aria-pressed={activeTab === tab.id}
               className={`sfm-link ${activeTab === tab.id ? "is-current" : ""}`}
               style={{
-                padding: "4px 12px",
+                padding: "8px 14px",
+                minHeight: "44px",
                 borderRadius: "var(--radius-pill)",
                 border: "1px solid var(--color-border)",
                 background: activeTab === tab.id ? "var(--color-primary)" : "var(--color-surface)",
-                color: activeTab === tab.id ? "#ffffff" : "var(--color-ink)",
+                color: activeTab === tab.id ? "var(--color-on-primary, #ffffff)" : "var(--color-ink)",
                 cursor: "pointer",
                 fontWeight: 600,
                 fontSize: "13px",
@@ -284,51 +286,80 @@ export default function GigReportsSection({ token, userId }) {
               }}
               onClick={() => setActiveTab(tab.id)}
             >
-              {tab.label}
+              {tab.icon ? (
+                <>
+                  <span aria-hidden="true">{tab.icon} </span>
+                  {tab.label}
+                </>
+              ) : (
+                tab.label
+              )}
             </button>
           ))}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <select
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", maxWidth: "100%" }}>
+          <div
+            role="group"
             aria-label="Filter gig reports by year"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
             style={{
-              fontSize: "12px",
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-ink)",
-              padding: "4px 10px",
-              borderRadius: "var(--radius-sm)",
-              cursor: "pointer",
-              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              gap: "4px",
+              overflowX: "auto",
+              maxWidth: "360px",
+              paddingBottom: "2px",
+              scrollbarWidth: "thin",
             }}
           >
-            <option value="all">All data</option>
-            {availableYears.map((yr) => (
-              <option key={yr} value={yr}>
-                {yr}
-              </option>
-            ))}
-          </select>
+            {["all", ...availableYears].map((yr) => {
+              const isSelected = selectedYear === yr;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  aria-pressed={isSelected}
+                  className={`sfm-link ${isSelected ? "is-current" : ""}`}
+                  style={{
+                    flex: "0 0 auto",
+                    minHeight: "44px",
+                    padding: "8px 12px",
+                    borderRadius: "var(--radius-pill)",
+                    border: "1px solid var(--color-border)",
+                    background: isSelected ? "var(--color-primary)" : "var(--color-surface)",
+                    color: isSelected ? "var(--color-on-primary, #ffffff)" : "var(--color-ink)",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    fontSize: "12px",
+                    textTransform: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                  onClick={() => setSelectedYear(yr)}
+                >
+                  {yr === "all" ? "All data" : yr}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
+            aria-expanded={showCustomizer}
             className="sfm-link"
             style={{
               fontSize: "12px",
+              minHeight: "44px",
               border: "1px dashed var(--color-border)",
-              padding: "4px 10px",
+              padding: "8px 12px",
               borderRadius: "var(--radius-sm)",
               cursor: "pointer",
-            background: "transparent",
-            textTransform: "none",
-          }}
-          onClick={() => setShowCustomizer((prev) => !prev)}
-        >
-          ⚙️ Customise widgets {showCustomizer ? "▴" : "▾"}
-        </button>
+              background: "transparent",
+              textTransform: "none",
+            }}
+            onClick={() => setShowCustomizer((prev) => !prev)}
+          >
+            <span aria-hidden="true">⚙️ </span>Customise widgets {showCustomizer ? "▴" : "▾"}
+          </button>
         </div>
       </div>
 

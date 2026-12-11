@@ -11,7 +11,16 @@ export default function RecommendModal({ token, item, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const dialogRef = useRef(null);
+  const [sent, setSent] = useState(false);
   useDialogAccessibility(dialogRef, { isOpen: true, onClose, disabled: submitting });
+
+  useEffect(() => {
+    if (!sent) return;
+    const timer = window.setTimeout(() => {
+      onClose();
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [sent, onClose]);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +77,8 @@ export default function RecommendModal({ token, item, onClose }) {
           note: note.trim() ? note.trim().slice(0, 280) : null,
         },
       });
-      onClose();
+      setSubmitting(false);
+      setSent(true);
     } catch (err) {
       setError(err.message || "Failed to send recommendation");
       setSubmitting(false);
@@ -129,6 +139,12 @@ export default function RecommendModal({ token, item, onClose }) {
           Sharing <strong>{item.title}</strong>
           {item.artist && item.artist !== item.title ? ` by ${item.artist}` : ""}
         </div>
+
+        {sent ? (
+          <p className="notice" role="status" style={{ textAlign: "center", fontWeight: 600 }}>
+            Message sent!
+          </p>
+        ) : null}
 
         {error && (
           <div

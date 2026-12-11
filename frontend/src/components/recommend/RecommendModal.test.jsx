@@ -61,8 +61,9 @@ describe("RecommendModal", () => {
           note: "Listen to track 3!",
         },
       });
-      expect(onClose).toHaveBeenCalled();
+      expect(screen.getByText("Message sent!")).toBeInTheDocument();
     });
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 2000 });
   });
 
   it("displays error message if sending recommendation fails", async () => {

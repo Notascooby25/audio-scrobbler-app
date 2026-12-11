@@ -560,7 +560,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="connect-handoff-actions">
-            <Link to="/overview" className="btn-secondary">
+            <Link to="/play" className="btn-secondary">
               Play →
             </Link>
             <Link to="/reports" className="btn-secondary">

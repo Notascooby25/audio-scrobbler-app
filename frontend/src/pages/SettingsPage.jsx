@@ -446,15 +446,17 @@ export default function SettingsPage() {
                 </label>
               );
             })()}
-            <label className="settings-checkbox">
-              <input
-                type="checkbox"
-                aria-label="Match the album sleeve"
-                checked={settings.match_album_sleeve ?? true}
-                onChange={(event) => changeSetting("match_album_sleeve", event.target.checked)}
-              />
-              Match the album sleeve
-            </label>
+            {currentSkin?.id === "sleeve" && (
+              <label className="settings-checkbox">
+                <input
+                  type="checkbox"
+                  aria-label="Match the album sleeve"
+                  checked={settings.match_album_sleeve ?? true}
+                  onChange={(event) => changeSetting("match_album_sleeve", event.target.checked)}
+                />
+                Match the album sleeve
+              </label>
+            )}
             {currentSkin?.supportsThemes === false ? (
               <label>
                 Theme
@@ -475,32 +477,42 @@ export default function SettingsPage() {
                 </select>
               </label>
             )}
-            <label>
-              Accent colour
-              <div className="settings-accent-select-wrapper">
-                <span
-                  className="settings-accent-select-dot"
-                  style={{
-                    backgroundColor:
-                      ACCENT_PRESETS.find(
-                        (preset) => preset.id === (settings.accent_color || "blue_monday")
-                      )?.hex || "#0066FF",
-                  }}
-                  aria-hidden="true"
-                />
-                <select
-                  aria-label="Accent colour"
-                  value={settings.accent_color || "blue_monday"}
-                  onChange={(event) => changeSetting("accent_color", event.target.value)}
-                >
-                  {ACCENT_PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </select>
+            <div className="settings-accent-field">
+              <span className="settings-field-label" id="accent-colour-label">
+                Accent colour
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="accent-colour-label"
+                style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}
+              >
+                {ACCENT_PRESETS.map((preset) => {
+                  const selected = (settings.accent_color || "blue_monday") === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={preset.name}
+                      title={preset.name}
+                      onClick={() => changeSetting("accent_color", preset.id)}
+                      style={{
+                        width: "32px",
+                        height: "32px",
+                        borderRadius: "50%",
+                        backgroundColor: preset.hex,
+                        border: selected ? "2px solid var(--color-ink)" : "1px solid var(--color-border)",
+                        outline: selected ? "2px solid var(--color-surface)" : "none",
+                        outlineOffset: "-4px",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    />
+                  );
+                })}
               </div>
-            </label>
+            </div>
             <label>
               Default date range
               <select
