@@ -5,7 +5,7 @@ import io
 import json
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -199,7 +199,9 @@ class SetlistStatsService:
         acts.sort(key=lambda a: (a["role"] != "headliner", not a["logged"]))
         return {"acts": acts, "complete": complete, "capped": capped}
 
-    def get_artists_seen_leaderboard(self, user_id: int, now: datetime | None = None) -> list[dict[str, Any]]:
+    def get_artists_seen_leaderboard(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> list[dict[str, Any]]:
         today = (now or utc_now()).date()
         all_concerts = (
             self.db.query(AttendedConcert)
@@ -207,7 +209,11 @@ class SetlistStatsService:
             .order_by(desc(AttendedConcert.event_date), desc(AttendedConcert.id))
             .all()
         )
-        concerts = [c for c in all_concerts if c.event_date and c.event_date.date() < today]
+        concerts = [
+            c
+            for c in all_concerts
+            if c.event_date and c.event_date.date() < today and (year is None or c.event_date.year == year)
+        ]
 
         gigs_by_artist: dict[str, list[dict[str, Any]]] = {}
         last_seen: dict[str, datetime] = {}
@@ -243,22 +249,23 @@ class SetlistStatsService:
         ]
 
     def get_songs_heard_leaderboard(
-        self, user_id: int, limit: int = 1000, now: datetime | None = None
+        self, user_id: int, limit: int = 1000, now: datetime | None = None, year: int | None = None
     ) -> list[dict[str, Any]]:
         today = (now or utc_now()).date()
-        events = (
-            self.db.query(
-                ListeningEvent.track_name,
-                ListeningEvent.artist_name,
-                ListeningEvent.play_id,
-                ListeningEvent.raw_metadata,
-            )
-            .filter(
-                ListeningEvent.user_id == user_id,
-                ListeningEvent.source == "setlistfm",
-            )
-            .all()
+        event_query = self.db.query(
+            ListeningEvent.track_name,
+            ListeningEvent.artist_name,
+            ListeningEvent.play_id,
+            ListeningEvent.raw_metadata,
+        ).filter(
+            ListeningEvent.user_id == user_id,
+            ListeningEvent.source == "setlistfm",
         )
+        if year is not None:
+            start = datetime(year, 1, 1, tzinfo=timezone.utc)
+            end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+            event_query = event_query.filter(ListeningEvent.played_at >= start, ListeningEvent.played_at < end)
+        events = event_query.all()
         future_setlist_ids = {
             c.setlist_id
             for c in self.db.query(AttendedConcert.setlist_id, AttendedConcert.event_date).filter_by(user_id=user_id)

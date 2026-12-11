@@ -15,7 +15,9 @@ class GigBadgesService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def evaluate_badges(self, user_id: int, now: datetime | None = None) -> list[dict[str, Any]]:
+    def evaluate_badges(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> list[dict[str, Any]]:
         """Evaluates live music milestone badges for a user."""
         today = (now or utc_now()).date()
         all_concerts = (
@@ -24,7 +26,11 @@ class GigBadgesService:
             .order_by(AttendedConcert.event_date.asc())
             .all()
         )
-        concerts = [c for c in all_concerts if c.event_date and c.event_date.date() < today]
+        concerts = [
+            c
+            for c in all_concerts
+            if c.event_date and c.event_date.date() < today and (year is None or c.event_date.year == year)
+        ]
 
         preferences = self.db.query(UserPreferences).filter(UserPreferences.user_id == user_id).first()
         home = (

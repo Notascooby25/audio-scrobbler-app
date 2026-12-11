@@ -282,16 +282,28 @@ export async function refreshConcertSetlist({ token, concertId }) {
   return parseResponse(response);
 }
 
-export async function fetchArtistsSeenLeaderboard({ token, userId }) {
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/artists${viewingQuery(userId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+function reportQuery({ userId, year, limit } = {}) {
+  const params = new URLSearchParams();
+  if (userId) params.set("user_id", userId);
+  if (limit !== undefined && limit !== null) params.set("limit", String(limit));
+  if (year && year !== "all") params.set("year", String(year));
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export async function fetchArtistsSeenLeaderboard({ token, userId, year }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/artists${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchSongsHeardLeaderboard({ token, limit = 1000, userId }) {
+export async function fetchSongsHeardLeaderboard({ token, limit = 1000, userId, year }) {
   const response = await fetch(
-    `${API_BASE_URL}/setlists/stats/songs?limit=${limit}${viewingQuery(userId, "&")}`,
+    `${API_BASE_URL}/setlists/stats/songs${reportQuery({ userId, limit, year })}`,
     {
       headers: { Authorization: `Bearer ${token}` },
     }
@@ -307,9 +319,9 @@ export async function fetchVenuesVisitedLeaderboard({ token, userId }) {
 }
 
 /** Gig reports (the Gigs tab on Reports). Each one follows the viewed user like the other stats. */
-export async function fetchGigsByPeriod({ token, userId }) {
+export async function fetchGigsByPeriod({ token, userId, year }) {
   const response = await fetch(
-    `${API_BASE_URL}/setlists/stats/gigs-by-period${viewingQuery(userId)}`,
+    `${API_BASE_URL}/setlists/stats/gigs-by-period${reportQuery({ userId, year })}`,
     {
       headers: { Authorization: `Bearer ${token}` },
     }
@@ -317,25 +329,34 @@ export async function fetchGigsByPeriod({ token, userId }) {
   return parseResponse(response);
 }
 
-export async function fetchLiveGap({ token, userId }) {
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/live-gap${viewingQuery(userId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchLiveGap({ token, userId, year }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/live-gap${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
 /** Your five headline gigs furthest from your home city. Only your own gigs, never a followed person's. */
-export async function fetchFurthestGigs({ token }) {
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/furthest-gigs`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchFurthestGigs({ token, year }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/furthest-gigs${reportQuery({ year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchGigBump({ token, userId }) {
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/gig-bump${viewingQuery(userId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigBump({ token, userId, year }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/gig-bump${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
@@ -455,19 +476,23 @@ export async function answerGigInvite({ token, inviteId, add }) {
   return parseResponse(response);
 }
 
-export async function fetchGigTravelAndVenues({ token, userId = null }) {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/travel-and-venues${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigTravelAndVenues({ token, userId = null, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/travel-and-venues${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchGigBadges({ token, userId = null }) {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/badges${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigBadges({ token, userId = null, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/badges${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
@@ -482,38 +507,43 @@ export async function fetchLiveFirstDiscoveries({ token, userId = null, limit = 
   return parseResponse(response);
 }
 
-export async function fetchGigSurgeLeaderboard({ token, userId = null, limit = 5 }) {
-  const params = new URLSearchParams();
-  if (userId) params.set("user_id", userId);
-  if (limit) params.set("limit", limit);
-  const qs = params.toString() ? `?${params.toString()}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/surge-leaderboard${qs}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigSurgeLeaderboard({ token, userId = null, limit = 5, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/surge-leaderboard${reportQuery({ userId, limit, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchGigDayOfWeek({ token, userId = null }) {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/day-of-week${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigDayOfWeek({ token, userId = null, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/day-of-week${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchGigMapPins({ token, userId = null }) {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/map-pins${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigMapPins({ token, userId = null, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/map-pins${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 
-export async function fetchGigCadenceMatrix({ token, userId = null }) {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const response = await fetch(`${API_BASE_URL}/setlists/stats/cadence-matrix${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function fetchGigCadenceMatrix({ token, userId = null, year = null }) {
+  const response = await fetch(
+    `${API_BASE_URL}/setlists/stats/cadence-matrix${reportQuery({ userId, year })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
   return parseResponse(response);
 }
 

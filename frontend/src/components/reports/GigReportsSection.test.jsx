@@ -127,7 +127,7 @@ describe("GigReportsSection", () => {
     renderSection({ userId: 7 });
 
     expect(await screen.findByText("Gigs per month")).toBeInTheDocument();
-    expect(setlistsApi.fetchGigsByPeriod).toHaveBeenCalledWith({ token: "test-token", userId: 7 });
+    expect(setlistsApi.fetchGigsByPeriod).toHaveBeenCalledWith({ token: "test-token", userId: 7, year: "all" });
     expect(screen.getByText("+50%")).toBeInTheDocument();
   });
 
