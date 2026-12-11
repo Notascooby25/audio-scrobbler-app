@@ -19,6 +19,7 @@ from backend.app.models import (
     BlockedItem,
     DiscoveredGig,
     ListeningEvent,
+    SpotifyFollowedArtist,
     User,
     UserPreferences,
 )
@@ -478,8 +479,6 @@ def test_scale_and_music_type_filters_api_and_validation():
 
 
 def test_discover_spotify_followed_artists_and_search_query():
-    from backend.app.models import SpotifyFollowedArtist
-
     db_session = TestingSession()
     user = db_session.query(User).first()
     assert user is not None
