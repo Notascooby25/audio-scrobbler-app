@@ -75,7 +75,8 @@ function yearsSinceFirstGig(byYear) {
 const reportsSessionCache = new Map();
 
 export default function GigReportsSection({ token, userId }) {
-  const cacheKey = `${token || ""}:${userId || "me"}`;
+  const [selectedYear, setSelectedYear] = useState("all");
+  const cacheKey = `${token || ""}:${userId || "me"}:${selectedYear}`;
   const cached = reportsSessionCache.get(cacheKey);
 
   const [periods, setPeriods] = useState(() => cached?.periods || null);
@@ -128,14 +129,14 @@ export default function GigReportsSection({ token, userId }) {
     // If cached in session, we already have initial values, but we still refresh silently
     // Stage 1: Fast Core Data (Venues, Map, Heatmap, Artists, Songs, Cadence)
     Promise.all([
-      fetchGigsByPeriod({ token, userId }),
-      fetchGigTravelAndVenues({ token, userId }),
-      fetchArtistsSeenLeaderboard({ token, userId }),
-      fetchGigCadenceMatrix({ token, userId }),
-      fetchSongsHeardLeaderboard({ token, limit: 100, userId }),
-      fetchGigDayOfWeek({ token, userId }),
-      fetchGigMapPins({ token, userId }),
-      fetchGigBadges({ token, userId }),
+      fetchGigsByPeriod({ token, userId, year: selectedYear }),
+      fetchGigTravelAndVenues({ token, userId, year: selectedYear }),
+      fetchArtistsSeenLeaderboard({ token, userId, year: selectedYear }),
+      fetchGigCadenceMatrix({ token, userId, year: selectedYear }),
+      fetchSongsHeardLeaderboard({ token, limit: 100, userId, year: selectedYear }),
+      fetchGigDayOfWeek({ token, userId, year: selectedYear }),
+      fetchGigMapPins({ token, userId, year: selectedYear }),
+      fetchGigBadges({ token, userId, year: selectedYear }),
     ])
       .then(
         ([byPeriod, travel, artistsList, cadenceMat, songsList, dayCadence, pins, badgeList]) => {
@@ -166,9 +167,9 @@ export default function GigReportsSection({ token, userId }) {
 
     // Stage 2: Heavy / Calculated Insights (Post-Gig Bump, Surge, Live Gap)
     Promise.all([
-      fetchGigBump({ token, userId }),
-      fetchGigSurgeLeaderboard({ token, userId }),
-      fetchLiveGap({ token, userId }),
+      fetchGigBump({ token, userId, year: selectedYear }),
+      fetchGigSurgeLeaderboard({ token, userId, year: selectedYear }),
+      fetchLiveGap({ token, userId, year: selectedYear }),
     ])
       .then(([gigBump, surgeList, gap]) => {
         setBump(gigBump);
@@ -187,18 +188,18 @@ export default function GigReportsSection({ token, userId }) {
       .catch(() => {
         setSurgeLoading(false);
       });
-  }, [token, userId, cacheKey]);
+  }, [token, userId, selectedYear, cacheKey]);
 
   useEffect(() => {
     if (!token || !isOwnReport) return;
-    fetchFurthestGigs({ token })
+    fetchFurthestGigs({ token, year: selectedYear })
       .then((res) => {
         setFurthest(res);
         const currentCache = reportsSessionCache.get(cacheKey) || {};
         reportsSessionCache.set(cacheKey, { ...currentCache, furthest: res });
       })
       .catch(() => setFurthest(null));
-  }, [token, isOwnReport, cacheKey]);
+  }, [token, isOwnReport, selectedYear, cacheKey]);
 
   if (error) {
     return (
@@ -218,8 +219,17 @@ export default function GigReportsSection({ token, userId }) {
     return <p className="notice">Log some gigs to see your gig reports.</p>;
   }
 
-  const totalGigs = periods.by_year.reduce((sum, year) => sum + year.gigs, 0);
-  const totalFestivals = periods.by_year.reduce((sum, year) => sum + year.festivals, 0);
+  const availableYears = [...periods.by_year].map((y) => y.period).reverse();
+  const activeYearStats =
+    selectedYear === "all" ? null : periods.by_year.find((y) => y.period === selectedYear);
+  const totalGigs =
+    selectedYear === "all"
+      ? periods.by_year.reduce((sum, year) => sum + year.gigs, 0)
+      : (activeYearStats?.gigs ?? 0);
+  const totalFestivals =
+    selectedYear === "all"
+      ? periods.by_year.reduce((sum, year) => sum + year.festivals, 0)
+      : (activeYearStats?.festivals ?? 0);
   const years = yearsSinceFirstGig(periods.by_year);
   const shownYears = showAllYears ? years : years.slice(-YEARS_SHOWN);
   const shownLiveGap = showAllLiveGap ? liveGap : liveGap.slice(0, LIVE_GAP_SHOWN);
@@ -231,7 +241,7 @@ export default function GigReportsSection({ token, userId }) {
       <GigHeroStatsBar
         totalGigs={totalGigs}
         totalFestivals={totalFestivals}
-        yearsActive={periods.by_year.length}
+        yearsActive={selectedYear === "all" ? periods.by_year.length : activeYearStats ? 1 : 0}
         travelStats={travelStats}
         badgeCount={unlockedBadgesCount}
       />
@@ -279,15 +289,39 @@ export default function GigReportsSection({ token, userId }) {
           ))}
         </div>
 
-        <button
-          type="button"
-          className="sfm-link"
-          style={{
-            fontSize: "12px",
-            border: "1px dashed var(--color-border)",
-            padding: "4px 10px",
-            borderRadius: "var(--radius-sm)",
-            cursor: "pointer",
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <select
+            aria-label="Filter gig reports by year"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            style={{
+              fontSize: "12px",
+              border: "1px solid var(--color-border)",
+              background: "var(--color-surface)",
+              color: "var(--color-ink)",
+              padding: "4px 10px",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
+          >
+            <option value="all">All data</option>
+            {availableYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className="sfm-link"
+            style={{
+              fontSize: "12px",
+              border: "1px dashed var(--color-border)",
+              padding: "4px 10px",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
             background: "transparent",
             textTransform: "none",
           }}
@@ -295,6 +329,7 @@ export default function GigReportsSection({ token, userId }) {
         >
           ⚙️ Customise widgets {showCustomizer ? "▴" : "▾"}
         </button>
+        </div>
       </div>
 
       {/* 3. Customizer Dropdown Panel */}

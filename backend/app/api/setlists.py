@@ -498,11 +498,12 @@ def dismiss_gig_invite(
 @router.get("/stats/artists", response_model=list[ArtistLeaderboardItem])
 def get_artists_seen_leaderboard(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ArtistLeaderboardItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    items = SetlistStatsService(db=db).get_artists_seen_leaderboard(target_user_id)
+    items = SetlistStatsService(db=db).get_artists_seen_leaderboard(target_user_id, year=year)
     if target_user_id != current_user.id:
         items = [{**item, "gigs": _hide_notes(item["gigs"])} for item in items]
     return [ArtistLeaderboardItem.model_validate(item) for item in items]
@@ -512,6 +513,7 @@ def get_artists_seen_leaderboard(
 def get_songs_heard_leaderboard(
     limit: int = Query(1000, ge=1, le=2000),
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[SongLeaderboardItem]:
@@ -519,7 +521,7 @@ def get_songs_heard_leaderboard(
     stats_svc = SetlistStatsService(db=db)
     return [
         SongLeaderboardItem.model_validate(item)
-        for item in stats_svc.get_songs_heard_leaderboard(target_user_id, limit=limit)
+        for item in stats_svc.get_songs_heard_leaderboard(target_user_id, limit=limit, year=year)
     ]
 
 
@@ -539,51 +541,58 @@ def get_venues_visited_leaderboard(
 @router.get("/stats/gigs-by-period", response_model=GigsByPeriodResponse)
 def get_gigs_by_period(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> GigsByPeriodResponse:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return GigsByPeriodResponse.model_validate(GigReportsService(db=db).get_gigs_by_period(target_user_id))
+    return GigsByPeriodResponse.model_validate(GigReportsService(db=db).get_gigs_by_period(target_user_id, year=year))
 
 
 @router.get("/stats/live-gap", response_model=list[LiveGapItem])
 def get_live_gap(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[LiveGapItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return [LiveGapItem.model_validate(item) for item in GigReportsService(db=db).get_live_gap(target_user_id)]
+    return [
+        LiveGapItem.model_validate(item) for item in GigReportsService(db=db).get_live_gap(target_user_id, year=year)
+    ]
 
 
 @router.get("/stats/furthest-gigs", response_model=FurthestGigsResponse)
 def get_furthest_gigs(
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> FurthestGigsResponse:
     # Your own gigs only: distances from home would give away where a followed person lives
-    return FurthestGigsResponse.model_validate(furthest_gigs(db, current_user.id))
+    return FurthestGigsResponse.model_validate(furthest_gigs(db, current_user.id, year=year))
 
 
 @router.get("/stats/gig-bump", response_model=GigBumpResponse)
 def get_gig_bump(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> GigBumpResponse:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return GigBumpResponse.model_validate(GigReportsService(db=db).get_gig_bump(target_user_id))
+    return GigBumpResponse.model_validate(GigReportsService(db=db).get_gig_bump(target_user_id, year=year))
 
 
 @router.get("/stats/travel-and-venues", response_model=GigTravelAndVenuesResponse)
 def get_gig_travel_and_venues(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gigs."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> GigTravelAndVenuesResponse:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
     # If viewing another user's gigs, suppress home-based distance calculations to preserve location privacy
-    stats = GigReportsService(db=db).get_gig_travel_and_venues(target_user_id)
+    stats = GigReportsService(db=db).get_gig_travel_and_venues(target_user_id, year=year)
     if target_user_id != current_user.id:
         stats["home_set"] = False
         stats["home_city"] = None
@@ -598,11 +607,12 @@ def get_gig_travel_and_venues(
 @router.get("/stats/badges", response_model=list[BadgeItem])
 def get_gig_badges(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's badges."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[BadgeItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return [BadgeItem.model_validate(b) for b in GigBadgesService(db=db).evaluate_badges(target_user_id)]
+    return [BadgeItem.model_validate(b) for b in GigBadgesService(db=db).evaluate_badges(target_user_id, year=year)]
 
 
 @router.get("/stats/live-first", response_model=list[LiveFirstDiscoveryItem])
@@ -623,47 +633,55 @@ def get_live_first_discoveries(
 def get_gig_surge_leaderboard(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gig surge."),
     limit: int = Query(default=5, ge=1, le=50),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[GigSurgeItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
     return [
         GigSurgeItem.model_validate(item)
-        for item in GigReportsService(db=db).get_gig_surge_leaderboard(target_user_id, limit=limit)
+        for item in GigReportsService(db=db).get_gig_surge_leaderboard(target_user_id, limit=limit, year=year)
     ]
 
 
 @router.get("/stats/day-of-week", response_model=list[DayOfWeekCadenceItem])
 def get_gig_day_of_week(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gig cadence."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[DayOfWeekCadenceItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
     return [
         DayOfWeekCadenceItem.model_validate(item)
-        for item in GigReportsService(db=db).get_gigs_day_of_week(target_user_id)
+        for item in GigReportsService(db=db).get_gigs_day_of_week(target_user_id, year=year)
     ]
 
 
 @router.get("/stats/map-pins", response_model=list[GigMapPinItem])
 def get_gig_map_pins(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gig map pins."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[GigMapPinItem]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return [GigMapPinItem.model_validate(item) for item in GigReportsService(db=db).get_gig_map_pins(target_user_id)]
+    return [
+        GigMapPinItem.model_validate(item) for item in GigReportsService(db=db).get_gig_map_pins(target_user_id, year=year)
+    ]
 
 
 @router.get("/stats/cadence-matrix", response_model=GigCadenceMatrixResponse)
 def get_gig_cadence_matrix(
     user_id: int | None = Query(default=None, description="Optional: view a followed user's gig cadence matrix."),
+    year: int | None = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> GigCadenceMatrixResponse:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    return GigCadenceMatrixResponse.model_validate(GigReportsService(db=db).get_gig_cadence_matrix(target_user_id))
+    return GigCadenceMatrixResponse.model_validate(
+        GigReportsService(db=db).get_gig_cadence_matrix(target_user_id, year=year)
+    )
 
 
 @router.get("/export")

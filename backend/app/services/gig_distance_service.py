@@ -129,7 +129,7 @@ def place_venue(
 MAX_GIGS_PER_VENUE = 50
 
 
-def furthest_gigs(db: Session, user_id: int) -> dict[str, Any]:
+def furthest_gigs(db: Session, user_id: int, year: int | None = None) -> dict[str, Any]:
     """The five venues furthest from the user's home city, each with the headline gigs there.
 
     Reads only places the worker has already set. Gigs whose place isn't set yet are counted
@@ -147,7 +147,11 @@ def furthest_gigs(db: Session, user_id: int) -> dict[str, Any]:
         .order_by(desc(AttendedConcert.event_date))
         .all()
     )
-    gigs = [g for g in all_gigs if g.event_date and g.event_date.date() < today]
+    gigs = [
+        g
+        for g in all_gigs
+        if g.event_date and g.event_date.date() < today and (year is None or g.event_date.year == year)
+    ]
     venues: dict[str, dict[str, Any]] = {}
     for gig in gigs:
         venue_query, city_query = _queries(gig.venue_name, gig.city, gig.country)

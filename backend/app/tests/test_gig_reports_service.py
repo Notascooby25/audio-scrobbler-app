@@ -331,3 +331,49 @@ def test_upcoming_events_excluded_from_gig_reports(db_session: Session):
     assert "2026-11-10" not in matrix["daily_counts"]
     assert "2026-12-01" not in matrix["daily_counts"]
     assert matrix["daily_counts"]["2025-05-10"] == 1
+
+
+def test_gig_reports_year_filter(db_session: Session) -> None:
+    db_session.add_all(
+        [
+            AttendedConcert(
+                user_id=1,
+                setlist_id="yr-2024",
+                artist_name="Band 2024",
+                event_date=datetime(2024, 6, 15, 20, 0, tzinfo=timezone.utc),
+                venue_name="Venue A",
+                city="London",
+                country="UK",
+            ),
+            AttendedConcert(
+                user_id=1,
+                setlist_id="yr-2025",
+                artist_name="Band 2025",
+                event_date=datetime(2025, 8, 20, 20, 0, tzinfo=timezone.utc),
+                venue_name="Venue B",
+                city="Manchester",
+                country="UK",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    service = GigReportsService(db_session)
+    now = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)
+
+    # All-time returns both years
+    all_periods = service.get_gigs_by_period(user_id=1, now=now)
+    assert [y["period"] for y in all_periods["by_year"]] == ["2024", "2025"]
+
+    # Filtering by 2024 keeps by_year intact for the selector, but filters by_month and other widgets
+    periods_2024 = service.get_gigs_by_period(user_id=1, now=now, year=2024)
+    assert [y["period"] for y in periods_2024["by_year"]] == ["2024", "2025"]
+    assert all(m["period"].startswith("2024-") for m in periods_2024["by_month"])
+    assert sum(m["gigs"] for m in periods_2024["by_month"]) == 1
+
+    dow_2024 = service.get_gigs_day_of_week(user_id=1, now=now, year=2024)
+    assert sum(d["count"] for d in dow_2024) == 1
+
+    matrix_2024 = service.get_gig_cadence_matrix(user_id=1, now=now, year=2024)
+    assert matrix_2024["years"] == [2024]
+    assert list(matrix_2024["daily_counts"].keys()) == ["2024-06-15"]

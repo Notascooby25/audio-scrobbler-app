@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..datetime_utils import utc_now
@@ -17,6 +17,14 @@ from .geocoding_service import find_cached
 from .gig_distance_service import _place, _queries, haversine_km
 
 _APOSTROPHES = re.compile(r"[\u2018\u2019\u02bc\u0060\u00b4]")
+
+
+def _apply_year_filter(query: Any, col: Any, year: int | None) -> Any:
+    if year is None:
+        return query
+    start = datetime(year, 1, 1, tzinfo=timezone.utc)
+    end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+    return query.filter(col >= start, col < end)
 
 
 def artist_key(name: str) -> str:
@@ -51,7 +59,9 @@ class GigReportsService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_gigs_by_period(self, user_id: int, now: datetime | None = None) -> dict[str, list[dict[str, Any]]]:
+    def get_gigs_by_period(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> dict[str, list[dict[str, Any]]]:
         today = (now or utc_now()).date()
         rows = (
             self.db.query(AttendedConcert.event_date, AttendedConcert.venue_name, AttendedConcert.is_festival)
@@ -78,33 +88,43 @@ class GigReportsService:
         festivals_by_year: Counter[str] = Counter()
         for (day_str, _venue), is_festival in visits.items():
             month = day_str[:7]
-            year = day_str[:4]
-            gigs_by_month[month] += 1
-            gigs_by_year[year] += 1
+            y_str = day_str[:4]
+            gigs_by_year[y_str] += 1
             if is_festival:
-                festivals_by_month[month] += 1
-                festivals_by_year[year] += 1
+                festivals_by_year[y_str] += 1
+            if year is None or int(y_str) == year:
+                gigs_by_month[month] += 1
+                if is_festival:
+                    festivals_by_month[month] += 1
 
-        first = min(event_date for event_date, _, _ in past_rows)
-        last = max(event_date for event_date, _, _ in past_rows)
-        by_month = [
-            {"period": key, "gigs": gigs_by_month[key], "festivals": festivals_by_month[key]}
-            for key in _month_keys(first, last)
-        ]
         by_year = [
             {"period": key, "gigs": gigs_by_year[key], "festivals": festivals_by_year[key]}
             for key in sorted(gigs_by_year)
         ]
+        month_rows = [event_date for event_date, _, _ in past_rows if year is None or event_date.year == year]
+        if not month_rows:
+            return {"by_year": by_year, "by_month": []}
+
+        first = min(month_rows)
+        last = max(month_rows)
+        by_month = [
+            {"period": key, "gigs": gigs_by_month[key], "festivals": festivals_by_month[key]}
+            for key in _month_keys(first, last)
+        ]
         return {"by_year": by_year, "by_month": by_month}
 
-    def get_live_gap(self, user_id: int, limit: int = 20, now: datetime | None = None) -> list[dict[str, Any]]:
+    def get_live_gap(
+        self, user_id: int, limit: int = 20, now: datetime | None = None, year: int | None = None
+    ) -> list[dict[str, Any]]:
         """Artists you play a lot on Spotify but have never logged a gig for."""
         today = (now or utc_now()).date()
+        seen_query = self.db.query(AttendedConcert.artist_name, AttendedConcert.event_date).filter(
+            AttendedConcert.user_id == user_id
+        )
+        seen_query = _apply_year_filter(seen_query, AttendedConcert.event_date, year)
         seen_live = {
             artist_key(name)
-            for (name, event_date) in self.db.query(AttendedConcert.artist_name, AttendedConcert.event_date).filter(
-                AttendedConcert.user_id == user_id
-            )
+            for (name, event_date) in seen_query
             if event_date and event_date.date() < today
         }
         # Spotify and Setlist.fm spell names differently (accents, curly apostrophes), so the
@@ -137,25 +157,24 @@ class GigReportsService:
         ]
         return gap[:limit]
 
-    def get_gig_bump(self, user_id: int, now: datetime | None = None) -> dict[str, Any]:
+    def get_gig_bump(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> dict[str, Any]:
         """Average plays in the two weeks before and after each past gig."""
         now = now or utc_now()
         window = timedelta(days=GIG_WINDOW_DAYS)
         one_day = timedelta(days=1)
         # Only gigs whose full "after" window has already passed
         latest_gig_day = now - window - one_day
+        gig_query = self.db.query(AttendedConcert.event_date).filter(
+            AttendedConcert.user_id == user_id,
+            AttendedConcert.is_support_act.is_(False),
+            AttendedConcert.event_date <= latest_gig_day,
+        )
+        gig_query = _apply_year_filter(gig_query, AttendedConcert.event_date, year)
         gig_days = [
             event_date
-            for (event_date,) in (
-                self.db.query(AttendedConcert.event_date)
-                .filter(
-                    AttendedConcert.user_id == user_id,
-                    AttendedConcert.is_support_act.is_(False),
-                    AttendedConcert.event_date <= latest_gig_day,
-                )
-                .order_by(desc(AttendedConcert.event_date))
-                .limit(GIG_BUMP_MAX_GIGS)
-            )
+            for (event_date,) in gig_query.order_by(desc(AttendedConcert.event_date)).limit(GIG_BUMP_MAX_GIGS)
         ]
 
         if not gig_days:
@@ -249,7 +268,9 @@ class GigReportsService:
             or 0
         )
 
-    def get_gig_travel_and_venues(self, user_id: int, now: datetime | None = None) -> dict[str, Any]:
+    def get_gig_travel_and_venues(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> dict[str, Any]:
         """Calculates total round-trip travel distance (deduplicated by event date + venue),
         active monthly streak, and top venue royalty."""
         now = now or utc_now()
@@ -261,12 +282,9 @@ class GigReportsService:
             else None
         )
 
-        all_concerts = (
-            self.db.query(AttendedConcert)
-            .filter(AttendedConcert.user_id == user_id)
-            .order_by(desc(AttendedConcert.event_date))
-            .all()
-        )
+        concert_query = self.db.query(AttendedConcert).filter(AttendedConcert.user_id == user_id)
+        concert_query = _apply_year_filter(concert_query, AttendedConcert.event_date, year)
+        all_concerts = concert_query.order_by(desc(AttendedConcert.event_date)).all()
         concerts = [c for c in all_concerts if c.event_date and c.event_date.date() < today]
 
         # 1. Deduplicate visits by (date, venue, city) so multi-act festivals aren't multiplied
@@ -433,7 +451,7 @@ class GigReportsService:
         return discoveries[:limit]
 
     def get_gig_surge_leaderboard(
-        self, user_id: int, limit: int = 5, now: datetime | None = None
+        self, user_id: int, limit: int = 5, now: datetime | None = None, year: int | None = None
     ) -> list[dict[str, Any]]:
         """Finds individual artists with the largest play surge in the 14 days following a concert,
         requiring at least 5 plays in the 28-day combined window to eliminate statistical noise."""
@@ -442,17 +460,15 @@ class GigReportsService:
         one_day = timedelta(days=1)
         latest_gig_day = now - window - one_day
 
-        gigs = (
-            self.db.query(AttendedConcert.artist_name, AttendedConcert.event_date, AttendedConcert.venue_name)
-            .filter(
-                AttendedConcert.user_id == user_id,
-                AttendedConcert.is_support_act.is_(False),
-                AttendedConcert.event_date <= latest_gig_day,
-            )
-            .order_by(desc(AttendedConcert.event_date))
-            .limit(GIG_BUMP_MAX_GIGS)
-            .all()
+        gig_query = self.db.query(
+            AttendedConcert.artist_name, AttendedConcert.event_date, AttendedConcert.venue_name
+        ).filter(
+            AttendedConcert.user_id == user_id,
+            AttendedConcert.is_support_act.is_(False),
+            AttendedConcert.event_date <= latest_gig_day,
         )
+        gig_query = _apply_year_filter(gig_query, AttendedConcert.event_date, year)
+        gigs = gig_query.order_by(desc(AttendedConcert.event_date)).limit(GIG_BUMP_MAX_GIGS).all()
 
         if not gigs:
             return []
@@ -518,10 +534,14 @@ class GigReportsService:
         results.sort(key=lambda s: (s["absolute_gain"], s["change_percent"]), reverse=True)
         return results[:limit]
 
-    def get_gigs_day_of_week(self, user_id: int, now: datetime | None = None) -> list[dict[str, Any]]:
+    def get_gigs_day_of_week(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> list[dict[str, Any]]:
         """Returns distribution of concert dates by day of the week (0=Mon .. 6=Sun), counting distinct dates."""
         today = (now or utc_now()).date()
-        concerts = self.db.query(AttendedConcert.event_date).filter(AttendedConcert.user_id == user_id).all()
+        concert_query = self.db.query(AttendedConcert.event_date).filter(AttendedConcert.user_id == user_id)
+        concert_query = _apply_year_filter(concert_query, AttendedConcert.event_date, year)
+        concerts = concert_query.all()
         # Deduplicate to unique calendar dates so multiple acts on the same night count as 1 gig (strictly past dates)
         distinct_dates = {event_date.date() for (event_date,) in concerts if event_date and event_date.date() < today}
         counts = [0] * 7
@@ -540,15 +560,14 @@ class GigReportsService:
             for i in range(7)
         ]
 
-    def get_gig_map_pins(self, user_id: int, now: datetime | None = None) -> list[dict[str, Any]]:
+    def get_gig_map_pins(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> list[dict[str, Any]]:
         """Returns geocoded map pins for all attended concerts with coordinates from GeoCache."""
         today = (now or utc_now()).date()
-        concerts = (
-            self.db.query(AttendedConcert)
-            .filter(AttendedConcert.user_id == user_id)
-            .order_by(desc(AttendedConcert.event_date))
-            .all()
-        )
+        pin_query = self.db.query(AttendedConcert).filter(AttendedConcert.user_id == user_id)
+        pin_query = _apply_year_filter(pin_query, AttendedConcert.event_date, year)
+        concerts = pin_query.order_by(desc(AttendedConcert.event_date)).all()
         pins_map: dict[str, dict[str, Any]] = {}
         for c in concerts:
             if not c.event_date or c.event_date.date() >= today:
@@ -598,15 +617,16 @@ class GigReportsService:
 
         return list(pins_map.values())
 
-    def get_gig_cadence_matrix(self, user_id: int, now: datetime | None = None) -> dict[str, Any]:
+    def get_gig_cadence_matrix(
+        self, user_id: int, now: datetime | None = None, year: int | None = None
+    ) -> dict[str, Any]:
         """Returns annual day-by-day gig counts so frontend can render an activity heatmap matrix."""
         today = (now or utc_now()).date()
-        concerts = (
-            self.db.query(AttendedConcert.event_date)
-            .filter(AttendedConcert.user_id == user_id, AttendedConcert.event_date.isnot(None))
-            .order_by(AttendedConcert.event_date.asc())
-            .all()
+        cadence_query = self.db.query(AttendedConcert.event_date).filter(
+            AttendedConcert.user_id == user_id, AttendedConcert.event_date.isnot(None)
         )
+        cadence_query = _apply_year_filter(cadence_query, AttendedConcert.event_date, year)
+        concerts = cadence_query.order_by(AttendedConcert.event_date.asc()).all()
         if not concerts:
             return {"years": [], "daily_counts": {}}
 
