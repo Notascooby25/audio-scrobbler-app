@@ -28,6 +28,7 @@ from spotify_ingestion import (
     encrypt_refresh_token,
     spotify_rate_limit_blocked_until,
     sync_currently_playing,
+    sync_followed_artists_for_active_users,
     sync_liked_tracks_for_user,
     sync_saved_albums_for_user,
     sync_user,
@@ -493,6 +494,13 @@ def schedule_wrapped_checks(target: BackgroundScheduler) -> None:
 
 
 def run_gig_discovery_sync(user_id: int | None = None) -> None:
+    sync_followed_artists_for_active_users(
+        backend_url=backend_url,
+        worker_token=worker_token,
+        client_id=spotify_client_id,
+        client_secret=spotify_client_secret,
+        user_id=user_id,
+    )
     params = {"user_id": user_id} if user_id is not None else {}
     try:
         # One sync at a time: Skiddle's terms ask for sequential requests, so a user-triggered

@@ -575,3 +575,19 @@ class DiscoveredGigInterest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
 
 
+class SpotifyFollowedArtist(Base):
+    __tablename__ = "spotify_followed_artists"
+    __table_args__ = (
+        UniqueConstraint("user_id", "spotify_artist_id", name="uq_spotify_followed_artist_user_artist"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    spotify_artist_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    artist_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
+
+
+

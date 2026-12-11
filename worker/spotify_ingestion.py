@@ -881,3 +881,97 @@ def backfill_artist_genres(
         stats["failures"] += 1
     return stats
 
+
+def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
+    """Fetch all artists followed by the authenticated Spotify user.
+
+    Returns None if the user has not granted user-follow-read (HTTP 403) or if rate-limited.
+    """
+    artists: list[dict[str, str]] = []
+    after: str | None = None
+    headers = {"Authorization": f"Bearer {access_token}"}
+    for _ in range(40):  # Up to 2,000 followed artists
+        params: dict[str, object] = {"type": "artist", "limit": 50}
+        if after:
+            params["after"] = after
+        resp = requests.get(
+            "https://api.spotify.com/v1/me/following",
+            headers=headers,
+            params=params,
+            timeout=15,
+        )
+        if resp.status_code == 403:
+            return None
+        if resp.status_code == 429:
+            logger.warning("Spotify rate-limited while fetching followed artists")
+            return None
+        resp.raise_for_status()
+        data = resp.json().get("artists") or {}
+        items = data.get("items") or []
+        for item in items:
+            artist_id = str(item.get("id") or "").strip()
+            artist_name = str(item.get("name") or "").strip()
+            if artist_id and artist_name:
+                artists.append({"id": artist_id, "name": artist_name})
+        cursors = data.get("cursors") or {}
+        next_after = cursors.get("after")
+        if not next_after or not items:
+            break
+        after = str(next_after)
+    return artists
+
+
+def sync_followed_artists_for_active_users(
+    backend_url: str,
+    worker_token: str,
+    client_id: str,
+    client_secret: str,
+    user_id: int | None = None,
+) -> int:
+    """Sync followed Spotify artists for active users to the backend cache."""
+    if not client_id or not client_secret:
+        return 0
+    try:
+        users_resp = requests.get(
+            f"{backend_url}/internal/users",
+            headers={"X-Worker-Token": worker_token},
+            timeout=15,
+        )
+        users_resp.raise_for_status()
+        users = users_resp.json().get("users") or []
+    except Exception:
+        logger.warning("Failed to fetch active Spotify users for followed-artists sync")
+        return 0
+
+    spotify_client = SpotifyClient(client_id=client_id, client_secret=client_secret)
+    synced = 0
+    for user in users:
+        uid = user.get("user_id")
+        if user_id is not None and uid != user_id:
+            continue
+        refresh_token = user.get("refresh_token")
+        if not uid or not refresh_token:
+            continue
+        try:
+            access_token, _ = spotify_client.refresh_access_token(
+                refresh_token=str(refresh_token),
+                user_id=int(uid),
+            )
+            if not access_token:
+                continue
+            artists = fetch_followed_artists(access_token)
+            if artists is None:
+                continue
+            resp = requests.post(
+                f"{backend_url}/setlists/internal/followed-artists",
+                json={"user_id": int(uid), "artists": artists},
+                headers={"X-Worker-Token": worker_token},
+                timeout=30,
+            )
+            resp.raise_for_status()
+            synced += 1
+        except Exception as exc:
+            logger.warning("Followed-artists sync failed for user_id=%s: %s", uid, exc)
+    return synced
+
+

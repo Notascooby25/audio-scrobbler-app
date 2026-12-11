@@ -83,6 +83,7 @@ def patch_gig_discovery_settings(
             "my_artists_min_plays",
             "my_artists_months",
             "include_seen_live",
+            "include_spotify_followed",
         }
         for key, value in payload.gig_discovery_filters.model_dump(exclude_unset=True).items():
             if key in merged:

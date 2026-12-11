@@ -562,8 +562,10 @@ export async function fetchDiscoveredGigs({
   includeCovers,
   includeClassical,
   includeTributes,
+  q,
 }) {
   const params = new URLSearchParams();
+  if (q && String(q).trim()) params.set("q", String(q).trim());
   if (scope) params.set("scope", scope);
   if (onlyMyArtists !== undefined && onlyMyArtists !== null) {
     params.set("only_my_artists", String(onlyMyArtists));

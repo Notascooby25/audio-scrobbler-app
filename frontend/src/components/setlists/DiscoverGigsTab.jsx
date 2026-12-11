@@ -112,6 +112,10 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   const [includeClassical, setIncludeClassical] = useState(false);
   const [includeTributes, setIncludeTributes] = useState(false);
   const [country, setCountry] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  const [includeSeenLive, setIncludeSeenLive] = useState(true);
+  const [includeSpotifyFollowed, setIncludeSpotifyFollowed] = useState(false);
   const initializedFromPrefsRef = useRef(false);
   const userChangedFiltersRef = useRef(false);
   const skipNextFetchRef = useRef(false);
@@ -162,6 +166,7 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
           includeCovers: overrides.includeCovers ?? (isInit ? includeCovers : undefined),
           includeClassical: overrides.includeClassical ?? (isInit ? includeClassical : undefined),
           includeTributes: overrides.includeTributes ?? (isInit ? includeTributes : undefined),
+          q: overrides.q ?? debouncedSearchQuery,
         });
         // A newer request has started since this one: its answer is the one to show.
         if (requestId !== latestRequestRef.current) return;
@@ -214,6 +219,8 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
               setIncludeClassical(nextIncludeClassical);
               setIncludeTributes(nextIncludeTributes);
               setCountry(nextCountry);
+              setIncludeSeenLive(sf.include_seen_live !== false);
+              setIncludeSpotifyFollowed(Boolean(sf.include_spotify_followed));
             }
           }
         }
@@ -240,8 +247,16 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
       includeCovers,
       includeClassical,
       includeTributes,
+      debouncedSearchQuery,
     ]
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     if (skipNextFetchRef.current) {
@@ -455,6 +470,25 @@ export default function DiscoverGigsTab({ token, onOpenGig, onGigAdded }) {
   return (
     <div className="sfm-discover">
       <DiscoverFilters
+        searchQuery={searchQuery}
+        onSearchQueryChange={(val) => {
+          userChangedFiltersRef.current = true;
+          setSearchQuery(val);
+        }}
+        includeSeenLive={includeSeenLive}
+        onIncludeSeenLiveChange={async (val) => {
+          setIncludeSeenLive(val);
+          await saveGigDiscoverySettings(token, { gig_discovery_filters: { include_seen_live: val } });
+          loadGigs();
+        }}
+        includeSpotifyFollowed={includeSpotifyFollowed}
+        onIncludeSpotifyFollowedChange={async (val) => {
+          setIncludeSpotifyFollowed(val);
+          await saveGigDiscoverySettings(token, {
+            gig_discovery_filters: { include_spotify_followed: val },
+          });
+          loadGigs();
+        }}
         scope={scope}
         onScopeChange={userSet(setScope)}
         homeCity={data?.home_city}

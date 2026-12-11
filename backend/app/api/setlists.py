@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import get_current_user, resolve_viewable_user_id
 from ..api.ingestion import require_worker_token
+from ..datetime_utils import utc_now
 from ..db import get_db
-from ..models import AttendedConcert, User
+from ..models import AttendedConcert, SpotifyFollowedArtist, User
 from ..schemas.setlists import (
     AddCompanionsRequest,
     ArtistLeaderboardItem,
@@ -835,6 +836,7 @@ def get_discovered_gigs(
     include_tributes: bool | None = Query(default=None),
     country: str | None = Query(default=None),
     cities: str | None = Query(default=None, max_length=2000),
+    q: str | None = Query(default=None, max_length=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
@@ -854,6 +856,7 @@ def get_discovered_gigs(
         include_tributes=include_tributes,
         country=country,
         cities=cities,
+        q=q,
     )
 
 
@@ -1006,6 +1009,36 @@ def sync_gig_discovery(
 ) -> dict[str, int]:
     """Called by the worker: refreshes Ticketmaster upcoming and local gig cache."""
     return sync_discovered_gigs(db, user_id=user_id)
+
+
+@router.post("/internal/followed-artists")
+def upsert_spotify_followed_artists(
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    _: None = Depends(require_worker_token),
+) -> dict[str, int]:
+    """Called by the worker: replaces cached followed Spotify artists for a user."""
+    user_id = int(payload["user_id"])
+    artists = payload.get("artists") or []
+    now = utc_now()
+    db.query(SpotifyFollowedArtist).filter(SpotifyFollowedArtist.user_id == user_id).delete()
+    count = 0
+    for item in artists:
+        artist_id = str(item.get("id") or "").strip()
+        artist_name = str(item.get("name") or "").strip()
+        if not artist_id or not artist_name:
+            continue
+        db.add(
+            SpotifyFollowedArtist(
+                user_id=user_id,
+                spotify_artist_id=artist_id[:128],
+                artist_name=artist_name[:255],
+                updated_at=now,
+            )
+        )
+        count += 1
+    db.commit()
+    return {"stored": count}
 
 
 @router.post("/import")

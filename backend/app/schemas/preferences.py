@@ -59,11 +59,11 @@ class UserPreferencesResponse(BaseModel):
 
 
 class GigDiscoveryFiltersUpdate(BaseModel):
-    scope: Literal["my_artists", "local", "national"] | None = None
+    scope: Literal["my_artists", "local", "national", "interested"] | None = None
     local_only_my_artists: bool | None = None
     national_only_my_artists: bool | None = None
     national_cities: list[str] | None = Field(default=None, max_length=50)
-    date_window: Literal["all", "weekend", "7d", "30d", "newly_announced", "interested"] | None = None
+    date_window: str | None = Field(default=None, max_length=20)
     only_new: bool | None = None
     only_interested: bool | None = None
     scale: Literal["all", "major", "grassroots"] | None = None
@@ -77,6 +77,7 @@ class GigDiscoveryFiltersUpdate(BaseModel):
     my_artists_min_plays: int | None = Field(default=None, ge=1, le=500)
     my_artists_months: int | None = Field(default=None, ge=0, le=120)
     include_seen_live: bool | None = None
+    include_spotify_followed: bool | None = None
 
     @field_validator("national_cities")
     @classmethod
