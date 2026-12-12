@@ -293,7 +293,7 @@ def _notify_scrobbles_shared(db: Session, sharer: User, recipient_id: int, count
         )
     )
     db.commit()
-    queue_push(recipient_id, "ListeningEvents shared with you", message, link)
+    queue_push(recipient_id, "Scrobbles shared with you", message, link)
 
 
 @router.get("/following/compatibility")

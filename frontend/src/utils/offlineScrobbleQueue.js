@@ -45,10 +45,16 @@ export async function flushScrobbleQueue(submitFn) {
       await submitFn(item.payload);
       synced += 1;
     } catch (err) {
-      if (err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      const status = err?.status;
+      if (
+        err instanceof TypeError ||
+        (typeof navigator !== "undefined" && navigator.onLine === false) ||
+        status === 401 ||
+        status === 403 ||
+        (typeof status === "number" && status >= 500)
+      ) {
         remaining.push(item);
       }
-      // Drop non-network errors (e.g. 400/409) so they don't block the queue
     }
   }
   saveQueue(remaining);

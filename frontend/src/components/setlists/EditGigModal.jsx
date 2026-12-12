@@ -34,10 +34,17 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
       setError("Please fill in Artist, Venue and Date.");
       return;
     }
+    const parsedPrice = ticketPrice.trim() === "" ? null : Number(ticketPrice);
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setError("Ticket price must be 0 or higher.");
+      return;
+    }
+    const initialPrice =
+      gig.ticket_price !== null && gig.ticket_price !== undefined ? Number(gig.ticket_price) : null;
     setIsSubmitting(true);
     setError("");
     try {
-      const updated = await updateConcert({
+      const payload = {
         token,
         concertId: gig.id,
         artistName: artistName.trim(),
@@ -50,9 +57,12 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
         festivalName: isFestival ? festivalName.trim() || null : null,
         isCoverBand,
         isSupportAct,
-        ticketPrice: ticketPrice.trim() === "" ? null : Number(ticketPrice),
         allowDuplicate,
-      });
+      };
+      if (parsedPrice !== initialPrice) {
+        payload.ticketPrice = parsedPrice;
+      }
+      const updated = await updateConcert(payload);
       setDuplicateInfo(null);
       onSaved(updated);
     } catch (err) {

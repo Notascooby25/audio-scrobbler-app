@@ -37,6 +37,7 @@ class Notification(Base):
     title = Column(String, nullable=False)
     message = Column(Text, nullable=False)
     type = Column(String, nullable=False, default="general")
+    link = Column(String, nullable=True)
     is_read = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=_utc_now)
 
@@ -167,11 +168,12 @@ class UserAccount(Base):
     id = Column(Integer, primary_key=True)
     display_name = Column(String, nullable=False)
     username = Column(String, nullable=False)
+    is_active = Column(Boolean, default=True)
 
 
 def generate_friend_digests() -> None:
     """Send weekly friend activity digest notifications to opted-in users."""
-    db_url = os.environ.get("DATABASE_URL")
+    db_url = os.environ.get("DATABASE_URL") or database_url
     if not db_url:
         return
     engine = create_engine(db_url)
@@ -180,12 +182,24 @@ def generate_friend_digests() -> None:
     try:
         now = _utc_now()
         cutoff = now - timedelta(days=7)
+        recent_cutoff = now - timedelta(days=6)
         opted_in = (
             db.query(UserPreferences)
             .filter(UserPreferences.friend_digest_enabled.is_(True))
             .all()
         )
         for pref in opted_in:
+            already_sent = (
+                db.query(Notification.id)
+                .filter(
+                    Notification.user_id == pref.user_id,
+                    Notification.type == "friend_digest",
+                    Notification.created_at >= recent_cutoff,
+                )
+                .first()
+            )
+            if already_sent:
+                continue
             follows = (
                 db.query(UserFollow.followed_id)
                 .filter(UserFollow.follower_id == pref.user_id)
@@ -196,7 +210,11 @@ def generate_friend_digests() -> None:
                 continue
             summaries: list[str] = []
             for fid in followed_ids[:5]:
-                friend = db.query(UserAccount).filter(UserAccount.id == fid).first()
+                friend = (
+                    db.query(UserAccount)
+                    .filter(UserAccount.id == fid, UserAccount.is_active.is_(True))
+                    .first()
+                )
                 if not friend:
                     continue
                 top_artist = (
@@ -224,12 +242,38 @@ def generate_friend_digests() -> None:
                 title=title,
                 message=body,
                 type="friend_digest",
+                link="/following",
                 is_read=False,
                 created_at=now,
             )
             db.add(notif)
             db.commit()
-    except Exception as exc:
-        logger.error("Friend digest generation failed: %s", exc)
+
+            if vapid_private_key:
+                subs = db.query(PushSubscription).filter(PushSubscription.user_id == pref.user_id).all()
+                for sub in subs:
+                    try:
+                        webpush(
+                            subscription_info={
+                                "endpoint": sub.endpoint,
+                                "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
+                            },
+                            data=json.dumps({
+                                "title": title,
+                                "body": body,
+                                "url": "/following",
+                            }),
+                            vapid_private_key=vapid_private_key,
+                            vapid_claims={"sub": vapid_subject},
+                        )
+                    except WebPushException as exc:
+                        logger.error("Failed to send friend digest webpush to user %s: %s", pref.user_id, exc)
+                        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+                        if status_code in EXPIRED_PUSH_STATUS_CODES:
+                            db.delete(sub)
+                            db.commit()
+    except Exception:
+        logger.exception("Friend digest generation failed")
     finally:
         db.close()
+        engine.dispose()

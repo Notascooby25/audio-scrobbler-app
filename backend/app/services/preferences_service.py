@@ -27,6 +27,7 @@ DEFAULTS = {
     "timestamp_mode": "relative",
     "jukebox_source": "spotify_saved",
     "jukebox_archive_limit": 100,
+    "friend_digest_enabled": False,
 }
 
 
@@ -51,6 +52,8 @@ def update(db: Session, user_id: int, changes: dict[str, object]) -> UserPrefere
             raise ValueError("Unsupported skin")
         if key == "match_album_sleeve" and not isinstance(value, bool):
             raise ValueError("match_album_sleeve must be a boolean")
+        if key == "friend_digest_enabled" and not isinstance(value, bool):
+            raise ValueError("friend_digest_enabled must be a boolean")
         if key == "accent_color" and value not in ACCENT_COLORS:
             raise ValueError("Unsupported accent colour")
         if key.endswith("_page_size") and value is not None and value not in PAGE_SIZES:

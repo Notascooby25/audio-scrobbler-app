@@ -145,10 +145,22 @@ export default function GigReportsSection({ token, userId }) {
       fetchGigDayOfWeek({ token, userId, year: selectedYear }),
       fetchGigMapPins({ token, userId, year: selectedYear }),
       fetchGigBadges({ token, userId, year: selectedYear }),
-      fetchGigCostsReport({ token, userId, year: selectedYear }).catch(() => null),
+      isOwnReport
+        ? fetchGigCostsReport({ token, userId, year: selectedYear }).catch(() => null)
+        : Promise.resolve(null),
     ])
       .then(
-        ([byPeriod, travel, artistsList, cadenceMat, songsList, dayCadence, pins, badgeList, costsData]) => {
+        ([
+          byPeriod,
+          travel,
+          artistsList,
+          cadenceMat,
+          songsList,
+          dayCadence,
+          pins,
+          badgeList,
+          costsData,
+        ]) => {
           setCosts(costsData);
           setPeriods(byPeriod);
           setTravelStats(travel);
@@ -170,6 +182,7 @@ export default function GigReportsSection({ token, userId }) {
             cadence: dayCadence || [],
             mapPins: pins || [],
             badges: badgeList || [],
+            costs: costsData,
           });
         }
       )
@@ -504,7 +517,7 @@ export default function GigReportsSection({ token, userId }) {
               />
             )}
 
-            <GigCostCard costs={costs} loading={surgeLoading} />
+            {isOwnReport && <GigCostCard costs={costs} loading={surgeLoading} />}
 
             {widgets.furthest && isOwnReport && furthest && (
               <div className="chart-panel">
@@ -816,13 +829,13 @@ export default function GigReportsSection({ token, userId }) {
           }
         >
           {venueDrilldown.loading ? (
-            <p className="reports-muted">Loading gigs…</p>
+            <p className="notice">Loading gigs…</p>
           ) : venueDrilldown.error ? (
             <p className="sfm-error" role="alert">
               {venueDrilldown.error}
             </p>
           ) : venueDrilldown.gigs.length === 0 ? (
-            <p className="reports-muted">No gigs found for this period.</p>
+            <p className="notice">No gigs found for this period.</p>
           ) : (
             <ul className="blocked-list" style={{ margin: 0 }}>
               {venueDrilldown.gigs.map((g) => (

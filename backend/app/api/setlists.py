@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..api.deps import get_current_user, resolve_viewable_user_id
@@ -1099,15 +1100,20 @@ def get_venue_gigs_for_report(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
+    today = utc_now().date()
+    today_dt = datetime(today.year, today.month, today.day)
+    normalized_venue = venue_name.strip().lower()
     query = db.query(AttendedConcert).filter(
         AttendedConcert.user_id == target_user_id,
-        AttendedConcert.venue_name == venue_name,
+        func.lower(func.trim(AttendedConcert.venue_name)) == normalized_venue,
+        AttendedConcert.event_date < today_dt,
     )
     if year is not None:
         start_dt = datetime(year, 1, 1)
         end_dt = datetime(year + 1, 1, 1)
         query = query.filter(AttendedConcert.event_date >= start_dt, AttendedConcert.event_date < end_dt)
     concerts = query.order_by(AttendedConcert.event_date.desc()).all()
+    is_own = target_user_id == current_user.id
     return {
         "venue_name": venue_name,
         "year": year,
@@ -1120,7 +1126,7 @@ def get_venue_gigs_for_report(
                 "is_festival": c.is_festival,
                 "festival_name": c.festival_name,
                 "song_count": c.song_count,
-                "ticket_price": c.ticket_price,
+                "ticket_price": c.ticket_price if is_own else None,
             }
             for c in concerts
         ],
@@ -1135,7 +1141,23 @@ def get_gig_costs_report(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     target_user_id = resolve_viewable_user_id(db, current_user, user_id)
-    query = db.query(AttendedConcert).filter(AttendedConcert.user_id == target_user_id)
+    if target_user_id != current_user.id:
+        return {
+            "year": year,
+            "total_spend": 0.0,
+            "priced_gigs_count": 0,
+            "total_gigs_count": 0,
+            "free_gigs_count": 0,
+            "average_cost": None,
+            "cost_per_song": None,
+            "most_expensive_gig": None,
+        }
+    today = utc_now().date()
+    today_dt = datetime(today.year, today.month, today.day)
+    query = db.query(AttendedConcert).filter(
+        AttendedConcert.user_id == target_user_id,
+        AttendedConcert.event_date < today_dt,
+    )
     if year is not None:
         start_dt = datetime(year, 1, 1)
         end_dt = datetime(year + 1, 1, 1)

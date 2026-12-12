@@ -97,6 +97,7 @@ export async function logManualConcert({
   festivalName = null,
   isCoverBand = false,
   isSupportAct = false,
+  ticketPrice = undefined,
   allowDuplicate = false,
 }) {
   const response = await fetch(`${API_BASE_URL}/setlists/manual`, {
@@ -117,6 +118,7 @@ export async function logManualConcert({
       festival_name: festivalName,
       is_cover_band: isCoverBand,
       is_support_act: isSupportAct,
+      ...(ticketPrice !== undefined ? { ticket_price: ticketPrice } : {}),
       allow_duplicate: allowDuplicate,
     }),
   });

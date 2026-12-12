@@ -9,9 +9,17 @@ vi.mock('../api', () => ({
   removeFollower: vi.fn(),
   searchUsers: vi.fn(),
   fetchLeaderboard: vi.fn(),
+  fetchFollowingCompatibility: vi.fn(),
 }))
 
-import { fetchFollowing, fetchFollowers, removeFollower, searchUsers, fetchLeaderboard } from '../api'
+import {
+  fetchFollowing,
+  fetchFollowers,
+  removeFollower,
+  searchUsers,
+  fetchLeaderboard,
+  fetchFollowingCompatibility,
+} from '../api'
 
 describe('FollowingPage', () => {
   afterEach(() => {
@@ -22,6 +30,7 @@ describe('FollowingPage', () => {
     localStorage.clear()
     vi.clearAllMocks()
     fetchFollowers.mockResolvedValue({ results: [] })
+    fetchFollowingCompatibility.mockResolvedValue({ results: [] })
   })
 
   const signIn = () =>
@@ -153,5 +162,32 @@ describe('FollowingPage', () => {
     await waitFor(() => expect(fetchLeaderboard).toHaveBeenCalled())
     expect(screen.getByText(/500 scrobbles/i)).toBeInTheDocument()
     expect(screen.getByText(/Viewer \(You\)/i)).toBeInTheDocument()
+  })
+
+  it('shows compatibility score badge and opens breakdown modal', async () => {
+    signIn()
+    fetchFollowing.mockResolvedValue({
+      results: [{ id: 2, username: 'music-fan', display_name: 'Music Fan' }],
+    })
+    searchUsers.mockResolvedValue({ results: [] })
+    fetchFollowingCompatibility.mockResolvedValue({
+      results: [
+        {
+          user_id: 2,
+          score: 72,
+          shared_artists: ['Doves', 'Elbow'],
+          try_next: ['Pulp'],
+        },
+      ],
+    })
+
+    render(<MemoryRouter><FollowingPage /></MemoryRouter>)
+
+    const matchButton = await screen.findByRole('button', { name: '72% match' })
+    fireEvent.click(matchButton)
+
+    expect(await screen.findByRole('dialog', { name: /72% taste match/i })).toBeInTheDocument()
+    expect(screen.getByText('Doves, Elbow')).toBeInTheDocument()
+    expect(screen.getByText('Pulp')).toBeInTheDocument()
   })
 })
