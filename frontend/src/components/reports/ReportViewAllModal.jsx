@@ -1,50 +1,14 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import PropTypes from "prop-types";
+import { useDialogAccessibility } from "../ModalDialog";
 
 export default function ReportViewAllModal({ isOpen, title, items, onClose }) {
   const titleId = useId();
   const dialogRef = useRef(null);
 
-  // Move focus into the dialog while it is open and give it back to whatever
-  // opened it (the View all button) when it closes.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    const opener = document.activeElement;
-    dialogRef.current?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose?.();
-        return;
-      }
-      if (event.key !== "Tab" || !dialogRef.current) return;
-
-      // Keep Tab inside the dialog: the close button and the scrollable list.
-      const stops = dialogRef.current.querySelectorAll('button, [tabindex="0"]');
-      const first = stops[0];
-      const last = stops[stops.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === dialogRef.current)) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  // Shared dialog behaviour: focus moves in on open and back to the opener
+  // (the View all button) on close, Tab stays inside, Escape closes.
+  useDialogAccessibility(dialogRef, { isOpen: Boolean(isOpen), onClose });
 
   if (!isOpen) return null;
 
