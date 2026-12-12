@@ -102,18 +102,18 @@ function SplitIcon() {
 function BbcSoundsIcon() {
   return (
     <svg viewBox="0 0 512 512" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <circle cx="256" cy="256" r="256" fill="var(--color-bbc, #FA6400)" />
+      <circle cx="256" cy="256" r="256" fill="var(--color-bbc)" />
       <g transform="translate(6, 0)">
         <path
-          fill="#ffffff"
+          fill="var(--color-on-accent)"
           d="M122,304H78c-0.552,0-1.052-0.224-1.414-0.586S76,302.552,76,302v-92c0-0.552,0.224-1.052,0.586-1.414 S77.448,208,78,208h44c0.552,0,1.052,0.224,1.414,0.586S124,209.448,124,210v92c0,0.552-0.224,1.052-0.586,1.414 S122.552,304,122,304z"
         />
         <path
-          fill="#ffffff"
+          fill="var(--color-on-accent)"
           d="M230,376h-80c-0.552,0-1.052-0.224-1.414-0.586S148,374.552,148,374V138c0-0.552,0.224-1.052,0.586-1.414 S149.448,136,150,136h80c0.552,0,1.052,0.224,1.414,0.586S232,137.448,232,138v236c0,0.552-0.224,1.052-0.586,1.414 S230.552,376,230,376z"
         />
         <path
-          fill="#ffffff"
+          fill="var(--color-on-accent)"
           d="M422,424H258c-0.552,0-1.052-0.224-1.414-0.586S256,422.552,256,422V90c0-0.552,0.224-1.052,0.586-1.414 S257.448,88,258,88h164c0.552,0,1.052,0.224,1.414,0.586S424,89.448,424,90v332c0,0.552-0.224,1.052-0.586,1.414 S422.552,424,422,424z"
         />
       </g>
@@ -149,10 +149,10 @@ function ImportIcon() {
 function GigIcon() {
   return (
     <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="12" fill="var(--color-gig, #8b5cf6)" />
+      <circle cx="12" cy="12" r="12" fill="var(--color-gig)" />
       {/* Live concert microphone icon */}
       <path
-        fill="var(--color-surface, #ffffff)"
+        fill="var(--color-surface)"
         d="M12 14c1.66 0 3-1.34 3-3V6c0-1.66-1.34-3-3-3S9 4.34 9 6v5c0 1.66 1.34 3 3 3zm-1-8c0-.55.45-1 1-1s1 .45 1 1v5c0 .55-.45 1-1 1s-1-.45-1-1V6zm5.3 5c0 2.25-1.81 4.1-4.3 4.1s-4.3-1.85-4.3-4.1H6.7c0 2.68 2.08 4.88 4.8 5.23V20h2v-3.77c2.72-.35 4.8-2.55 4.8-5.23h-1.3z"
       />
     </svg>
@@ -162,9 +162,9 @@ function GigIcon() {
 function FallbackGeometricIcon() {
   return (
     <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="12" fill="var(--color-source-fallback, #0d9488)" />
+      <circle cx="12" cy="12" r="12" fill="var(--color-source-fallback)" />
       {/* Geometric rhombus / diamond in center */}
-      <polygon points="12,6 18,12 12,18 6,12" fill="var(--color-surface, #ffffff)" />
+      <polygon points="12,6 18,12 12,18 6,12" fill="var(--color-surface)" />
     </svg>
   );
 }

@@ -15,7 +15,7 @@
   --tl-tile: #dde3e7;
   --color-danger: #b3261e;
   --color-success: #15803d;
-  --color-primary: var(--color-accent, #0066ff);
+  --color-primary: var(--color-accent);
   --color-focus: var(--color-primary);
   --color-on-accent: #ffffff;
 
@@ -53,7 +53,7 @@
   --tl-tile: #22323e;
   --color-danger: #f2b8b5;
   --color-success: #4ade80;
-  --color-primary: var(--color-accent, #0066ff);
+  --color-primary: var(--color-accent);
   --color-focus: var(--color-primary);
   --color-on-accent: #ffffff;
 
@@ -728,7 +728,7 @@
 
 [data-skin="timeline"] .jukebox-action-primary {
   background: var(--color-primary);
-  color: var(--color-on-accent, #ffffff);
+  color: var(--color-on-accent);
   border-radius: var(--radius-sm);
   font-family: var(--font-body);
   font-weight: 600;
@@ -1787,7 +1787,7 @@
 
 [data-skin="timeline"] .sfm-tabbar-actions button.sfm-link:first-child {
   background: var(--color-primary);
-  color: var(--color-on-accent, #ffffff);
+  color: var(--color-on-accent);
   border: none;
   border-radius: 8px;
   min-height: 40px;
@@ -2075,8 +2075,8 @@
 }
 
 [data-skin="timeline"] .sfm-gig-actions button.sfm-link.is-danger {
-  color: var(--color-danger, #b3261e);
-  border-color: var(--color-danger, #b3261e);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 /* Setlists and Sections in Gig Detail */
@@ -2299,8 +2299,8 @@
 }
 
 [data-skin="timeline"] .profile-button-row .profile-signout-button:hover {
-  color: var(--color-danger, #b3261e);
-  border-color: var(--color-danger, #b3261e);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 [data-skin="timeline"] .profile-track-card {
@@ -2729,18 +2729,18 @@
 }
 
 [data-skin="timeline"] .settings-danger-zone {
-  border-color: var(--color-danger, #b3261e);
+  border-color: var(--color-danger);
   background: var(--color-surface);
 }
 
 [data-skin="timeline"] .settings-tabs button.destructive {
-  color: var(--color-danger, #b3261e);
+  color: var(--color-danger);
 }
 
 [data-skin="timeline"] .settings-tabs button.destructive.active {
-  background: var(--color-danger, #b3261e);
+  background: var(--color-danger);
   color: var(--color-on-accent);
-  border-color: var(--color-danger, #b3261e);
+  border-color: var(--color-danger);
 }
 
 [data-skin="timeline"] .settings-form button.destructive {
@@ -2751,9 +2751,9 @@
   font-size: 13.5px;
   font-weight: 600;
   text-transform: none;
-  border: 1px solid var(--color-danger, #b3261e);
+  border: 1px solid var(--color-danger);
   background: transparent;
-  color: var(--color-danger, #b3261e);
+  color: var(--color-danger);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2761,7 +2761,7 @@
 }
 
 [data-skin="timeline"] .settings-form button.destructive:hover {
-  background: var(--color-danger, #b3261e);
+  background: var(--color-danger);
   color: var(--color-on-accent);
 }
 

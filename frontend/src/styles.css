@@ -38,6 +38,10 @@
   --space-gutter: 16px;
   --nav-height: 0px;
   --color-on-accent: #ffffff;
+  /* Text on the Spotify-green badge (dark on green in every theme) */
+  --color-on-spotify: #000000;
+  /* Dimmed layer behind pop-ups */
+  --color-scrim: rgba(0, 0, 0, 0.5);
   --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-text-muted: var(--color-muted);

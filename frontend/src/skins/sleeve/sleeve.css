@@ -2,6 +2,30 @@
 /* All rules scoped strictly under [data-skin="sleeve"] */
 
 [data-skin="sleeve"] {
+  /* Skin colour constants: literal values used by the rules below. */
+  --sl-c-0-0-0-0p28: rgba(0, 0, 0, 0.28);
+  --sl-c-0-0-0-0p4: rgba(0, 0, 0, 0.4);
+  --sl-c-211-47-47-0p18: rgba(211, 47, 47, 0.18);
+  --sl-c-217-119-6-0p18: rgba(217, 119, 6, 0.18);
+  --sl-c-239-68-68-0p35: rgba(239, 68, 68, 0.35);
+  --sl-c-245-158-11-0p4: rgba(245, 158, 11, 0.4);
+  --sl-c-248-113-113-0p1: rgba(248, 113, 113, 0.1);
+  --sl-c-248-113-113-0p3: rgba(248, 113, 113, 0.3);
+  --sl-c-248-113-113-0p4: rgba(248, 113, 113, 0.4);
+  --sl-c-255-255-255-0p04: rgba(255, 255, 255, 0.04);
+  --sl-c-255-255-255-0p08: rgba(255, 255, 255, 0.08);
+  --sl-c-255-255-255-0p2: rgba(255, 255, 255, 0.2);
+  --sl-c-255-255-255-0p22: rgba(255, 255, 255, 0.22);
+  --sl-c-255-255-255-0p25: rgba(255, 255, 255, 0.25);
+  --sl-c-255-255-255-0p3: rgba(255, 255, 255, 0.3);
+  --sl-c-255-255-255-0p35: rgba(255, 255, 255, 0.35);
+  --sl-c-255-255-255-0p85: rgba(255, 255, 255, 0.85);
+  --sl-c-255-255-255-0p88: rgba(255, 255, 255, 0.88);
+  --sl-c-255-255-255-0p9: rgba(255, 255, 255, 0.9);
+  --sl-c-ff4d6d: #ff4d6d;
+}
+
+[data-skin="sleeve"] {
   --sleeve: var(--color-primary);
   --sl-ground: color-mix(in srgb, var(--sleeve) 34%, #000000);
   --sl-card: color-mix(in srgb, var(--sleeve) 55%, #000000);
@@ -145,7 +169,7 @@
 [data-skin="sleeve"] .modal-cancel-button:hover:not(:disabled),
 [data-skin="sleeve"] .share-trigger-button:hover:not(:disabled),
 [data-skin="sleeve"] .settings-actions button[type="button"]:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--sl-c-255-255-255-0p08);
   border-color: var(--sl-text);
 }
 
@@ -392,7 +416,7 @@
 [data-skin="sleeve"] .jukebox-action-reroll:disabled {
   opacity: 0.45;
   color: var(--sl-muted);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: var(--sl-c-255-255-255-0p2);
 }
 
 [data-skin="sleeve"] .rediscover-tabs {
@@ -444,7 +468,7 @@
 [data-skin="sleeve"] .share-dialog-layout-toggle button:hover:not(.active):not(:disabled),
 [data-skin="sleeve"] .share-dialog-dim-toggle button:hover:not(.active):not(:disabled),
 [data-skin="sleeve"] .guide-pill:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--sl-c-255-255-255-0p08);
   color: var(--sl-text);
   border-color: var(--sl-text);
 }
@@ -520,8 +544,8 @@
 [data-skin="sleeve"] .sfm-warning,
 [data-skin="sleeve"] .notice-error,
 [data-skin="sleeve"] .import-summary-error {
-  background: rgba(211, 47, 47, 0.18);
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: var(--sl-c-211-47-47-0p18);
+  border: 1px solid var(--sl-c-248-113-113-0p4);
   color: var(--sl-text);
 }
 
@@ -533,16 +557,16 @@
 }
 
 [data-skin="sleeve"] .sfm-warning code {
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--sl-c-0-0-0-0p4);
   color: var(--sl-text);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--sl-c-255-255-255-0p2);
   border-radius: 4px;
   padding: 1px 4px;
 }
 
 [data-skin="sleeve"] .notice-warning {
-  background: rgba(217, 119, 6, 0.18);
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: var(--sl-c-217-119-6-0p18);
+  border: 1px solid var(--sl-c-245-158-11-0p4);
   color: var(--sl-text);
 }
 
@@ -1199,7 +1223,7 @@
   min-width: 2rem;
   padding: 0 7px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--sleeve) 40%, rgba(255, 255, 255, 0.22));
+  background: color-mix(in srgb, var(--sleeve) 40%, var(--sl-c-255-255-255-0p22));
   color: var(--sl-text);
   font-family: var(--font-body, "Hanken Grotesk", sans-serif);
   font-size: 11.5px;
@@ -1219,12 +1243,12 @@
 }
 
 [data-skin="sleeve"] .genre-bar {
-  background-color: color-mix(in srgb, var(--sleeve) 40%, rgba(255, 255, 255, 0.22));
+  background-color: color-mix(in srgb, var(--sleeve) 40%, var(--sl-c-255-255-255-0p22));
   border-radius: 4px;
 }
 
 [data-skin="sleeve"] .genre-row:hover .genre-bar {
-  background-color: color-mix(in srgb, var(--sleeve) 60%, rgba(255, 255, 255, 0.35));
+  background-color: color-mix(in srgb, var(--sleeve) 60%, var(--sl-c-255-255-255-0p35));
 }
 
 /* Library Grid View */
@@ -1917,7 +1941,7 @@
 
 [data-skin="sleeve"] .sfm-filter button.sfm-link:hover:not(.is-current) {
   color: var(--sl-text);
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--sl-c-255-255-255-0p3);
 }
 
 [data-skin="sleeve"] .sfm-filter button.sfm-link.is-current {
@@ -1976,7 +2000,7 @@
 }
 
 [data-skin="sleeve"] .sfm-gig:hover {
-  border-color: rgba(255, 255, 255, 0.25);
+  border-color: var(--sl-c-255-255-255-0p25);
   background: color-mix(in srgb, var(--sl-card) 92%, var(--sl-text));
 }
 
@@ -2120,7 +2144,7 @@
 }
 
 [data-skin="sleeve"] .sfm-row-main:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--sl-c-255-255-255-0p04);
 }
 
 [data-skin="sleeve"] .sfm-rank {
@@ -2151,7 +2175,7 @@
 
 /* Proportional bars matching Library & Reports */
 [data-skin="sleeve"] .sfm-bar {
-  background: color-mix(in srgb, var(--sleeve) 40%, rgba(255, 255, 255, 0.22));
+  background: color-mix(in srgb, var(--sleeve) 40%, var(--sl-c-255-255-255-0p22));
   border-radius: 4px;
   color: var(--sl-text);
   font-family: var(--font-body, "Hanken Grotesk", sans-serif);
@@ -2224,9 +2248,9 @@
 }
 
 [data-skin="sleeve"] .sfm-gig-header .sfm-date-block {
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--sl-c-0-0-0-0p28);
   color: var(--sl-text);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--sl-c-255-255-255-0p2);
   border-radius: 8px;
   width: 5.5rem;
   padding: 10px 8px;
@@ -2261,7 +2285,7 @@
   font-family: var(--font-body, "Hanken Grotesk", sans-serif);
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--sl-c-255-255-255-0p85);
   line-height: 1;
 }
 
@@ -2326,18 +2350,18 @@
 
 [data-skin="sleeve"] .sfm-gig-actions button.sfm-link:hover,
 [data-skin="sleeve"] .sfm-gig-actions a.sfm-link:hover {
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: var(--sl-c-255-255-255-0p35);
   background: color-mix(in srgb, var(--sl-card) 90%, var(--sl-text));
 }
 
 [data-skin="sleeve"] .sfm-gig-actions button.sfm-link.is-danger {
   color: var(--color-danger);
-  border-color: rgba(248, 113, 113, 0.3);
+  border-color: var(--sl-c-248-113-113-0p3);
 }
 
 [data-skin="sleeve"] .sfm-gig-actions button.sfm-link.is-danger:hover {
   border-color: var(--color-danger);
-  background: rgba(248, 113, 113, 0.1);
+  background: var(--sl-c-248-113-113-0p1);
 }
 
 /* Columns and Card Sections */
@@ -2594,7 +2618,7 @@
 }
 
 [data-skin="sleeve"] .profile-button-row .profile-settings-button:hover {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--sl-c-255-255-255-0p3);
 }
 
 [data-skin="sleeve"] .profile-button-row .profile-signout-button {
@@ -2605,7 +2629,7 @@
 
 [data-skin="sleeve"] .profile-button-row .profile-signout-button:hover {
   color: var(--color-danger);
-  border-color: rgba(248, 113, 113, 0.4);
+  border-color: var(--sl-c-248-113-113-0p4);
 }
 
 /* Track Cards (Now Playing & Last Scrobbled) */
@@ -2731,7 +2755,7 @@
 
 [data-skin="sleeve"] .profile-actions a:hover,
 [data-skin="sleeve"] .profile-actions button:hover {
-  border-color: rgba(255, 255, 255, 0.25);
+  border-color: var(--sl-c-255-255-255-0p25);
   background: color-mix(in srgb, var(--sl-card) 92%, var(--sl-text));
 }
 
@@ -2767,7 +2791,7 @@
 }
 
 [data-skin="sleeve"] .blocked-list li:hover {
-  border-color: rgba(255, 255, 255, 0.25);
+  border-color: var(--sl-c-255-255-255-0p25);
   background: color-mix(in srgb, var(--sl-card) 92%, var(--sl-text));
 }
 
@@ -2813,7 +2837,7 @@
 }
 
 [data-skin="sleeve"] .blocked-list li .settings-link:hover {
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: var(--sl-c-255-255-255-0p35);
   background: color-mix(in srgb, var(--sl-card) 90%, var(--sl-text));
 }
 
@@ -2908,7 +2932,7 @@
 }
 
 [data-skin="sleeve"] .connect-source-card button.secondary:hover {
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: var(--sl-c-255-255-255-0p35);
 }
 
 /* Import Progress Bar */
@@ -3000,7 +3024,7 @@
 }
 
 [data-skin="sleeve"] .settings-accent-select-dot {
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--sl-c-255-255-255-0p25);
 }
 
 [data-skin="sleeve"] .settings-form button:not(.destructive):not([role="tab"]) {
@@ -3027,13 +3051,13 @@
 }
 
 [data-skin="sleeve"] .settings-form button:not(.destructive):not([role="tab"]):hover {
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: var(--sl-c-255-255-255-0p35);
   background: color-mix(in srgb, var(--sl-card) 90%, var(--sl-text));
 }
 
 /* Danger Zone */
 [data-skin="sleeve"] .settings-danger-zone {
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: var(--sl-c-239-68-68-0p35);
   background: color-mix(in srgb, var(--sl-card) 92%, var(--color-danger));
 }
 
@@ -3130,7 +3154,7 @@
   font-family: var(--font-body, "Hanken Grotesk", sans-serif);
   font-size: 14px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--sl-c-255-255-255-0p88);
   margin: 0 0 10px 0;
 }
 
@@ -3216,7 +3240,7 @@
   font-family: var(--font-body, "Hanken Grotesk", sans-serif);
   font-size: 14px;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--sl-c-255-255-255-0p9);
 }
 
 /* ==========================================================================
@@ -3271,7 +3295,7 @@
     left: 0;
     width: var(--rank-pct, 0%);
     height: 2px;
-    background: var(--sl-accent, #ff4d6d);
+    background: var(--sl-accent, var(--sl-c-ff4d6d));
     border-radius: 1px;
     pointer-events: none;
   }
