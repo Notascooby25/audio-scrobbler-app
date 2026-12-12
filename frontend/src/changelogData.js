@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    version: "0.62.1",
+    date: "2026-12-12",
+    changes: [
+      "Theming consistency: moved remaining hard-coded colours in Scope Creep tools, Settings, Source badges, the UK gig map, and Blocked items onto shared theme tokens so they follow your accent colour and dark mode.",
+      "Touch responsiveness: added touch-action handling on the calendar picker, date range popover, and UK gig map to remove double-tap zoom delays on mobile.",
+      "Accessibility guard: added an automated test ensuring every modal dialog uses the shared accessible ModalDialog component.",
+    ],
+  },
+  {
     version: "0.62.0",
     date: "2026-12-10",
     changes: [
