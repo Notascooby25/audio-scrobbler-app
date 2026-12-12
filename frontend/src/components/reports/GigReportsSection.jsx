@@ -821,13 +821,27 @@ export default function GigReportsSection({ token, userId }) {
         <ModalDialog
           isOpen
           onClose={() => setVenueDrilldown(null)}
-          title={venueDrilldown.venueName}
-          description={
-            selectedYear === "all"
-              ? "Gigs you attended at this venue"
-              : `Gigs you attended at this venue in ${selectedYear}`
-          }
+          ariaLabelledBy="venue-drilldown-title"
+          dialogClassName="modal-dialog sfm-modal"
         >
+          <div className="sfm-modal-head">
+            <div>
+              <h3 id="venue-drilldown-title">{venueDrilldown.venueName}</h3>
+              <p>
+                {selectedYear === "all"
+                  ? "Gigs you attended at this venue"
+                  : `Gigs you attended at this venue in ${selectedYear}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="sfm-close"
+              onClick={() => setVenueDrilldown(null)}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
           {venueDrilldown.loading ? (
             <p className="notice">Loading gigs…</p>
           ) : venueDrilldown.error ? (

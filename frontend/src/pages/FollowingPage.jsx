@@ -291,10 +291,26 @@ export default function FollowingPage() {
         <ModalDialog
           isOpen
           onClose={() => setSelectedMatch(null)}
-          title={`${selectedMatch.user.display_name} · ${selectedMatch.score}% taste match`}
-          description="Based on your top 50 artists over the last 90 days."
+          ariaLabelledBy="taste-match-modal-title"
+          dialogClassName="modal-dialog sfm-modal"
         >
-          <div style={{ display: "grid", gap: "1rem" }}>
+          <div className="sfm-modal-head">
+            <div>
+              <h3 id="taste-match-modal-title">
+                {selectedMatch.user.display_name} · {selectedMatch.score}% taste match
+              </h3>
+              <p>Based on your top 50 artists over the last 90 days.</p>
+            </div>
+            <button
+              type="button"
+              className="sfm-close"
+              onClick={() => setSelectedMatch(null)}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
+          <div style={{ display: "grid", gap: "1rem", marginTop: "0.75rem" }}>
             <div>
               <strong>Artists you both love</strong>
               {selectedMatch.shared_artists?.length ? (
