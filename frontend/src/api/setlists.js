@@ -644,7 +644,10 @@ export async function fetchVenueGigsForReport({ token, venueName, year, userId }
   const params = new URLSearchParams({ venue_name: venueName });
   if (year && year !== "all") params.set("year", String(year));
   if (userId) params.set("user_id", String(userId));
-  return requestJson(`/setlists/reports/venue-gigs?${params.toString()}`, { token });
+  const response = await fetch(`${API_BASE_URL}/setlists/reports/venue-gigs?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
 }
 
 export async function fetchGigCostsReport({ token, year, userId }) {
@@ -652,5 +655,8 @@ export async function fetchGigCostsReport({ token, year, userId }) {
   if (year && year !== "all") params.set("year", String(year));
   if (userId) params.set("user_id", String(userId));
   const qs = params.toString();
-  return requestJson(`/setlists/reports/costs${qs ? `?${qs}` : ""}`, { token });
+  const response = await fetch(`${API_BASE_URL}/setlists/reports/costs${qs ? `?${qs}` : ""}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
 }

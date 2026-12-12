@@ -870,5 +870,8 @@ export async function dismissRoughTradePendingPlay({ token, albumId = null }) {
 
 
 export async function fetchFollowingCompatibility({ token }) {
-  return requestJson("/users/following/compatibility", { token });
+  const response = await fetch(`${API_BASE_URL}/users/following/compatibility`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
 }
