@@ -484,7 +484,7 @@ export default function ScopeCreepTools() {
 
           {/* Add / Search show drawer */}
           {showAddShow && (
-            <div style={{ padding: '1rem', marginBottom: '1.25rem', backgroundColor: 'var(--color-surface-hover, rgba(255,255,255,0.03))', borderRadius: '6px', border: '1px solid var(--color-border)', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+            <div style={{ padding: '1rem', marginBottom: '1.25rem', backgroundColor: 'var(--color-surface-hover)', borderRadius: '6px', border: '1px solid var(--color-border)', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
               <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem' }}>Search BBC Shows</h4>
               <form onSubmit={handleSearchShows} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
                 <input
@@ -518,7 +518,7 @@ export default function ScopeCreepTools() {
                         justifyContent: 'space-between',
                         gap: '0.75rem',
                         padding: '0.4rem 0.5rem',
-                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        borderBottom: '1px solid var(--color-border-subtle)',
                         maxWidth: '100%',
                         boxSizing: 'border-box',
                       }}
@@ -544,7 +544,7 @@ export default function ScopeCreepTools() {
                       </div>
                       <div style={{ flexShrink: 0 }}>
                         {res.is_followed ? (
-                          <span style={{ fontSize: '0.8rem', color: 'var(--color-primary, #0066ff)', fontWeight: 500 }}>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--color-primary)', fontWeight: 500 }}>
                             Followed
                           </span>
                         ) : (
@@ -618,7 +618,7 @@ export default function ScopeCreepTools() {
                       padding: '0.35rem 0.5rem',
                       borderRadius: '6px',
                       border: isActive
-                        ? '0.5px solid var(--color-primary, #0066ff)'
+                        ? '0.5px solid var(--color-primary)'
                         : '0.5px solid var(--color-border)',
                       backgroundColor: isActive
                         ? 'var(--color-accent-soft)'
@@ -668,8 +668,8 @@ export default function ScopeCreepTools() {
                       aria-label={`Unfollow ${s.title}`}
                       style={{
                         background: 'transparent',
-                        border: '0.5px solid var(--color-danger, #d32f2f)',
-                        color: 'var(--color-danger, #d32f2f)',
+                        border: '0.5px solid var(--color-danger)',
+                        color: 'var(--color-danger)',
                         fontSize: '0.75rem',
                         padding: '0.2rem 0.5rem',
                         flexShrink: 0,
@@ -769,14 +769,14 @@ export default function ScopeCreepTools() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem', borderBottom: '0.5px solid var(--color-border)', paddingBottom: '0.75rem' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.15rem' }}>{showData.title}</h3>
-                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--color-muted, #888)' }}>
+                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
                     {showData.tracks.length} tracks found ({selectedSegments.size} selected)
                   </p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {showData.brand_info && (
                     showData.brand_info.is_followed ? (
-                      <span style={{ fontSize: '0.8rem', color: 'var(--color-primary, #0066ff)', fontWeight: 500 }}>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--color-primary)', fontWeight: 500 }}>
                         ✓ Following Show
                       </span>
                     ) : (
@@ -830,9 +830,9 @@ export default function ScopeCreepTools() {
                         alignItems: 'center',
                         gap: '0.75rem',
                         padding: '0.5rem',
-                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        borderBottom: '1px solid var(--color-border-subtle)',
                         cursor: 'pointer',
-                        backgroundColor: isSelected ? 'rgba(29, 185, 84, 0.05)' : 'transparent',
+                        backgroundColor: isSelected ? 'color-mix(in srgb, var(--color-spotify) 5%, transparent)' : 'transparent',
                       }}
                     >
                       <input
@@ -856,12 +856,12 @@ export default function ScopeCreepTools() {
                             width: 40,
                             height: 40,
                             borderRadius: '4px',
-                            backgroundColor: 'rgba(255,255,255,0.1)',
+                            backgroundColor: 'var(--color-surface-hover)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             fontSize: '0.7rem',
-                            color: 'var(--color-muted, #888)',
+                            color: 'var(--color-muted)',
                             flexShrink: 0,
                           }}
                         >
@@ -872,18 +872,18 @@ export default function ScopeCreepTools() {
                         <div style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <span>{track.artist}</span> - <span>{track.title}</span>
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--color-muted, #888)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>
                           {formatOffset(track.offset_seconds)}
                           {track.duration_seconds ? ` (${formatOffset(track.duration_seconds)})` : ''}
                         </div>
                       </div>
                       <div>
                         {track.spotify_uri ? (
-                          <span className="badge badge-success" style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', backgroundColor: 'var(--color-spotify)', color: '#000', borderRadius: '3px', fontWeight: 'bold' }}>
+                          <span className="badge badge-success" style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', backgroundColor: 'var(--color-spotify)', color: 'var(--color-on-spotify)', borderRadius: '3px', fontWeight: 'bold' }}>
                             Spotify Match
                           </span>
                         ) : (
-                          <span className="badge badge-secondary" style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', backgroundColor: '#444', color: '#ccc', borderRadius: '3px' }}>
+                          <span className="badge badge-secondary" style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', backgroundColor: 'var(--color-surface-hover)', color: 'var(--color-muted)', borderRadius: '3px' }}>
                             No Match
                           </span>
                         )}
@@ -910,7 +910,7 @@ export default function ScopeCreepTools() {
               </div>
 
               {/* Spotify Playlist Destination Selection */}
-              <div style={{ marginBottom: '1.5rem', padding: '1rem', border: '0.5px solid var(--color-border)', borderRadius: '4px', backgroundColor: 'var(--color-surface, rgba(255,255,255,0.02))' }}>
+              <div style={{ marginBottom: '1.5rem', padding: '1rem', border: '0.5px solid var(--color-border)', borderRadius: '4px', backgroundColor: 'var(--color-surface)' }}>
                 <label className="form-label" style={{ fontWeight: 'bold', marginBottom: '0.5rem', display: 'block' }}>
                   Spotify Playlist Destination
                 </label>
@@ -956,7 +956,7 @@ export default function ScopeCreepTools() {
                 ) : (
                   <div>
                     {loadingPlaylists && (
-                      <p style={{ fontSize: '0.85rem', color: 'var(--color-muted, #888)', margin: '0.5rem 0' }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', margin: '0.5rem 0' }}>
                         Loading your Spotify playlists...
                       </p>
                     )}
@@ -964,7 +964,7 @@ export default function ScopeCreepTools() {
                     {!loadingPlaylists && (
                       <>
                         {needsPlaylistsScope && (
-                          <div style={{ marginBottom: '1rem', padding: '0.75rem', backgroundColor: 'rgba(255, 193, 7, 0.1)', border: '1px solid rgba(255, 193, 7, 0.4)', borderRadius: '4px' }}>
+                          <div style={{ marginBottom: '1rem', padding: '0.75rem', backgroundColor: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', borderRadius: '4px' }}>
                             <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem' }}>
                               Spotify requires additional permissions to list your existing playlists. Click below to authorize:
                             </p>
@@ -1053,7 +1053,7 @@ export default function ScopeCreepTools() {
                             />
                             {recentPlaylists.length > 0 && (!userPlaylists || userPlaylists.length === 0) && (
                               <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '0.8rem', color: 'var(--color-muted, #888)' }}>Recent:</span>
+                                <span style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>Recent:</span>
                                 {recentPlaylists.map((rec) => (
                                   <button
                                     key={rec.id}

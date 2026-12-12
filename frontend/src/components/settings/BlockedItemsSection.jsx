@@ -92,7 +92,7 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
             borderRadius: "6px",
             border: "1px solid var(--color-border)",
             background: expanded ? "var(--color-primary)" : "var(--color-surface)",
-            color: expanded ? "var(--color-on-accent, #FFFFFF)" : "var(--color-ink)",
+            color: expanded ? "var(--color-on-accent)" : "var(--color-ink)",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -154,8 +154,8 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
                     type="button"
                     onClick={handlePromptBatch}
                     style={{
-                      background: "var(--color-danger, #E11D48)",
-                      color: "var(--color-on-accent, #FFFFFF)",
+                      background: "var(--color-danger)",
+                      color: "var(--color-on-accent)",
                       border: "none",
                       borderRadius: "6px",
                       padding: "6px 12px",
@@ -280,7 +280,7 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
+            backgroundColor: "var(--color-scrim)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -343,7 +343,7 @@ export default function BlockedItemsSection({ blocks = [], error = "", onUnblock
                 style={{
                   background: "var(--color-primary)",
                   border: "none",
-                  color: "var(--color-on-accent, #FFFFFF)",
+                  color: "var(--color-on-accent)",
                   padding: "8px 14px",
                   borderRadius: "6px",
                   fontSize: "12px",

@@ -328,11 +328,10 @@ export default function GigOdysseyMap({
           {/* Map Landmass Silhouette */}
           <path
             d={viewMode === "uk" ? UK_MAP_PATH : WORLD_MAP_PATH}
-            fill="var(--color-surface, #ffffff)"
+            fill="var(--color-surface)"
             stroke="var(--color-border)"
             strokeWidth={viewMode === "uk" ? "0.35" : "0.5"}
             style={{
-              filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.06))",
               opacity: 0.95,
             }}
           />
@@ -358,11 +357,11 @@ export default function GigOdysseyMap({
 
           {/* Home Beacon Marker */}
           <g transform={`translate(${homeX}, ${homeY})`} style={{ cursor: "default" }}>
-            <circle r="2.2" fill="var(--color-success, #15803d)" opacity="0.3" />
+            <circle r="2.2" fill="var(--color-success)" opacity="0.3" />
             <circle
               r="1.4"
-              fill="var(--color-success, #15803d)"
-              stroke="var(--color-surface, #ffffff)"
+              fill="var(--color-success)"
+              stroke="var(--color-surface)"
               strokeWidth="0.4"
             />
             <title>{`Home: ${homeCity || "Configured"}`}</title>
@@ -388,14 +387,14 @@ export default function GigOdysseyMap({
                 <circle
                   r={r}
                   fill={isSelected ? "var(--color-ink)" : "var(--color-primary)"}
-                  stroke="var(--color-surface, #ffffff)"
+                  stroke="var(--color-surface)"
                   strokeWidth="0.3"
                 />
                 {pin.gig_count > 1 && (
                   <text
                     textAnchor="middle"
                     dy="0.4"
-                    fill="var(--color-on-accent, #ffffff)"
+                    fill="var(--color-on-accent)"
                     fontSize="1.1"
                     fontWeight="700"
                     pointerEvents="none"
@@ -422,7 +421,6 @@ export default function GigOdysseyMap({
               borderRadius: "var(--radius-sm)",
               padding: "10px 14px",
               zIndex: 20,
-              boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
@@ -440,8 +438,8 @@ export default function GigOdysseyMap({
                     fontWeight: 700,
                     textTransform: "uppercase",
                     letterSpacing: "0.04em",
-                    background: "var(--color-primary-subtle, #e0f2fe)",
-                    color: "var(--color-primary, #0369a1)",
+                    background: "var(--color-primary-subtle)",
+                    color: "var(--color-primary)",
                     padding: "2px 6px",
                     borderRadius: "var(--radius-pill)",
                   }}

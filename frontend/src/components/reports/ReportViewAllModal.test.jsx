@@ -70,7 +70,9 @@ describe("ReportViewAllModal", () => {
     const opener = screen.getByRole("button", { name: "Open list" });
     opener.focus();
     fireEvent.click(opener);
-    expect(screen.getByRole("dialog")).toHaveFocus();
+    // Shared dialog behaviour: focus lands on the first control inside.
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement);
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

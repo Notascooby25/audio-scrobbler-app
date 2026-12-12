@@ -38,6 +38,10 @@
   --space-gutter: 16px;
   --nav-height: 0px;
   --color-on-accent: #ffffff;
+  /* Text on the Spotify-green badge (dark on green in every theme) */
+  --color-on-spotify: #000000;
+  /* Dimmed layer behind pop-ups */
+  --color-scrim: rgba(0, 0, 0, 0.5);
   --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-text-muted: var(--color-muted);
@@ -9157,4 +9161,13 @@ button.sfm-row-remove:hover:not(:disabled) {
   border-radius: 6px;
   font-weight: 600;
   font-size: 13px;
+}
+
+/* ─── Touch handling on tap-heavy surfaces ───────────────────────────────── */
+/* Removes the double-tap-to-zoom delay on rapid taps (calendar days, map
+   controls) while keeping normal scrolling and pinch zoom. */
+.calendar-picker,
+.date-range-popover,
+.gig-odyssey-panel {
+  touch-action: manipulation;
 }
