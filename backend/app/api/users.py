@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..api.deps import get_current_user
 from ..datetime_utils import utc_now
 from ..db import get_db
-from ..models import ArtworkCache, Notification, RealtimePlaybackState, Scrobble, User
+from ..models import ArtworkCache, Notification, RealtimePlaybackState, ListeningEvent, User
 from ..queries.analytics_queries import DATE_RANGE_PRESETS, resolve_date_range
 from ..schemas.users import (
     FollowActionResponse, FollowersListResponse, FollowingListResponse, UserProfileResponse,
@@ -293,7 +293,7 @@ def _notify_scrobbles_shared(db: Session, sharer: User, recipient_id: int, count
         )
     )
     db.commit()
-    queue_push(recipient_id, "Scrobbles shared with you", message, link)
+    queue_push(recipient_id, "ListeningEvents shared with you", message, link)
 
 
 @router.get("/following/compatibility")
@@ -309,10 +309,10 @@ def get_following_compatibility(
 
     def _top_artists(uid: int) -> dict[str, int]:
         rows = (
-            db.query(Scrobble.artist_name, func.count(Scrobble.id).label("plays"))
-            .filter(Scrobble.user_id == uid, Scrobble.played_at >= cutoff, Scrobble.artist_name.isnot(None))
-            .group_by(Scrobble.artist_name)
-            .order_by(func.count(Scrobble.id).desc())
+            db.query(ListeningEvent.artist_name, func.count(ListeningEvent.id).label("plays"))
+            .filter(ListeningEvent.user_id == uid, ListeningEvent.played_at >= cutoff, ListeningEvent.artist_name.isnot(None))
+            .group_by(ListeningEvent.artist_name)
+            .order_by(func.count(ListeningEvent.id).desc())
             .limit(50)
             .all()
         )
