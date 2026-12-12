@@ -1,5 +1,5 @@
 import InfoHint from "../InfoHint";
-export default function VenueRoyaltyList({ venues = [] }) {
+export default function VenueRoyaltyList({ venues = [], onSelectVenue }) {
   if (!venues || venues.length === 0) {
     return (
       <div className="chart-panel">
@@ -62,9 +62,32 @@ export default function VenueRoyaltyList({ venues = [] }) {
                 {idx + 1}
               </span>
               <div>
-                <strong style={{ color: "var(--color-ink)", fontSize: "14px" }}>
-                  {v.venue_name}
-                </strong>
+                {onSelectVenue ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectVenue(v.venue_name)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      margin: 0,
+                      textAlign: "left",
+                      textTransform: "none",
+                      cursor: "pointer",
+                      color: "var(--color-ink)",
+                      fontSize: "14px",
+                      fontWeight: 700,
+                      textDecoration: "underline",
+                      textUnderlineOffset: "2px",
+                    }}
+                  >
+                    {v.venue_name}
+                  </button>
+                ) : (
+                  <strong style={{ color: "var(--color-ink)", fontSize: "14px" }}>
+                    {v.venue_name}
+                  </strong>
+                )}
                 <small style={{ display: "block", color: "var(--color-muted)", fontSize: "11px" }}>
                   {v.city}, {v.country} · {v.distinct_artists} distinct artist
                   {v.distinct_artists === 1 ? "" : "s"}

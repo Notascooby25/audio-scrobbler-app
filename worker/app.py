@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from file_import import process_import_directory
 from musicbrainz import MusicBrainzClient
-from recaps import generate_recaps
+from recaps import generate_friend_digests, generate_recaps
 from spotify_ingestion import (
     CheckpointRecord,
     InvalidToken,
@@ -699,6 +699,15 @@ def start_scheduler() -> None:
     # Schedule Recaps Generation daily at 8:00 AM UTC
     try:
         scheduler.add_job(generate_recaps, "cron", hour=8, minute=0, id="recaps-generation", replace_existing=True)
+        scheduler.add_job(
+            generate_friend_digests,
+            "cron",
+            day_of_week="sun",
+            hour=18,
+            minute=0,
+            id="friend-digest-generation",
+            replace_existing=True,
+        )
     except Exception as e:
         logger.error(f"Failed to schedule recaps: {e}")
 

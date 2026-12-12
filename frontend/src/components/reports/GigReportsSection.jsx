@@ -6,6 +6,7 @@ import {
   fetchGigBadges,
   fetchGigBump,
   fetchGigCadenceMatrix,
+  fetchGigCostsReport,
   fetchGigDayOfWeek,
   fetchGigMapPins,
   fetchGigsByPeriod,
@@ -13,17 +14,20 @@ import {
   fetchGigTravelAndVenues,
   fetchLiveGap,
   fetchSongsHeardLeaderboard,
+  fetchVenueGigsForReport,
 } from "../../api/setlists";
 import BarTrendChart from "../charts/BarTrendChart";
 import FurthestVenues from "./FurthestVenues";
 import GigBadgesCatalog from "./GigBadgesCatalog";
 import GigCadenceHeatmap from "./GigCadenceHeatmap";
+import GigCostCard from "./GigCostCard";
 import GigDayOfWeekChart from "./GigDayOfWeekChart";
 import GigHeroStatsBar from "./GigHeroStatsBar";
 import LiveArtistsSeenList from "./LiveArtistsSeenList";
 import SetlistReplayHighlights from "./SetlistReplayHighlights";
 import VenueRoyaltyList from "./VenueRoyaltyList";
 import InfoHint from "../InfoHint";
+import ModalDialog from "../ModalDialog";
 import GigShareDialog from "./GigShareDialog";
 
 const GigOdysseyMap = lazy(() => import("./GigOdysseyMap"));
@@ -92,6 +96,8 @@ export default function GigReportsSection({ token, userId }) {
   const [surge, setSurge] = useState(() => cached?.surge || []);
   const [cadence, setCadence] = useState(() => cached?.cadence || []);
   const [mapPins, setMapPins] = useState(() => cached?.mapPins || []);
+  const [costs, setCosts] = useState(() => cached?.costs || null);
+  const [venueDrilldown, setVenueDrilldown] = useState(null);
 
   const [surgeLoading, setSurgeLoading] = useState(() => !cached?.bump);
 
@@ -139,9 +145,11 @@ export default function GigReportsSection({ token, userId }) {
       fetchGigDayOfWeek({ token, userId, year: selectedYear }),
       fetchGigMapPins({ token, userId, year: selectedYear }),
       fetchGigBadges({ token, userId, year: selectedYear }),
+      fetchGigCostsReport({ token, userId, year: selectedYear }).catch(() => null),
     ])
       .then(
-        ([byPeriod, travel, artistsList, cadenceMat, songsList, dayCadence, pins, badgeList]) => {
+        ([byPeriod, travel, artistsList, cadenceMat, songsList, dayCadence, pins, badgeList, costsData]) => {
+          setCosts(costsData);
           setPeriods(byPeriod);
           setTravelStats(travel);
           setLiveArtists(artistsList || []);
@@ -467,8 +475,36 @@ export default function GigReportsSection({ token, userId }) {
             )}
 
             {widgets.venues && travelStats?.venue_royalty?.length > 0 && (
-              <VenueRoyaltyList venues={travelStats.venue_royalty} />
+              <VenueRoyaltyList
+                venues={travelStats.venue_royalty}
+                onSelectVenue={async (venueName) => {
+                  setVenueDrilldown({ venueName, gigs: [], loading: true, error: "" });
+                  try {
+                    const data = await fetchVenueGigsForReport({
+                      token,
+                      venueName,
+                      year: selectedYear,
+                      userId,
+                    });
+                    setVenueDrilldown({
+                      venueName,
+                      gigs: data.gigs || [],
+                      loading: false,
+                      error: "",
+                    });
+                  } catch (err) {
+                    setVenueDrilldown({
+                      venueName,
+                      gigs: [],
+                      loading: false,
+                      error: err?.message || "Couldn't load gigs for this venue.",
+                    });
+                  }
+                }}
+              />
             )}
+
+            <GigCostCard costs={costs} loading={surgeLoading} />
 
             {widgets.furthest && isOwnReport && furthest && (
               <div className="chart-panel">
@@ -767,6 +803,49 @@ export default function GigReportsSection({ token, userId }) {
         liveArtists={liveArtists}
         surge={surge}
       />
+
+      {venueDrilldown && (
+        <ModalDialog
+          isOpen
+          onClose={() => setVenueDrilldown(null)}
+          title={venueDrilldown.venueName}
+          description={
+            selectedYear === "all"
+              ? "Gigs you attended at this venue"
+              : `Gigs you attended at this venue in ${selectedYear}`
+          }
+        >
+          {venueDrilldown.loading ? (
+            <p className="reports-muted">Loading gigs…</p>
+          ) : venueDrilldown.error ? (
+            <p className="sfm-error" role="alert">
+              {venueDrilldown.error}
+            </p>
+          ) : venueDrilldown.gigs.length === 0 ? (
+            <p className="reports-muted">No gigs found for this period.</p>
+          ) : (
+            <ul className="blocked-list" style={{ margin: 0 }}>
+              {venueDrilldown.gigs.map((g) => (
+                <li key={g.id}>
+                  <span className="blocked-copy">
+                    <strong>{g.artist_name}</strong>
+                    <small>
+                      {g.event_date}
+                      {g.tour_name ? ` · ${g.tour_name}` : ""}
+                      {g.ticket_price !== null && g.ticket_price !== undefined
+                        ? ` · £${Number(g.ticket_price).toFixed(2)}`
+                        : ""}
+                    </small>
+                  </span>
+                  <Link className="settings-link" to={`/gigs/${g.id}`}>
+                    View gig
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ModalDialog>
+      )}
     </div>
   );
 }

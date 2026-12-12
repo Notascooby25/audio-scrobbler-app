@@ -867,3 +867,8 @@ export async function dismissRoughTradePendingPlay({ token, albumId = null }) {
   });
   return parseResponse(response);
 }
+
+
+export async function fetchFollowingCompatibility({ token }) {
+  return requestJson("/users/following/compatibility", { token });
+}

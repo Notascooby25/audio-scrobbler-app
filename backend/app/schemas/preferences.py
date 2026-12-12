@@ -50,6 +50,7 @@ class UserPreferencesResponse(BaseModel):
     jukebox_archive_limit: int = 100
     notify_recaps: bool = True
     notify_milestones: bool = True
+    friend_digest_enabled: bool = False
     notify_system: bool = False
     recap_frequency: str = "weekly"
     local_gig_radius_miles: int | None = 10
@@ -123,5 +124,6 @@ class UserPreferencesUpdate(BaseModel):
     timestamp_mode: str | None = None
     notify_recaps: bool | None = None
     notify_milestones: bool | None = None
+    friend_digest_enabled: bool | None = None
     notify_system: bool | None = None
     recap_frequency: str | None = None

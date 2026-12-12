@@ -219,6 +219,10 @@ def log_manual_concert(
             is_cover_band=payload.is_cover_band,
             is_support_act=payload.is_support_act,
         )
+        if payload.ticket_price is not None:
+            concert.ticket_price = round(payload.ticket_price, 2)
+            db.commit()
+            db.refresh(concert)
         return AttendedConcertResponse.model_validate(concert)
     except DuplicateGigError as exc:
         raise _already_logged(exc) from exc
@@ -256,6 +260,10 @@ def update_concert(
         raise _already_logged(exc) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if "ticket_price" in payload.model_fields_set:
+        concert.ticket_price = round(payload.ticket_price, 2) if payload.ticket_price is not None else None
+        db.commit()
+        db.refresh(concert)
     return AttendedConcertResponse.model_validate(concert)
 
 
@@ -1079,3 +1087,87 @@ def import_setlists_from_profile(
     result.pop("remaining_ids", None)
     result.pop("resume_page", None)
     return result
+
+
+@router.get("/reports/venue-gigs")
+def get_venue_gigs_for_report(
+    venue_name: str,
+    year: int | None = None,
+    user_id: int | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    target_user_id = resolve_viewable_user_id(db, current_user, user_id)
+    query = db.query(AttendedConcert).filter(
+        AttendedConcert.user_id == target_user_id,
+        AttendedConcert.venue_name == venue_name,
+    )
+    if year is not None:
+        start_dt = datetime(year, 1, 1)
+        end_dt = datetime(year + 1, 1, 1)
+        query = query.filter(AttendedConcert.event_date >= start_dt, AttendedConcert.event_date < end_dt)
+    concerts = query.order_by(AttendedConcert.event_date.desc()).all()
+    return {
+        "venue_name": venue_name,
+        "year": year,
+        "gigs": [
+            {
+                "id": c.id,
+                "artist_name": c.artist_name,
+                "event_date": c.event_date.strftime("%Y-%m-%d") if c.event_date else None,
+                "tour_name": c.tour_name,
+                "is_festival": c.is_festival,
+                "festival_name": c.festival_name,
+                "song_count": c.song_count,
+                "ticket_price": c.ticket_price,
+            }
+            for c in concerts
+        ],
+    }
+
+
+@router.get("/reports/costs")
+def get_gig_costs_report(
+    year: int | None = None,
+    user_id: int | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    target_user_id = resolve_viewable_user_id(db, current_user, user_id)
+    query = db.query(AttendedConcert).filter(AttendedConcert.user_id == target_user_id)
+    if year is not None:
+        start_dt = datetime(year, 1, 1)
+        end_dt = datetime(year + 1, 1, 1)
+        query = query.filter(AttendedConcert.event_date >= start_dt, AttendedConcert.event_date < end_dt)
+    concerts = query.all()
+    total_gigs_count = len(concerts)
+    priced = [c for c in concerts if c.ticket_price is not None]
+    priced_gigs_count = len(priced)
+    free_gigs_count = sum(1 for c in priced if c.ticket_price == 0)
+    total_spend = round(sum(float(c.ticket_price or 0.0) for c in priced), 2)
+    average_cost = round(total_spend / priced_gigs_count, 2) if priced_gigs_count > 0 else None
+    priced_songs = sum(c.song_count or 0 for c in priced)
+    cost_per_song = round(total_spend / priced_songs, 2) if priced_songs > 0 and total_spend > 0 else None
+
+    most_expensive = None
+    paid = [c for c in priced if (c.ticket_price or 0) > 0]
+    if paid:
+        top = max(paid, key=lambda c: float(c.ticket_price or 0.0))
+        most_expensive = {
+            "id": top.id,
+            "artist_name": top.artist_name,
+            "venue_name": top.venue_name,
+            "event_date": top.event_date.strftime("%Y-%m-%d") if top.event_date else None,
+            "ticket_price": top.ticket_price,
+        }
+
+    return {
+        "year": year,
+        "total_spend": total_spend,
+        "priced_gigs_count": priced_gigs_count,
+        "total_gigs_count": total_gigs_count,
+        "free_gigs_count": free_gigs_count,
+        "average_cost": average_cost,
+        "cost_per_song": cost_per_song,
+        "most_expensive_gig": most_expensive,
+    }

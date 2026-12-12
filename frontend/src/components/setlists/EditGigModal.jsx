@@ -15,6 +15,9 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
   const [festivalName, setFestivalName] = useState(gig.festival_name || "");
   const [isCoverBand, setIsCoverBand] = useState(Boolean(gig.is_cover_band));
   const [isSupportAct, setIsSupportAct] = useState(Boolean(gig.is_support_act));
+  const [ticketPrice, setTicketPrice] = useState(
+    gig.ticket_price !== null && gig.ticket_price !== undefined ? String(gig.ticket_price) : ""
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateInfo, setDuplicateInfo] = useState(null);
@@ -47,6 +50,7 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
         festivalName: isFestival ? festivalName.trim() || null : null,
         isCoverBand,
         isSupportAct,
+        ticketPrice: ticketPrice.trim() === "" ? null : Number(ticketPrice),
         allowDuplicate,
       });
       setDuplicateInfo(null);
@@ -142,6 +146,17 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
                 maxLength={255}
                 value={tourName}
                 onChange={(e) => setTourName(e.target.value)}
+              />
+            </label>
+            <label className="sfm-field">
+              Ticket price (£, optional)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="e.g. 45.00"
+                value={ticketPrice}
+                onChange={(e) => setTicketPrice(e.target.value)}
               />
             </label>
           </div>

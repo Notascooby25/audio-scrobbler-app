@@ -30,6 +30,7 @@ class LogManualConcertRequest(BaseModel):
     festival_name: str | None = Field(None, max_length=255)
     is_cover_band: bool = False
     is_support_act: bool = False
+    ticket_price: float | None = Field(None, ge=0, le=100000)
     allow_duplicate: bool = False
 
 
@@ -47,6 +48,7 @@ class UpdateConcertRequest(BaseModel):
     is_cover_band: bool | None = None
     # None leaves the support-act tick as it is
     is_support_act: bool | None = None
+    ticket_price: float | None = Field(None, ge=0, le=100000)
     allow_duplicate: bool = False
 
 
@@ -107,6 +109,7 @@ class AttendedConcertResponse(BaseModel):
     song_count: int = 0
     raw_data: dict[str, Any] | None = None
     notes: str | None = None
+    ticket_price: float | None = None
 
 
 class DeleteConcertResponse(BaseModel):

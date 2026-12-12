@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    version: "0.63.0",
+    date: "2026-12-12",
+    changes: [
+      "Following → Taste Match: added a compatibility % badge on each followed friend's card, with a breakdown modal showing shared top artists and artists to try next.",
+      "Settings → Notifications: added an opt-in Weekly friend activity digest toggle.",
+      "PWA Offline Queue: added an offline scrobble queue indicator in the offline banner.",
+      "Reports → Gigs: made venues in Venue Stomping Grounds clickable to view the gigs you attended there in the selected period.",
+      "Gigs & Reports: added an optional Ticket price (£) field when editing gigs, plus a new Gig costs card showing total spend, average per priced gig, cost per song heard, and most expensive gig.",
+    ],
+  },
+  {
     version: "0.62.1",
     date: "2026-12-12",
     changes: [

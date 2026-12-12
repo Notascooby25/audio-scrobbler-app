@@ -100,6 +100,7 @@ class UserPreferences(Base):
     timestamp_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="relative")
     notify_recaps: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_milestones: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    friend_digest_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     home_city: Mapped[str | None] = mapped_column(String(128), nullable=True)
     home_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     home_lng: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -394,6 +395,7 @@ class AttendedConcert(Base):
     raw_data: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     song_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ticket_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
 
 

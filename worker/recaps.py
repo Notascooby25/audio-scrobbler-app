@@ -17,6 +17,7 @@ class UserPreferences(Base):
     user_id = Column(Integer, nullable=False)
     notify_recaps = Column(Boolean, default=False)
     recap_frequency = Column(String, default="weekly")
+    friend_digest_enabled = Column(Boolean, default=False)
 
 class ListeningEvent(Base):
     __tablename__ = "listening_events"
@@ -152,3 +153,83 @@ def generate_recaps():
     finally:
         db.close()
         engine.dispose()
+
+
+class UserFollow(Base):
+    __tablename__ = "user_follows"
+    id = Column(Integer, primary_key=True)
+    follower_id = Column(Integer, nullable=False)
+    followed_id = Column(Integer, nullable=False)
+
+
+class UserAccount(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    display_name = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+
+
+def generate_friend_digests() -> None:
+    """Send weekly friend activity digest notifications to opted-in users."""
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url:
+        return
+    engine = create_engine(db_url)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    try:
+        now = _utc_now()
+        cutoff = now - timedelta(days=7)
+        opted_in = (
+            db.query(UserPreferences)
+            .filter(UserPreferences.friend_digest_enabled.is_(True))
+            .all()
+        )
+        for pref in opted_in:
+            follows = (
+                db.query(UserFollow.followed_id)
+                .filter(UserFollow.follower_id == pref.user_id)
+                .all()
+            )
+            followed_ids = [f.followed_id for f in follows]
+            if not followed_ids:
+                continue
+            summaries: list[str] = []
+            for fid in followed_ids[:5]:
+                friend = db.query(UserAccount).filter(UserAccount.id == fid).first()
+                if not friend:
+                    continue
+                top_artist = (
+                    db.query(
+                        ListeningEvent.artist_name,
+                        func.count(ListeningEvent.id).label("cnt"),
+                    )
+                    .filter(
+                        ListeningEvent.user_id == fid,
+                        ListeningEvent.played_at >= cutoff,
+                        ListeningEvent.artist_name.isnot(None),
+                    )
+                    .group_by(ListeningEvent.artist_name)
+                    .order_by(func.count(ListeningEvent.id).desc())
+                    .first()
+                )
+                if top_artist:
+                    summaries.append(f"{friend.display_name}: {top_artist[0]} ({top_artist[1]} plays)")
+            if not summaries:
+                continue
+            title = "Weekly Friend Activity Digest"
+            body = "This week your friends were listening to: " + "; ".join(summaries) + "."
+            notif = Notification(
+                user_id=pref.user_id,
+                title=title,
+                message=body,
+                type="friend_digest",
+                is_read=False,
+                created_at=now,
+            )
+            db.add(notif)
+            db.commit()
+    except Exception as exc:
+        logger.error("Friend digest generation failed: %s", exc)
+    finally:
+        db.close()
