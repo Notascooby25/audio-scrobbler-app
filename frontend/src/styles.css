@@ -9162,3 +9162,12 @@ button.sfm-row-remove:hover:not(:disabled) {
   font-weight: 600;
   font-size: 13px;
 }
+
+/* ─── Touch handling on tap-heavy surfaces ───────────────────────────────── */
+/* Removes the double-tap-to-zoom delay on rapid taps (calendar days, map
+   controls) while keeping normal scrolling and pinch zoom. */
+.calendar-picker,
+.date-range-popover,
+.gig-odyssey-panel {
+  touch-action: manipulation;
+}
