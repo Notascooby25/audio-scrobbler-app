@@ -24,6 +24,7 @@ import LiveArtistsSeenList from "./LiveArtistsSeenList";
 import SetlistReplayHighlights from "./SetlistReplayHighlights";
 import VenueRoyaltyList from "./VenueRoyaltyList";
 import InfoHint from "../InfoHint";
+import GigShareDialog from "./GigShareDialog";
 
 const GigOdysseyMap = lazy(() => import("./GigOdysseyMap"));
 
@@ -107,6 +108,7 @@ export default function GigReportsSection({ token, userId }) {
 
   const [showAllYears, setShowAllYears] = useState(false);
   const [showAllLiveGap, setShowAllLiveGap] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [error, setError] = useState("");
   const isOwnReport = !userId;
 
@@ -342,6 +344,24 @@ export default function GigReportsSection({ token, userId }) {
             })}
           </div>
 
+          <button
+            type="button"
+            className="sfm-link"
+            style={{
+              fontSize: "12px",
+              minHeight: "44px",
+              border: "1px solid var(--color-border)",
+              padding: "8px 12px",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
+              background: "var(--color-surface)",
+              textTransform: "none",
+              fontWeight: 600,
+            }}
+            onClick={() => setShareOpen(true)}
+          >
+            Share
+          </button>
           <button
             type="button"
             aria-expanded={showCustomizer}
@@ -736,6 +756,17 @@ export default function GigReportsSection({ token, userId }) {
           </div>
         )}
       </div>
+
+      <GigShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        selectedYear={selectedYear}
+        totalGigs={totalGigs}
+        totalFestivals={totalFestivals}
+        travelStats={travelStats}
+        liveArtists={liveArtists}
+        surge={surge}
+      />
     </div>
   );
 }
