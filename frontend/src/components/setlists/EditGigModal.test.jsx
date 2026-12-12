@@ -115,4 +115,20 @@ describe("EditGigModal festival name", () => {
       )
     );
   });
+
+  it("passes ticketPrice in updateConcert when entered", async () => {
+    setlistsApi.updateConcert.mockResolvedValue({ ...gig, ticket_price: 42.5 });
+    render(<EditGigModal gig={gig} token="test-token" onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/Ticket price/i), { target: { value: "42.50" } });
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Save changes" })
+    );
+
+    await waitFor(() =>
+      expect(setlistsApi.updateConcert).toHaveBeenCalledWith(
+        expect.objectContaining({ ticketPrice: 42.5 })
+      )
+    );
+  });
 });

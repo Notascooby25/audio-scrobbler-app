@@ -280,6 +280,9 @@ export default function SetlistGigPage() {
             {gig.is_cover_band && <span className="sfm-tag is-muted">Cover band</span>}
           </p>
           {gig.tour_name && <p>Tour: {gig.tour_name}</p>}
+          {!isViewing && gig.ticket_price !== null && gig.ticket_price !== undefined && (
+            <p>Ticket price: £{Number(gig.ticket_price).toFixed(2)}</p>
+          )}
           {isViewing && <p>From @{owner?.username || "..."}&apos;s gigs</p>}
         </div>
       </header>

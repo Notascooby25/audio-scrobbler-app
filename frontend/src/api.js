@@ -867,3 +867,11 @@ export async function dismissRoughTradePendingPlay({ token, albumId = null }) {
   });
   return parseResponse(response);
 }
+
+
+export async function fetchFollowingCompatibility({ token }) {
+  const response = await fetch(`${API_BASE_URL}/users/following/compatibility`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
+}

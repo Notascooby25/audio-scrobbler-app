@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { readSession } from "../session";
+import { enqueueScrobble } from "../utils/offlineScrobbleQueue";
 
 const LAST_STATION_KEY = "live-radio-last-station";
 const DEFAULT_STATION_SLUG = "absolute_90s";
@@ -210,7 +211,36 @@ export default function LiveRadioTools() {
     setError(null);
     setScrobbleResult(null);
     setActionLoading(true);
+    const body = {
+      station_slug: resultData.station_slug,
+      tracks: selectedTracks.map((t) => ({
+        segment_id: t.segment_id,
+        artist: t.artist,
+        title: t.title,
+        album: t.album,
+        played_at: t.played_at,
+        duration_seconds: t.duration_seconds,
+        artwork_url: t.artwork_url,
+        spotify_uri: t.spotify_uri,
+        timestamp_estimated: t.timestamp_estimated,
+        show_title: t.show_title,
+      })),
+    };
+    const queueForOffline = () => {
+      enqueueScrobble({
+        endpoint: "/tools/live-radio/scrobble",
+        body,
+        count: body.tracks.length,
+      });
+      setScrobbleResult({
+        message: `Offline: queued ${body.tracks.length} track${body.tracks.length === 1 ? "" : "s"} for sync when back online.`,
+      });
+    };
     try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        queueForOffline();
+        return;
+      }
       const session = readSession();
       const apiBase = import.meta.env.VITE_API_BASE_URL || "";
       const res = await fetch(`${apiBase}/tools/live-radio/scrobble`, {
@@ -219,26 +249,16 @@ export default function LiveRadioTools() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.accessToken}`,
         },
-        body: JSON.stringify({
-          station_slug: resultData.station_slug,
-          tracks: selectedTracks.map((t) => ({
-            segment_id: t.segment_id,
-            artist: t.artist,
-            title: t.title,
-            album: t.album,
-            played_at: t.played_at,
-            duration_seconds: t.duration_seconds,
-            artwork_url: t.artwork_url,
-            spotify_uri: t.spotify_uri,
-            timestamp_estimated: t.timestamp_estimated,
-            show_title: t.show_title,
-          })),
-        }),
+        body: JSON.stringify(body),
       });
       const data = await parseResponse(res, "Failed to scrobble radio tracks");
       setScrobbleResult(data);
     } catch (err) {
-      setError(err.message);
+      if (err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        queueForOffline();
+      } else {
+        setError(err.message);
+      }
     } finally {
       setActionLoading(false);
     }

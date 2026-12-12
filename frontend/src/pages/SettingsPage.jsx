@@ -1181,6 +1181,14 @@ export default function SettingsPage() {
           <label className="settings-checkbox">
             <input
               type="checkbox"
+              checked={Boolean(settings.friend_digest_enabled)}
+              onChange={(event) => changeSetting("friend_digest_enabled", event.target.checked)}
+            />
+            Weekly friend activity digest (opt-in)
+          </label>
+          <label className="settings-checkbox">
+            <input
+              type="checkbox"
               checked={settings.notify_system}
               onChange={(event) => changeSetting("notify_system", event.target.checked)}
             />

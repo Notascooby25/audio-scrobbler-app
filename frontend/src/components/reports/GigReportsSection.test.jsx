@@ -17,6 +17,8 @@ vi.mock("../../api/setlists", () => ({
   fetchGigTravelAndVenues: vi.fn(),
   fetchLiveGap: vi.fn(),
   fetchSongsHeardLeaderboard: vi.fn(),
+  fetchGigCostsReport: vi.fn().mockResolvedValue(null),
+  fetchVenueGigsForReport: vi.fn().mockResolvedValue({ gigs: [] }),
 }));
 
 const bump = {

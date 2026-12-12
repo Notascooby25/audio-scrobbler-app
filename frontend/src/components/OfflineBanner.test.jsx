@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import OfflineBanner from "./OfflineBanner";
+import { enqueueScrobble } from "../utils/offlineScrobbleQueue";
 
 const realFetch = window.fetch;
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   window.fetch = realFetch;
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,
@@ -57,5 +59,14 @@ describe("OfflineBanner", () => {
       window.dispatchEvent(new Event("online"));
     });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows queued scrobble count when offline", () => {
+    render(<OfflineBanner />);
+    act(() => {
+      enqueueScrobble({ endpoint: "/tools/live-radio/scrobble", body: {}, count: 1 });
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByRole("status").textContent).toMatch(/1 scrobble queued for sync/i);
   });
 });

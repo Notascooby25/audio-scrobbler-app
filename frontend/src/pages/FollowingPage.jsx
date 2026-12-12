@@ -7,9 +7,11 @@ import {
   removeFollower,
   searchUsers,
   fetchLeaderboard,
+  fetchFollowingCompatibility,
 } from "../api";
 import { readSession } from "../session";
 import DateRangeSelector from "../components/DateRangeSelector";
+import ModalDialog from "../components/ModalDialog";
 
 export default function FollowingPage() {
   const session = readSession();
@@ -21,6 +23,8 @@ export default function FollowingPage() {
   const [removeError, setRemoveError] = useState("");
   const [discover, setDiscover] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [compatibilityMap, setCompatibilityMap] = useState({});
+  const [selectedMatch, setSelectedMatch] = useState(null);
   const [status, setStatus] = useState(session?.accessToken ? "loading" : "idle");
   const [error, setError] = useState("");
   const [dateRange, setDateRange] = useState({
@@ -39,10 +43,16 @@ export default function FollowingPage() {
         fetchFollowing({ token: session.accessToken }),
         searchUsers({ token: session.accessToken, query: "" }),
         fetchFollowers({ token: session.accessToken }),
+        fetchFollowingCompatibility({ token: session.accessToken }).catch(() => ({ results: [] })),
       ])
-        .then(([followingData, discoverData, followersData]) => {
+        .then(([followingData, discoverData, followersData, compatData]) => {
           setFollowing(followingData.results);
           setFollowers(followersData.results);
+          const map = {};
+          for (const item of compatData?.results || []) {
+            map[item.user_id] = item;
+          }
+          setCompatibilityMap(map);
           const followingIds = new Set(followingData.results.map((u) => u.id));
           setDiscover(
             discoverData.results.filter((u) => !followingIds.has(u.id) && u.id !== session?.userId)
@@ -78,9 +88,21 @@ export default function FollowingPage() {
           </small>
         )}
       </span>
-      <Link className="settings-link" to={`/profile/${user.id}`}>
-        View profile
-      </Link>
+      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        {compatibilityMap[user.id] && (
+          <button
+            type="button"
+            className="settings-link"
+            style={{ textTransform: "none" }}
+            onClick={() => setSelectedMatch({ user, ...compatibilityMap[user.id] })}
+          >
+            {compatibilityMap[user.id].score}% match
+          </button>
+        )}
+        <Link className="settings-link" to={`/profile/${user.id}`}>
+          View profile
+        </Link>
+      </div>
     </li>
   );
 
@@ -264,6 +286,57 @@ export default function FollowingPage() {
             </ul>
           )}
         </>
+      )}
+      {selectedMatch && (
+        <ModalDialog
+          isOpen
+          onClose={() => setSelectedMatch(null)}
+          ariaLabelledBy="taste-match-modal-title"
+          dialogClassName="modal-dialog sfm-modal"
+        >
+          <div className="sfm-modal-head">
+            <div>
+              <h3 id="taste-match-modal-title">
+                {selectedMatch.user.display_name} · {selectedMatch.score}% taste match
+              </h3>
+              <p>Based on your top 50 artists over the last 90 days.</p>
+            </div>
+            <button
+              type="button"
+              className="sfm-close"
+              onClick={() => setSelectedMatch(null)}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
+          <div style={{ display: "grid", gap: "1rem", marginTop: "0.75rem" }}>
+            <div>
+              <strong>Artists you both love</strong>
+              {selectedMatch.shared_artists?.length ? (
+                <p style={{ margin: "0.25rem 0 0", color: "var(--color-text-muted)" }}>
+                  {selectedMatch.shared_artists.join(", ")}
+                </p>
+              ) : (
+                <p style={{ margin: "0.25rem 0 0", color: "var(--color-text-muted)" }}>
+                  No shared top artists in the last 90 days.
+                </p>
+              )}
+            </div>
+            <div>
+              <strong>Try next from their rotation</strong>
+              {selectedMatch.try_next?.length ? (
+                <p style={{ margin: "0.25rem 0 0", color: "var(--color-text-muted)" }}>
+                  {selectedMatch.try_next.join(", ")}
+                </p>
+              ) : (
+                <p style={{ margin: "0.25rem 0 0", color: "var(--color-text-muted)" }}>
+                  You already listen to their top artists!
+                </p>
+              )}
+            </div>
+          </div>
+        </ModalDialog>
       )}
     </AnalyticsPage>
   );

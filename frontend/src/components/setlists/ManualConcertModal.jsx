@@ -15,6 +15,7 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
   const [festivalName, setFestivalName] = useState("");
   const [isCoverBand, setIsCoverBand] = useState(false);
   const [isSupportAct, setIsSupportAct] = useState(false);
+  const [ticketPrice, setTicketPrice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateInfo, setDuplicateInfo] = useState(null);
@@ -34,11 +35,16 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
       setError("Please fill in Artist, Venue, City, and Date.");
       return;
     }
+    const parsedPrice = ticketPrice.trim() === "" ? null : Number(ticketPrice);
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setError("Ticket price must be 0 or higher.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError("");
     try {
-      const gig = await logManualConcert({
+      const payload = {
         token,
         artistName: artistName.trim(),
         venueName: venueName.trim(),
@@ -52,7 +58,11 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
         isCoverBand,
         isSupportAct,
         allowDuplicate,
-      });
+      };
+      if (parsedPrice !== null) {
+        payload.ticketPrice = parsedPrice;
+      }
+      const gig = await logManualConcert(payload);
       setDuplicateInfo(null);
       if (onSaved) {
         onSaved(gig);
@@ -142,6 +152,17 @@ export default function ManualConcertModal({ isOpen, onClose, onSaved, token }) 
                 aria-label="Event Date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
+              />
+            </label>
+            <label>
+              Ticket price (£, optional)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="e.g. 45.00"
+                value={ticketPrice}
+                onChange={(e) => setTicketPrice(e.target.value)}
               />
             </label>
           </div>

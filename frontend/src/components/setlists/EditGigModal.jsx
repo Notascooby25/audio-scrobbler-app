@@ -15,6 +15,9 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
   const [festivalName, setFestivalName] = useState(gig.festival_name || "");
   const [isCoverBand, setIsCoverBand] = useState(Boolean(gig.is_cover_band));
   const [isSupportAct, setIsSupportAct] = useState(Boolean(gig.is_support_act));
+  const [ticketPrice, setTicketPrice] = useState(
+    gig.ticket_price !== null && gig.ticket_price !== undefined ? String(gig.ticket_price) : ""
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateInfo, setDuplicateInfo] = useState(null);
@@ -31,10 +34,17 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
       setError("Please fill in Artist, Venue and Date.");
       return;
     }
+    const parsedPrice = ticketPrice.trim() === "" ? null : Number(ticketPrice);
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setError("Ticket price must be 0 or higher.");
+      return;
+    }
+    const initialPrice =
+      gig.ticket_price !== null && gig.ticket_price !== undefined ? Number(gig.ticket_price) : null;
     setIsSubmitting(true);
     setError("");
     try {
-      const updated = await updateConcert({
+      const payload = {
         token,
         concertId: gig.id,
         artistName: artistName.trim(),
@@ -48,7 +58,11 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
         isCoverBand,
         isSupportAct,
         allowDuplicate,
-      });
+      };
+      if (parsedPrice !== initialPrice) {
+        payload.ticketPrice = parsedPrice;
+      }
+      const updated = await updateConcert(payload);
       setDuplicateInfo(null);
       onSaved(updated);
     } catch (err) {
@@ -142,6 +156,17 @@ export default function EditGigModal({ gig, onClose, onSaved, token }) {
                 maxLength={255}
                 value={tourName}
                 onChange={(e) => setTourName(e.target.value)}
+              />
+            </label>
+            <label className="sfm-field">
+              Ticket price (£, optional)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="e.g. 45.00"
+                value={ticketPrice}
+                onChange={(e) => setTicketPrice(e.target.value)}
               />
             </label>
           </div>

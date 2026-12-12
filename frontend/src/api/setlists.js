@@ -97,6 +97,7 @@ export async function logManualConcert({
   festivalName = null,
   isCoverBand = false,
   isSupportAct = false,
+  ticketPrice = undefined,
   allowDuplicate = false,
 }) {
   const response = await fetch(`${API_BASE_URL}/setlists/manual`, {
@@ -117,6 +118,7 @@ export async function logManualConcert({
       festival_name: festivalName,
       is_cover_band: isCoverBand,
       is_support_act: isSupportAct,
+      ...(ticketPrice !== undefined ? { ticket_price: ticketPrice } : {}),
       allow_duplicate: allowDuplicate,
     }),
   });
@@ -174,6 +176,7 @@ export async function updateConcert({
   festivalName = null,
   isCoverBand = null,
   isSupportAct = null,
+  ticketPrice = undefined,
   allowDuplicate = false,
 }) {
   const response = await fetch(`${API_BASE_URL}/setlists/${concertId}`, {
@@ -193,6 +196,7 @@ export async function updateConcert({
       festival_name: festivalName,
       ...(isCoverBand !== null ? { is_cover_band: isCoverBand } : {}),
       ...(isSupportAct !== null ? { is_support_act: isSupportAct } : {}),
+      ...(ticketPrice !== undefined ? { ticket_price: ticketPrice } : {}),
       allow_duplicate: allowDuplicate,
     }),
   });
@@ -633,6 +637,28 @@ export async function saveGigDiscoverySettings({
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(body),
+  });
+  return parseResponse(response);
+}
+
+
+export async function fetchVenueGigsForReport({ token, venueName, year, userId }) {
+  const params = new URLSearchParams({ venue_name: venueName });
+  if (year && year !== "all") params.set("year", String(year));
+  if (userId) params.set("user_id", String(userId));
+  const response = await fetch(`${API_BASE_URL}/setlists/reports/venue-gigs?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
+}
+
+export async function fetchGigCostsReport({ token, year, userId }) {
+  const params = new URLSearchParams();
+  if (year && year !== "all") params.set("year", String(year));
+  if (userId) params.set("user_id", String(userId));
+  const qs = params.toString();
+  const response = await fetch(`${API_BASE_URL}/setlists/reports/costs${qs ? `?${qs}` : ""}`, {
+    headers: { Authorization: `Bearer ${token}` },
   });
   return parseResponse(response);
 }

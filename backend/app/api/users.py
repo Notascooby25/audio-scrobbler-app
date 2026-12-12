@@ -3,12 +3,13 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..api.deps import get_current_user
 from ..datetime_utils import utc_now
 from ..db import get_db
-from ..models import ArtworkCache, Notification, RealtimePlaybackState, User
+from ..models import ArtworkCache, Notification, RealtimePlaybackState, ListeningEvent, User
 from ..queries.analytics_queries import DATE_RANGE_PRESETS, resolve_date_range
 from ..schemas.users import (
     FollowActionResponse, FollowersListResponse, FollowingListResponse, UserProfileResponse,
@@ -293,3 +294,48 @@ def _notify_scrobbles_shared(db: Session, sharer: User, recipient_id: int, count
     )
     db.commit()
     queue_push(recipient_id, "Scrobbles shared with you", message, link)
+
+
+@router.get("/following/compatibility")
+def get_following_compatibility(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, list[dict[str, object]]]:
+    followed = social_service.list_following(db, current_user.id)
+    if not followed:
+        return {"results": []}
+
+    cutoff = utc_now() - timedelta(days=90)
+
+    def _top_artists(uid: int) -> dict[str, int]:
+        rows = (
+            db.query(ListeningEvent.artist_name, func.count(ListeningEvent.id).label("plays"))
+            .filter(ListeningEvent.user_id == uid, ListeningEvent.played_at >= cutoff, ListeningEvent.artist_name.isnot(None))
+            .group_by(ListeningEvent.artist_name)
+            .order_by(func.count(ListeningEvent.id).desc())
+            .limit(50)
+            .all()
+        )
+        return {r.artist_name: int(r.plays) for r in rows if r.artist_name}
+
+    my_artists = _top_artists(current_user.id)
+    my_set = set(my_artists.keys())
+
+    results: list[dict[str, object]] = []
+    for friend in followed:
+        friend_artists = _top_artists(friend.id)
+        friend_set = set(friend_artists.keys())
+        union = my_set | friend_set
+        shared = my_set & friend_set
+        score = round((len(shared) / len(union)) * 100) if union else 0
+        shared_sorted = sorted(shared, key=lambda a: my_artists.get(a, 0) + friend_artists.get(a, 0), reverse=True)[:5]
+        try_next = sorted(friend_set - my_set, key=lambda a: friend_artists.get(a, 0), reverse=True)[:3]
+        results.append(
+            {
+                "user_id": friend.id,
+                "score": score,
+                "shared_artists": shared_sorted,
+                "try_next": try_next,
+            }
+        )
+    return {"results": results}

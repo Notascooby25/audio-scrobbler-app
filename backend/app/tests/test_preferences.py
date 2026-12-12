@@ -48,6 +48,8 @@ class FakeDB:
             value.notify_recaps = True
         if getattr(value, "notify_milestones", None) is None:
             value.notify_milestones = True
+        if getattr(value, "friend_digest_enabled", None) is None:
+            value.friend_digest_enabled = False
         if getattr(value, "notify_system", None) is None:
             value.notify_system = False
         if getattr(value, "recap_frequency", None) is None:
