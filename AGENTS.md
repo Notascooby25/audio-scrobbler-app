@@ -2,15 +2,15 @@
 - **What it is and who uses it:** a personal music-listening tracker for the owner and a few followers.
 - **GitHub:** public. **Real data:** on the production server only, never in this repo.
 - **How it goes live:** merging to `main` builds images and Watchtower updates production. **Master copy:** GitHub.
-- **Preview:** `scripts/preview.sh`. **Process:** full (`safe-change` skill).
+- **Preview:** `scripts/preview.sh`. **Process:** use the `safe-change` skill's start-of-task depth prompt (Quick / Standard / Full), and remind the owner to start a fresh chat after a finished task/PR or ~12+ tool-heavy turns.
 
 # How to Work on This Repo
 - Every time you have an issue, bug, or update to make: Follow `agents/planner_agent.md` to plan it and wait for the user's approval, then follow `agents/implementation_agent.md` to implement it.
 - When presenting a plan, if you recommend native execution, execute via native directly upon plan approval instead of prompting for execution approaches. Only prompt when there is a genuine choice without a clear recommendation.
 - Before any code change, read `HANDOVER.md` (and `HANDOVER.private.md` if it exists; it is gitignored, so never commit or quote it).
 - For page work, check `agents/page_specs.md` and `DESIGN.md`. See `agents/agents.md` for the overall workflow.
-- Follow the shared `safe-change` skill for every change: probe, agree, build on a branch, check, screenshots, try the preview, fix on the same branch, go live, live check.
-- If the user explicitly says to skip planning for a small fix, skip the plan and the questions, but still follow the branch, preview, testing, security review and safety rules below.
+- Follow the shared `safe-change` skill's start-of-task depth prompt (**Quick** / **Standard** / **Full**), and remind the owner to start a fresh chat after a finished task/PR or ~12+ tool-heavy turns.
+- If the user explicitly says to skip planning or picks **Quick**, skip probing/planning and run targeted checks for touched files while still following the branch, security review (`Quick Triage` for low-risk), and safety rules below.
 - For manual steps in the browser or UI, provide the exact text in a plain chat code block, NOT buried in an `AskUserQuestion` option, so the user can easily copy it.
 
 ## Page check
@@ -67,7 +67,7 @@ Run when a change touches screens, styles or front-end code. It checks each page
   ```bash
   cd frontend && npm run lint && npm test && npm run build
   ```
-- **Runtime Verification:** After every change, run all applicable linters and tests above. For any runtime or UI behavior not covered by automated tests, run the app (`docker compose up -d`) and describe what you checked.
+- **Runtime Verification:** Run targeted linters and tests for touched files on Quick/Standard changes, and the full CI suite on Full `safe-change` changes. For any runtime or UI behavior not covered by automated tests, run the app (`docker compose up -d`) and describe what you checked.
 - **Preview (before handing any change over):** see the shared `safe-change` skill.
   ```bash
   scripts/preview.sh up            # add --phone for home Wi-Fi access; a private copy using real data
@@ -106,7 +106,7 @@ Run when a change touches screens, styles or front-end code. It checks each page
 - **Untrusted Input, Injection & CORS:** Validate and sanitize all user inputs, uploaded history exports (Spotify/YouTube JSON), and external metadata (BBC Sounds/iTunes/Deezer) using Pydantic schemas and parameterized SQLAlchemy queries. Never use raw string-interpolated SQL, and never allow wildcard (`*`) `CORS_ORIGINS` in production.
 
 # Pre-Commit Security Review, Changelog & Version Control
-- **Mandatory Security Review:** Always run the `differential-review` skill on every change before anything is committed or merged, and report findings by severity.
+- **Mandatory Security Review:** Run the `differential-review` skill before committing or merging: use **Quick Triage** for Quick/Standard or low-risk changes (UI, copy, styling, docs), and reserve full reports for Full `safe-change` or high-risk changes (auth, stored data, money, imports). Report findings by severity.
 - **Differential Review vs. Full Site Integrity Audits:**
   - A *Differential Review* (`differential-review` skill) is for reviewing specific PRs or branch changes against the main branch.
   - When the user asks for a *Site Integrity Check*, *Security Check*, or *Architecture Audit*, you MUST NOT restrict analysis to recent git diffs. A full audit requires a whole-system review covering:
