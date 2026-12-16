@@ -48,6 +48,7 @@ class UserPreferencesResponse(BaseModel):
     timestamp_mode: str
     jukebox_source: str = "spotify_saved"
     jukebox_archive_limit: int = 100
+    has_jukebox_shortcut_token: bool = False
     notify_recaps: bool = True
     notify_milestones: bool = True
     friend_digest_enabled: bool = False

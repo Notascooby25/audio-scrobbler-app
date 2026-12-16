@@ -1,15 +1,25 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
+import jwt
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..api.deps import get_current_user
+from ..api.deps import get_current_user, security
 from ..db import get_db
 from ..models import ListeningEvent, SavedAlbum, User, UserPreferences
+from ..services.auth_service import decode_access_token
+from ..services.jukebox_playback_service import (
+    SHORTCUT_TOKEN_PREFIX,
+    SpotifyPlaybackError,
+    resolve_user_by_shortcut_token,
+    roll_and_play,
+)
 
 router = APIRouter(prefix="/jukebox", tags=["jukebox"])
 
@@ -170,3 +180,101 @@ def get_daily_album(
     sorted_albums = sorted(res.albums, key=lambda a: a.id)
     daily = sorted_albums[seed % len(sorted_albums)]
     return daily
+
+
+class RollAndPlayRequest(BaseModel):
+    source: Literal["library", "1001", "rough_trade", "song"] | None = None
+    mode: Literal["any", "unplayed", "least", "most"] = "any"
+    device_id: str | None = None
+    spotify_uri: str | None = None
+    title: str | None = None
+    artist: str | None = None
+    artwork_url: str | None = None
+
+
+class RollAndPlayResponse(BaseModel):
+    status: str
+    source: str
+    kind: str
+    title: str
+    artist: str
+    album: str | None = None
+    artwork_url: str | None = None
+    spotify_uri: str
+    spotify_url: str | None = None
+
+
+def _get_jukebox_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    x_jukebox_token: str | None = Header(default=None, alias="X-Jukebox-Token"),
+    db: Session = Depends(get_db),
+) -> User:
+    if x_jukebox_token:
+        user = resolve_user_by_shortcut_token(db, x_jukebox_token)
+        if user is not None:
+            return user
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid shortcut token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = credentials.credentials
+    if token.startswith(SHORTCUT_TOKEN_PREFIX):
+        user = resolve_user_by_shortcut_token(db, token)
+        if user is not None:
+            return user
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid shortcut token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        user_id = decode_access_token(token)
+    except (ValueError, jwt.InvalidTokenError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+@router.post("/roll-and-play", response_model=RollAndPlayResponse)
+def roll_and_play_endpoint(
+    payload: RollAndPlayRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_get_jukebox_user),
+) -> RollAndPlayResponse:
+    req = payload or RollAndPlayRequest()
+    try:
+        result = roll_and_play(
+            db,
+            current_user,
+            source=req.source,
+            mode=req.mode,
+            device_id=req.device_id,
+            spotify_uri=req.spotify_uri,
+            title=req.title,
+            artist=req.artist,
+            artwork_url=req.artwork_url,
+        )
+    except SpotifyPlaybackError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return RollAndPlayResponse(**result)

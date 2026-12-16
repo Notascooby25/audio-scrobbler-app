@@ -318,7 +318,10 @@ const FAQ_DATA = [
         </p>
         <p>
           The button at the bottom of the Jukebox switches between the clean <strong>Flat</strong>{" "}
-          view and the retro <strong>Arcade</strong> view. Both use the same filters and picks.
+          view and the retro <strong>Arcade</strong> view. Both use the same filters and picks. In
+          the Flat view, <em>Play on Spotify</em> starts playback on your active Spotify Connect
+          device, and you can also generate a Voice &amp; Phone Shortcut token in{" "}
+          <em>Settings → General → Album Jukebox</em> for hands-free spins while driving.
         </p>
       </>
     ),

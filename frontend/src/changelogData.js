@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.64.0",
+    date: "2026-12-16",
+    changes: [
+      "Play → Album Jukebox: added a Play on Spotify button (via Spotify Connect) to start playing your rolled album directly on your active Spotify device.",
+      "Settings → Album Jukebox: added a Voice & Phone Shortcut token generator so you can trigger hands-free Jukebox spins (My Library, 1001 Albums, Rough Trade, or a random song) from Android HTTP Shortcuts or Google Assistant while driving.",
+    ],
+  },
+  {
     version: "0.63.0",
     date: "2026-12-12",
     changes: [

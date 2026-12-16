@@ -15,9 +15,12 @@ import {
   updateScrobbleSettings,
   updateUserSettings,
   downloadScrobblesExport,
+  generateJukeboxShortcutToken,
+  revokeJukeboxShortcutToken,
 } from "../api";
 
 vi.mock("../api", () => ({
+  API_BASE_URL: "/api",
   fetchUserSettings: vi.fn(),
   updateUserSettings: vi.fn(),
   fetchScrobbleSettings: vi.fn(),
@@ -31,6 +34,8 @@ vi.mock("../api", () => ({
   startArtworkBackfill: vi.fn(),
   submitUnifiedImport: vi.fn(),
   downloadScrobblesExport: vi.fn(),
+  generateJukeboxShortcutToken: vi.fn(),
+  revokeJukeboxShortcutToken: vi.fn(),
 }));
 
 const settings = {
@@ -150,9 +155,14 @@ describe("SettingsPage", () => {
 
     // Verify swatch radiogroup is rendered with current value and options
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Blue Monday" })).toHaveAttribute("aria-checked", "true")
+      expect(screen.getByRole("radio", { name: "Blue Monday" })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      )
     );
-    const radios = screen.getByRole("radiogroup", { name: "Accent colour" }).querySelectorAll('[role="radio"]');
+    const radios = screen
+      .getByRole("radiogroup", { name: "Accent colour" })
+      .querySelectorAll('[role="radio"]');
     expect(radios).toHaveLength(8);
     expect(screen.getByRole("radio", { name: "Green Eyes" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Red Red Wine" })).toBeInTheDocument();
@@ -651,5 +661,28 @@ describe("SettingsPage", () => {
       )
     );
     expect(await screen.findByRole("status", { name: "Import Summary" })).toBeInTheDocument();
+  });
+
+  it("generates and revokes a Jukebox voice/phone shortcut token", async () => {
+    generateJukeboxShortcutToken.mockResolvedValue({ token: "jbx_secret_demo_token" });
+    revokeJukeboxShortcutToken.mockResolvedValue({ status: "revoked" });
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    const genBtn = await screen.findByRole("button", { name: "Generate shortcut token" });
+    fireEvent.click(genBtn);
+
+    expect(await screen.findByText("jbx_secret_demo_token")).toBeInTheDocument();
+    const revokeBtn = screen.getByRole("button", { name: "Revoke token" });
+    fireEvent.click(revokeBtn);
+
+    await waitFor(() =>
+      expect(revokeJukeboxShortcutToken).toHaveBeenCalledWith({ token: "token" })
+    );
+    expect(screen.queryByText("jbx_secret_demo_token")).not.toBeInTheDocument();
   });
 });

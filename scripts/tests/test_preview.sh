@@ -47,7 +47,7 @@ EOF
 
 run() { bash "$SCRIPT" "$@" > "$T/out.txt" 2>&1; }
 every_compose_call_uses_preview_project() {
-    ! grep 'compose' "$T/docker.log" | grep -qv -- '-p audio-scrobbler-preview'
+    ! grep -qv -- '-p audio-scrobbler-preview' < <(grep 'compose' "$T/docker.log")
 }
 
 echo "down only targets the preview project"

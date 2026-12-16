@@ -12,6 +12,7 @@ import {
   toggle1001AlbumCompleted,
   toggleRoughTradeAlbumCompleted,
   unlikeAlbum,
+  rollAndPlayJukebox,
 } from "../../api";
 import Albums1001ChecklistModal from "./1001AlbumsChecklistModal";
 import RoughTradeChecklistModal from "./RoughTradeChecklistModal";
@@ -41,6 +42,8 @@ export default function JukeboxCard({ token }) {
   );
   const [error, setError] = useState("");
   const [liking, setLiking] = useState(false);
+  const [playingOnSpotify, setPlayingOnSpotify] = useState(false);
+  const [playStatus, setPlayStatus] = useState(null);
 
   const activeAlbums =
     sourceMode === "1001"
@@ -659,6 +662,39 @@ export default function JukeboxCard({ token }) {
           setExcludeCompleted={engine.setExcludeCompleted}
           onToggle1001Completed={handleToggle1001Completed}
           onToggleRoughTradeCompleted={handleToggleRoughTradeCompleted}
+          playingOnSpotify={playingOnSpotify}
+          playStatus={playStatus}
+          onPlayOnSpotify={async (pick) => {
+            if (!token || !pick) return;
+            setPlayingOnSpotify(true);
+            setPlayStatus(null);
+            try {
+              const spotifyUri =
+                pick.spotify_album_id && !String(pick.spotify_album_id).startsWith("archive-")
+                  ? `spotify:album:${pick.spotify_album_id}`
+                  : null;
+              await rollAndPlayJukebox({
+                token,
+                source: sourceMode,
+                mode: engine.mode,
+                spotifyUri,
+                title: pick.album_name,
+                artist: pick.artist_name,
+                artworkUrl: pick.artwork_url,
+              });
+              setPlayStatus({
+                type: "ok",
+                message: `Playing "${pick.album_name}" on Spotify`,
+              });
+            } catch (err) {
+              setPlayStatus({
+                type: "error",
+                message: err?.message || "Could not start Spotify playback",
+              });
+            } finally {
+              setPlayingOnSpotify(false);
+            }
+          }}
         />
       ) : (
         <RetroJukebox
