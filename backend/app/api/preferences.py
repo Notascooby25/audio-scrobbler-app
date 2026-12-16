@@ -17,6 +17,10 @@ from ..services.geocoding_service import GeocodingUnavailableError
 from ..services.gig_discovery_service import trigger_worker_discovery_sync
 from ..services.gig_discovery_sync_service import merge_discovery_filters
 from ..services.gig_distance_service import HomeCityNotFoundError, clear_home_city, set_home_city
+from ..services.jukebox_playback_service import (
+    generate_jukebox_shortcut_token,
+    revoke_jukebox_shortcut_token,
+)
 
 router = APIRouter(prefix="/users/me/settings", tags=["preferences"])
 
@@ -98,3 +102,21 @@ def patch_gig_discovery_settings(
     if should_sync:
         trigger_worker_discovery_sync(current_user.id)
     return UserPreferencesResponse.model_validate(prefs)
+
+
+@router.post("/jukebox-shortcut-token")
+def create_jukebox_shortcut_token(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    token = generate_jukebox_shortcut_token(db, current_user.id)
+    return {"token": token}
+
+
+@router.delete("/jukebox-shortcut-token")
+def delete_jukebox_shortcut_token(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    revoke_jukebox_shortcut_token(db, current_user.id)
+    return {"status": "revoked"}

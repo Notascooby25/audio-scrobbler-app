@@ -112,6 +112,10 @@ class UserPreferences(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
+    @property
+    def has_jukebox_shortcut_token(self) -> bool:
+        return bool(self.jukebox_shortcut_token_hash)
+
 
 class ListeningEvent(Base):
     __tablename__ = "listening_events"
