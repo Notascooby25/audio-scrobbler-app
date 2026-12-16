@@ -84,6 +84,7 @@ class UserPreferences(Base):
     accent_color: Mapped[str] = mapped_column(String(24), nullable=False, default="blue_monday")
     jukebox_source: Mapped[str] = mapped_column(String(32), nullable=False, default="spotify_saved")
     jukebox_archive_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    jukebox_shortcut_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     default_page_size: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     scrobbles_page_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     artists_page_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
