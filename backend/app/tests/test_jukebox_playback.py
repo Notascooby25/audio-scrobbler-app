@@ -9,12 +9,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import get_current_user
-from app.db import Base, get_db
-from app.main import app
-from app.models import LikedTrack, SavedAlbum, User, UserPreferences
-from app.security import encrypt_refresh_token
-from app.services.auth_service import create_access_token
+from backend.app.api.deps import get_current_user
+from backend.app.db import Base, get_db
+from backend.app.main import app
+from backend.app.models import LikedTrack, SavedAlbum, User, UserPreferences
+from backend.app.security import encrypt_refresh_token
+from backend.app.services.auth_service import create_access_token
 
 client = TestClient(app)
 
@@ -78,8 +78,10 @@ def test_shortcut_token_lifecycle_and_auth(db_session, active_user) -> None:
 
         mock_put_resp = MagicMock(status_code=204)
         with (
-            patch("app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"),
-            patch("app.services.jukebox_playback_service._spotify_put", return_value=mock_put_resp) as mock_put,
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_resp) as mock_put,
         ):
             res_play = client.post(
                 "/jukebox/roll-and-play",
@@ -129,8 +131,10 @@ def test_roll_and_play_song_and_device_errors(db_session, active_user) -> None:
 
         mock_put_ok = MagicMock(status_code=204)
         with (
-            patch("app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"),
-            patch("app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
         ):
             res_song = client.post("/jukebox/roll-and-play", json={"source": "song"}, headers=jwt_headers)
         assert res_song.status_code == 200
@@ -139,8 +143,10 @@ def test_roll_and_play_song_and_device_errors(db_session, active_user) -> None:
 
         mock_put_404 = MagicMock(status_code=404)
         with (
-            patch("app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"),
-            patch("app.services.jukebox_playback_service._spotify_put", return_value=mock_put_404),
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_404),
         ):
             res_no_device = client.post("/jukebox/roll-and-play", json={"source": "song"}, headers=jwt_headers)
         assert res_no_device.status_code == 404
@@ -170,9 +176,12 @@ def test_roll_and_play_1001_and_rough_trade_search_fallback(db_session, active_u
 
         for src in ("1001", "rough_trade"):
             with (
-                patch("app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"),
-                patch("app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
-                patch("app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+                patch(
+                    "backend.app.services.jukebox_playback_service._refresh_access_token",
+                    return_value="fake-access-token",
+                ),
+                patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
+                patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
             ):
                 res = client.post("/jukebox/roll-and-play", json={"source": src}, headers=jwt_headers)
             assert res.status_code == 200

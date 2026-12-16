@@ -117,7 +117,8 @@ export default function UserGuideSection() {
       <article id="guide-connecting" className="guide-chapter">
         <h3>2. Connecting & Importing History</h3>
         <p>
-          You can access all data sources from the <strong>Connect</strong> page (linked from your Profile).
+          You can access all data sources from the <strong>Connect</strong> page (linked from your
+          Profile).
         </p>
         <ol className="guide-steps">
           <li>
@@ -333,7 +334,9 @@ export default function UserGuideSection() {
             off records, and confirm completed albums via the post-listen prompt when you open a
             pick in Spotify. Lucky Dip gives you up to three rolls (Re-roll shows how many are
             left), and the button at the bottom of the Jukebox switches between the Flat and Arcade
-            views.
+            views. In the Flat view, you can also tap <strong>Play on Spotify</strong> to start
+            playback on your active Spotify Connect device, or generate a personal shortcut token in{" "}
+            <em>Settings → General → Album Jukebox</em> to spin hands-free while driving.
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can

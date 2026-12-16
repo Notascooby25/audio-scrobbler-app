@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from app.config import Settings
-from app.models import UserPreferences
+from backend.app.config import Settings
+from backend.app.models import UserPreferences
 
 
 def test_spotify_scopes_include_playback_control() -> None:
