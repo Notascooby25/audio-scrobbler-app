@@ -52,7 +52,7 @@ copy_live_data() {
     echo "Copying live data (read-only)..."
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$PREVIEW_PROD_USER@$PREVIEW_PROD_HOST" \
         "docker exec $PROD_DB_CONTAINER sh -c '$remote'" > "$DUMP.partial" 2>/dev/null \
-        || ! tail -n 5 "$DUMP.partial" | grep -q 'database dump complete'; then
+        || ! grep -q 'database dump complete' < <(tail -n 5 "$DUMP.partial"); then
         rm -f "$DUMP.partial"
         die "couldn't copy live data, so nothing was started. Check the server is reachable."
     fi
