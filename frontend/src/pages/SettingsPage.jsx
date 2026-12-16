@@ -121,7 +121,7 @@ export default function SettingsPage() {
   const [shortcutToken, setShortcutToken] = useState("");
   const [shortcutBusy, setShortcutBusy] = useState(false);
   const [shortcutError, setShortcutError] = useState("");
-  const [shortcutCopied, setShortcutCopied] = useState(false);
+  const [shortcutCopied, setShortcutCopied] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const saveTimer = useRef(null);
@@ -630,7 +630,7 @@ export default function SettingsPage() {
                   if (!session?.accessToken) return;
                   setShortcutBusy(true);
                   setShortcutError("");
-                  setShortcutCopied(false);
+                  setShortcutCopied("");
                   try {
                     const res = await generateJukeboxShortcutToken({ token: session.accessToken });
                     setShortcutToken(res.token || "");
@@ -656,6 +656,7 @@ export default function SettingsPage() {
                     if (!session?.accessToken) return;
                     setShortcutBusy(true);
                     setShortcutError("");
+                    setShortcutCopied("");
                     try {
                       await revokeJukeboxShortcutToken({ token: session.accessToken });
                       setShortcutToken("");
@@ -693,25 +694,64 @@ export default function SettingsPage() {
                 <code style={{ display: "block", wordBreak: "break-all", marginBottom: "0.5rem" }}>
                   {shortcutToken}
                 </code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(shortcutToken);
-                    setShortcutCopied(true);
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    flexWrap: "wrap",
+                    marginBottom: "0.75rem",
                   }}
                 >
-                  {shortcutCopied ? "Copied!" : "Copy token"}
-                </button>
-                <p style={{ margin: "0.75rem 0 0.25rem", fontSize: "0.9rem" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shortcutToken);
+                      setShortcutCopied("token");
+                    }}
+                  >
+                    {shortcutCopied === "token" ? "Copied token!" : "Copy token"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(
+                        `${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`
+                      );
+                      setShortcutCopied("url");
+                    }}
+                  >
+                    {shortcutCopied === "url" ? "Copied URL!" : "Copy URL"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText('{"source": "library"}');
+                      setShortcutCopied("body");
+                    }}
+                  >
+                    {shortcutCopied === "body" ? "Copied JSON!" : "Copy JSON"}
+                  </button>
+                </div>
+                <p style={{ margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
                   <strong>POST URL:</strong>{" "}
                   <code>{`${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`}</code>
                 </p>
                 <p style={{ margin: "0.25rem 0", fontSize: "0.9rem" }}>
-                  <strong>Header:</strong> <code>X-Jukebox-Token: &lt;your-token&gt;</code>
+                  <strong>Headers:</strong> <code>X-Jukebox-Token: &lt;your-token&gt;</code> and{" "}
+                  <code>Content-Type: application/json</code>
                 </p>
-                <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem" }}>
+                <p style={{ margin: "0.25rem 0", fontSize: "0.9rem" }}>
                   <strong>JSON Body:</strong> <code>{`{"source": "library"}`}</code> (or{" "}
                   <code>"1001"</code>, <code>"rough_trade"</code>, <code>"song"</code>)
+                </p>
+                <p
+                  style={{ margin: "0.5rem 0 0", fontSize: "0.85rem", color: "var(--color-muted)" }}
+                >
+                  In Android HTTP Shortcuts, use a <strong>Regular Shortcut</strong> (Response:{" "}
+                  <strong>Toast</strong>). If your server uses Cloudflare Access, also add{" "}
+                  <code>CF-Access-Client-Id</code> and <code>CF-Access-Client-Secret</code> headers
+                  and tap <strong>Reconnect Spotify</strong> under{" "}
+                  <strong>Settings → Scrobble</strong>.
                 </p>
               </div>
             )}
