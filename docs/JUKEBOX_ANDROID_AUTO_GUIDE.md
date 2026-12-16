@@ -26,7 +26,7 @@ Android Auto does not allow third-party web apps to add custom buttons directly 
 3. Give it a clear name, such as `Spin Jukebox`.
 4. Under **Basic Request Settings**:
    - **Method:** `POST`
-   - **URL:** `https://<your-app-url>/api/jukebox/roll-and-play` *(use the exact POST URL shown in Settings)*
+   - **URL:** `https://<your-app-url>/jukebox/roll-and-play` *(use the exact POST URL shown in Settings)*
 5. Under **Headers**, add two headers:
    - `X-Jukebox-Token`: `<your-token>`
    - `Content-Type`: `application/json`
@@ -51,7 +51,7 @@ Android Auto does not allow third-party web apps to add custom buttons directly 
 
 1. Open the **Shortcuts** app on your iPhone and tap **+** to create a new shortcut (for example, `Spin Jukebox`).
 2. Add the **Get Contents of URL** action.
-3. Set the URL to `https://<your-app-url>/api/jukebox/roll-and-play` *(the exact POST URL from Settings)*.
+3. Set the URL to `https://<your-app-url>/jukebox/roll-and-play` *(the exact POST URL from Settings)*.
 4. Tap **Show More** and set:
    - **Method:** `POST`
    - **Headers:**
