@@ -1,6 +1,6 @@
 import { toQueryParams } from "./dateRange";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 async function parseResponse(response) {
   if (!response.ok) {
@@ -868,6 +868,48 @@ export async function dismissRoughTradePendingPlay({ token, albumId = null }) {
   return parseResponse(response);
 }
 
+export async function generateJukeboxShortcutToken({ token }) {
+  const response = await fetch(`${API_BASE_URL}/users/me/settings/jukebox-shortcut-token`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
+}
+
+export async function revokeJukeboxShortcutToken({ token }) {
+  const response = await fetch(`${API_BASE_URL}/users/me/settings/jukebox-shortcut-token`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(response);
+}
+
+export async function rollAndPlayJukebox({
+  token,
+  source = null,
+  mode = "any",
+  spotifyUri = null,
+  title = null,
+  artist = null,
+  artworkUrl = null,
+}) {
+  const response = await fetch(`${API_BASE_URL}/jukebox/roll-and-play`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      source,
+      mode,
+      spotify_uri: spotifyUri,
+      title,
+      artist,
+      artwork_url: artworkUrl,
+    }),
+  });
+  return parseResponse(response);
+}
 
 export async function fetchFollowingCompatibility({ token }) {
   const response = await fetch(`${API_BASE_URL}/users/following/compatibility`, {

@@ -19,6 +19,9 @@ import {
   markNotificationsRead,
   deleteNotification,
   clearNotifications,
+  generateJukeboxShortcutToken,
+  revokeJukeboxShortcutToken,
+  API_BASE_URL,
 } from "../api";
 import { readSession } from "../session";
 import ImportProgressBar from "../components/ImportProgressBar";
@@ -115,6 +118,10 @@ export default function SettingsPage() {
   const [backfillProgress, setBackfillProgress] = useState(null);
   const [exportingFormat, setExportingFormat] = useState(null);
   const [exportError, setExportError] = useState("");
+  const [shortcutToken, setShortcutToken] = useState("");
+  const [shortcutBusy, setShortcutBusy] = useState(false);
+  const [shortcutError, setShortcutError] = useState("");
+  const [shortcutCopied, setShortcutCopied] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const saveTimer = useRef(null);
@@ -502,7 +509,9 @@ export default function SettingsPage() {
                         height: "32px",
                         borderRadius: "50%",
                         backgroundColor: preset.hex,
-                        border: selected ? "2px solid var(--color-ink)" : "1px solid var(--color-border)",
+                        border: selected
+                          ? "2px solid var(--color-ink)"
+                          : "1px solid var(--color-border)",
                         outline: selected ? "2px solid var(--color-surface)" : "none",
                         outlineOffset: "-4px",
                         cursor: "pointer",
@@ -603,6 +612,109 @@ export default function SettingsPage() {
             )}
             {status === "saving" && <p role="status">Saving...</p>}
             {status === "saved" && <p role="status">Saved</p>}
+
+            <hr style={{ margin: "1.25rem 0", borderColor: "var(--color-border)" }} />
+            <h3>Voice &amp; Phone Shortcut (Android Auto / Driving)</h3>
+            <p>
+              Generate a personal shortcut token to spin the Jukebox hands-free from your phone
+              (e.g. Android HTTP Shortcuts or Google Assistant) and start playback on Spotify
+              Connect.
+            </p>
+            <div
+              style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}
+            >
+              <button
+                type="button"
+                disabled={shortcutBusy}
+                onClick={async () => {
+                  if (!session?.accessToken) return;
+                  setShortcutBusy(true);
+                  setShortcutError("");
+                  setShortcutCopied(false);
+                  try {
+                    const res = await generateJukeboxShortcutToken({ token: session.accessToken });
+                    setShortcutToken(res.token || "");
+                    setSettings((prev) =>
+                      prev ? { ...prev, has_jukebox_shortcut_token: true } : prev
+                    );
+                  } catch (err) {
+                    setShortcutError(err?.message || "Failed to generate shortcut token");
+                  } finally {
+                    setShortcutBusy(false);
+                  }
+                }}
+              >
+                {settings.has_jukebox_shortcut_token
+                  ? "Rotate shortcut token"
+                  : "Generate shortcut token"}
+              </button>
+              {settings.has_jukebox_shortcut_token && (
+                <button
+                  type="button"
+                  disabled={shortcutBusy}
+                  onClick={async () => {
+                    if (!session?.accessToken) return;
+                    setShortcutBusy(true);
+                    setShortcutError("");
+                    try {
+                      await revokeJukeboxShortcutToken({ token: session.accessToken });
+                      setShortcutToken("");
+                      setSettings((prev) =>
+                        prev ? { ...prev, has_jukebox_shortcut_token: false } : prev
+                      );
+                    } catch (err) {
+                      setShortcutError(err?.message || "Failed to revoke shortcut token");
+                    } finally {
+                      setShortcutBusy(false);
+                    }
+                  }}
+                >
+                  Revoke token
+                </button>
+              )}
+            </div>
+            {shortcutError && (
+              <p role="alert" style={{ color: "#E11D48", marginTop: "0.5rem" }}>
+                {shortcutError}
+              </p>
+            )}
+            {shortcutToken && (
+              <div
+                style={{
+                  marginTop: "0.75rem",
+                  padding: "0.75rem",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "6px",
+                }}
+              >
+                <p style={{ margin: "0 0 0.5rem", fontWeight: 600 }}>
+                  Copy this token now (shown once):
+                </p>
+                <code style={{ display: "block", wordBreak: "break-all", marginBottom: "0.5rem" }}>
+                  {shortcutToken}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(shortcutToken);
+                    setShortcutCopied(true);
+                  }}
+                >
+                  {shortcutCopied ? "Copied!" : "Copy token"}
+                </button>
+                <p style={{ margin: "0.75rem 0 0.25rem", fontSize: "0.9rem" }}>
+                  <strong>POST URL:</strong>{" "}
+                  <code>{`${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`}</code>
+                </p>
+                <p style={{ margin: "0.25rem 0", fontSize: "0.9rem" }}>
+                  <strong>Header:</strong> <code>X-Jukebox-Token: &lt;your-token&gt;</code>
+                </p>
+                <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem" }}>
+                  <strong>JSON Body:</strong> <code>{`{"source": "library"}`}</code> (or{" "}
+                  <code>"1001"</code>, <code>"rough_trade"</code>, <code>"song"</code>)
+                </p>
+              </div>
+            )}
           </section>
 
           <HomeCitySection

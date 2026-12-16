@@ -26,6 +26,9 @@ export default function FlatJukebox({
   setExcludeCompleted,
   onToggle1001Completed,
   onToggleRoughTradeCompleted,
+  onPlayOnSpotify,
+  playingOnSpotify = false,
+  playStatus = null,
 }) {
   const [spinning, setSpinning] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
@@ -391,7 +394,32 @@ export default function FlatJukebox({
         >
           Open in Spotify ↗
         </a>
+        {onPlayOnSpotify && currentPick && (
+          <button
+            type="button"
+            className="jukebox-action-reroll"
+            disabled={busy || playingOnSpotify}
+            onClick={() => onPlayOnSpotify(currentPick)}
+          >
+            {playingOnSpotify ? "Starting..." : "▶ Play on Spotify"}
+          </button>
+        )}
       </div>
+
+      {playStatus && (
+        <div
+          role="status"
+          style={{
+            marginTop: "10px",
+            fontSize: "12px",
+            color: playStatus.type === "error" ? "#E11D48" : "var(--color-muted)",
+            fontWeight: 600,
+            textAlign: "center",
+          }}
+        >
+          {playStatus.message}
+        </div>
+      )}
 
       {outOfRolls && (
         <div

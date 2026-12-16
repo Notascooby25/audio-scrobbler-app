@@ -150,4 +150,19 @@ describe("FlatJukebox", () => {
     const artistEl = screen.getByText(/Neil Young & Crazy Horse/);
     expect(artistEl.style.whiteSpace).not.toBe("nowrap");
   });
+
+  it("renders Play on Spotify button when onPlayOnSpotify is provided and shows status", () => {
+    const onPlayOnSpotify = vi.fn();
+    render(
+      <FlatJukebox
+        {...defaultProps}
+        onPlayOnSpotify={onPlayOnSpotify}
+        playStatus={{ type: "ok", message: 'Playing "Abbey Road" on Spotify' }}
+      />
+    );
+    const playBtn = screen.getByRole("button", { name: /Play on Spotify/i });
+    fireEvent.click(playBtn);
+    expect(onPlayOnSpotify).toHaveBeenCalledWith(defaultProps.currentPick);
+    expect(screen.getByRole("status")).toHaveTextContent('Playing "Abbey Road" on Spotify');
+  });
 });
