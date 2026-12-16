@@ -12,7 +12,15 @@ from sqlalchemy.pool import StaticPool
 from backend.app.api.deps import get_current_user
 from backend.app.db import Base, get_db
 from backend.app.main import app
-from backend.app.models import LikedTrack, SavedAlbum, User, UserPreferences
+from backend.app.models import (
+    BlockedItem,
+    LikedTrack,
+    SavedAlbum,
+    User,
+    User1001PendingConfirmation,
+    UserPreferences,
+    UserRoughTradePendingConfirmation,
+)
 from backend.app.security import encrypt_refresh_token
 from backend.app.services.auth_service import create_access_token
 
@@ -142,20 +150,104 @@ def test_roll_and_play_song_and_device_errors(db_session, active_user) -> None:
         assert res_song.json()["spotify_uri"] == "spotify:track:track999"
 
         mock_put_404 = MagicMock(status_code=404)
+        mock_devices_empty = MagicMock(ok=True, json=lambda: {"devices": []})
         with (
             patch(
                 "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
             ),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_devices_empty),
             patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_404),
         ):
             res_no_device = client.post("/jukebox/roll-and-play", json={"source": "song"}, headers=jwt_headers)
         assert res_no_device.status_code == 404
         assert "No active Spotify device" in res_no_device.json()["detail"]
+        assert "Glory Box" in res_no_device.json()["detail"]
     finally:
         app.dependency_overrides.clear()
 
 
-def test_roll_and_play_1001_and_rough_trade_search_fallback(db_session, active_user) -> None:
+def test_roll_and_play_falls_back_to_available_smartphone_device(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        saved = SavedAlbum(
+            user_id=active_user.id,
+            spotify_album_id="album123",
+            album_name="Dummy",
+            artist_name="Portishead",
+            added_at=datetime.now(timezone.utc),
+        )
+        db_session.add(saved)
+        db_session.commit()
+
+        mock_devices = MagicMock(
+            ok=True,
+            json=lambda: {
+                "devices": [
+                    {"id": "speaker-1", "type": "Speaker", "is_active": False, "is_restricted": False},
+                    {"id": "phone-1", "type": "Smartphone", "is_active": False, "is_restricted": False},
+                ]
+            },
+        )
+        put_calls: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_calls.append({"params": params, "json_body": json_body})
+            if params and params.get("device_id") == "phone-1":
+                return MagicMock(status_code=204)
+            return MagicMock(status_code=404)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_devices),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "library"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        assert len(put_calls) == 2
+        assert put_calls[0]["params"] is None
+        assert put_calls[1]["params"] == {"device_id": "phone-1"}
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_roll_and_play_excludes_blocked_liked_tracks(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="blocked1",
+                track_name="Blocked Song",
+                artist_name="Blocked Artist",
+                album_name="Blocked Album",
+                added_at=datetime.now(timezone.utc),
+            )
+        )
+        db_session.add(
+            BlockedItem(
+                user_id=active_user.id,
+                entity_type="artist",
+                name="blocked artist",
+            )
+        )
+        db_session.commit()
+
+        with patch(
+            "backend.app.services.jukebox_playback_service._refresh_access_token", return_value="fake-access-token"
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "song"}, headers=jwt_headers)
+        assert res.status_code == 404
+        assert "No Spotify tracks found" in res.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_roll_and_play_1001_and_rough_trade_search_fallback_and_pending_play(db_session, active_user) -> None:
     app.dependency_overrides[get_db] = lambda: db_session
     jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
     try:
@@ -187,5 +279,23 @@ def test_roll_and_play_1001_and_rough_trade_search_fallback(db_session, active_u
             assert res.status_code == 200
             assert res.json()["source"] == src
             assert res.json()["spotify_uri"] == "spotify:album:searched123"
+
+        assert (
+            db_session.query(User1001PendingConfirmation)
+            .filter(
+                User1001PendingConfirmation.user_id == active_user.id, User1001PendingConfirmation.dismissed.is_(False)
+            )
+            .count()
+            == 1
+        )
+        assert (
+            db_session.query(UserRoughTradePendingConfirmation)
+            .filter(
+                UserRoughTradePendingConfirmation.user_id == active_user.id,
+                UserRoughTradePendingConfirmation.dismissed.is_(False),
+            )
+            .count()
+            == 1
+        )
     finally:
         app.dependency_overrides.clear()

@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.64.1",
+    date: "2026-12-16",
+    changes: [
+      "Album Jukebox & Spotify Connect: added automatic fallback to available Spotify devices (preferring your phone) when no active device is registered, and recorded pending-play confirmations for 1001 Albums and Rough Trade spins.",
+      "Settings → Album Jukebox: added one-tap Copy URL and Copy JSON buttons alongside the shortcut token, plus clearer Android HTTP Shortcuts and Cloudflare Access Service Token guidance.",
+    ],
+  },
+  {
     version: "0.64.0",
     date: "2026-12-16",
     changes: [
