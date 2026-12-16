@@ -11,11 +11,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..datetime_utils import utc_now
-from ..models import LikedTrack, ListeningEvent, SavedAlbum, User, UserPreferences
+from ..models import BlockedItem, LikedTrack, ListeningEvent, SavedAlbum, User, UserPreferences
 from ..queries.analytics_queries import not_blocked_clause
 from . import preferences_service
-from .catalog_1001_service import get_user_1001_catalog
-from .catalog_rough_trade_service import get_user_rough_trade_catalog
+from .catalog_1001_service import get_user_1001_catalog, record_user_1001_pending_play
+from .catalog_rough_trade_service import get_user_rough_trade_catalog, record_user_rough_trade_pending_play
 from .spotify_library_service import _refresh_access_token
 from .spotify_oauth_service import (
     SpotifyRateLimitedError,
@@ -129,6 +129,26 @@ def search_spotify_album_uri(access_token: str, artist_name: str, album_name: st
     return uri, url
 
 
+def _find_fallback_device_id(access_token: str) -> str | None:
+    try:
+        resp = _spotify_get(f"{SPOTIFY_API_BASE}/me/player/devices", access_token)
+    except (SpotifyRateLimitedError, requests.RequestException):
+        return None
+    if not resp.ok:
+        return None
+    devices = resp.json().get("devices", [])
+    usable = [d for d in devices if isinstance(d, dict) and d.get("id") and not d.get("is_restricted")]
+    if not usable:
+        return None
+    for device in usable:
+        if device.get("is_active"):
+            return str(device["id"])
+    for device in usable:
+        if str(device.get("type") or "").lower() == "smartphone":
+            return str(device["id"])
+    return str(usable[0]["id"])
+
+
 def start_spotify_playback(access_token: str, spotify_uri: str, device_id: str | None = None) -> None:
     params = {"device_id": device_id} if device_id else None
     if spotify_uri.startswith("spotify:track:"):
@@ -137,6 +157,16 @@ def start_spotify_playback(access_token: str, spotify_uri: str, device_id: str |
         body = {"context_uri": spotify_uri}
 
     resp = _spotify_put(f"{SPOTIFY_API_BASE}/me/player/play", access_token, params=params, json_body=body)
+    if resp.status_code == 404 and not device_id:
+        fallback_device_id = _find_fallback_device_id(access_token)
+        if fallback_device_id:
+            resp = _spotify_put(
+                f"{SPOTIFY_API_BASE}/me/player/play",
+                access_token,
+                params={"device_id": fallback_device_id},
+                json_body=body,
+            )
+
     if resp.status_code in (200, 202, 204):
         return
     if resp.status_code == 404:
@@ -239,7 +269,25 @@ def _pick_from_library(db: Session, user: User, mode: str) -> dict[str, Any]:
     return _select_by_mode(items, mode)
 
 
+def _is_blocked_liked_track(
+    track: LikedTrack,
+    blocked_artists: set[str],
+    blocked_albums: set[str],
+    blocked_tracks: set[str],
+) -> bool:
+    if (track.artist_name or "").lower() in blocked_artists:
+        return True
+    if (track.album_name or "").lower() in blocked_albums:
+        return True
+    return (track.track_name or "").lower() in blocked_tracks
+
+
 def _pick_from_song(db: Session, user: User) -> dict[str, Any]:
+    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user.id).all()
+    blocked_artists = {b.name.lower() for b in blocked_rows if b.entity_type == "artist"}
+    blocked_albums = {b.name.lower() for b in blocked_rows if b.entity_type == "album"}
+    blocked_tracks = {b.name.lower() for b in blocked_rows if b.entity_type == "track"}
+
     liked = db.query(LikedTrack).filter(LikedTrack.user_id == user.id).all()
     candidates: list[dict[str, Any]] = [
         {
@@ -252,7 +300,7 @@ def _pick_from_song(db: Session, user: User) -> dict[str, Any]:
             "spotify_url": f"https://open.spotify.com/track/{t.spotify_track_id}",
         }
         for t in liked
-        if t.spotify_track_id
+        if t.spotify_track_id and not _is_blocked_liked_track(t, blocked_artists, blocked_albums, blocked_tracks)
     ]
     if not candidates:
         events = (
@@ -300,9 +348,17 @@ def roll_and_play(
     if not user.refresh_token_cipher:
         raise SpotifyPlaybackError(400, "Spotify is not connected for this account.")
 
+    blocked_until = spotify_rate_limit_blocked_until()
+    if blocked_until:
+        raise SpotifyPlaybackError(429, str(SpotifyRateLimitedError(blocked_until)))
+
     try:
         access_token = _refresh_access_token(db, user)
     except requests.HTTPError as exc:
+        resp = getattr(exc, "response", None)
+        if resp is not None and resp.status_code == 429:
+            blocked = _mark_spotify_rate_limited(resp.headers.get("Retry-After"))
+            raise SpotifyPlaybackError(429, str(SpotifyRateLimitedError(blocked))) from exc
         raise SpotifyPlaybackError(401, "Could not refresh Spotify session. Please re-connect Spotify.") from exc
 
     effective_source = source or "library"
@@ -324,6 +380,7 @@ def roll_and_play(
         raw_items = [
             {
                 "kind": "album",
+                "album_id": a.get("id"),
                 "title": a["album_name"],
                 "album": a["album_name"],
                 "artist": a["artist_name"],
@@ -339,6 +396,7 @@ def roll_and_play(
         raw_items = [
             {
                 "kind": "album",
+                "album_id": a.get("id"),
                 "title": a["album_name"],
                 "album": a["album_name"],
                 "artist": a["artist_name"],
@@ -382,11 +440,23 @@ def roll_and_play(
         start_spotify_playback(access_token, resolved_uri, device_id=device_id)
     except SpotifyRateLimitedError as exc:
         raise SpotifyPlaybackError(429, str(exc)) from exc
+    except SpotifyPlaybackError as exc:
+        if exc.status_code == 404:
+            raise SpotifyPlaybackError(
+                404,
+                f"No active Spotify device found for '{chosen.get('title')}' by {chosen.get('artist')}. "
+                "Open Spotify on your phone or car and try again.",
+            ) from exc
+        raise
 
     saved_album_obj = chosen.get("saved_album_obj")
     if isinstance(saved_album_obj, SavedAlbum):
         saved_album_obj.last_picked_at = utc_now()
         db.commit()
+    elif effective_source == "1001" and chosen.get("album_id"):
+        record_user_1001_pending_play(db, user.id, int(chosen["album_id"]))
+    elif effective_source == "rough_trade" and chosen.get("album_id"):
+        record_user_rough_trade_pending_play(db, user.id, int(chosen["album_id"]))
 
     return {
         "status": "playing",
