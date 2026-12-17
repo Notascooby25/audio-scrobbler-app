@@ -42,6 +42,16 @@ class SecurePreferences(context: Context) {
         return CustomPreset.listFromJson(prefs.getString(KEY_CUSTOM_PRESETS, null))
     }
 
+    fun getDismissedUpdateVersionCode(): Int {
+        return prefs.getInt(KEY_DISMISSED_UPDATE_VERSION_CODE, 0)
+    }
+
+    fun setDismissedUpdateVersionCode(versionCode: Int) {
+        prefs.edit()
+            .putInt(KEY_DISMISSED_UPDATE_VERSION_CODE, versionCode)
+            .apply()
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
@@ -99,5 +109,6 @@ class SecurePreferences(context: Context) {
         private const val KEY_CF_CLIENT_ID = "cf_client_id"
         private const val KEY_CF_CLIENT_SECRET_ENC = "cf_client_secret_enc"
         private const val KEY_CUSTOM_PRESETS = "custom_jukebox_presets"
+        private const val KEY_DISMISSED_UPDATE_VERSION_CODE = "dismissed_update_version_code"
     }
 }
