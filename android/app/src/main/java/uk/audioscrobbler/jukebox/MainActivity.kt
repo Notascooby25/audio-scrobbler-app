@@ -5,12 +5,15 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
@@ -25,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.audioscrobbler.jukebox.databinding.ActivityMainBinding
 import uk.audioscrobbler.jukebox.databinding.DialogJukeboxCustomizerBinding
+import java.io.File
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
@@ -38,6 +42,20 @@ class MainActivity : AppCompatActivity() {
     private var setupExpanded = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
     private var pendingUpdate: AppUpdateInfo? = null
+    private var pendingInstallApkFile: File? = null
+    private var downloadingApk = false
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val apkFile = pendingInstallApkFile
+        pendingInstallApkFile = null
+        if (apkFile != null && apkFile.exists() && packageManager.canRequestPackageInstalls()) {
+            launchSystemApkInstaller(apkFile)
+        } else if (apkFile != null) {
+            showStatus("Allow \"Install unknown apps\" for Scrobbler Jukebox, or tap GitHub Release to install manually.")
+        }
+    }
 
     private val spinOptions = listOf(
         "Spin Library (Any)" to RollRequest(source = "library", mode = "any"),
@@ -85,8 +103,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnDownloadApk.setOnClickListener {
-            val url = pendingUpdate?.apkUrl ?: AppUpdateChecker.DEFAULT_APK_URL
-            openBrowserUrl(url)
+            startInAppApkUpdate()
         }
 
         binding.btnViewRelease.setOnClickListener {
@@ -476,6 +493,7 @@ class MainActivity : AppCompatActivity() {
                     is UpdateCheckResult.UpToDate -> {
                         pendingUpdate = null
                         binding.cardUpdateBanner.visibility = View.GONE
+                        clearCachedUpdateApks()
                         if (manual) {
                             showStatus(
                                 "You are on the latest version (v${BuildConfig.VERSION_NAME}, build #${BuildConfig.VERSION_CODE})."
@@ -494,6 +512,117 @@ class MainActivity : AppCompatActivity() {
                     binding.btnCheckUpdates.text = getString(R.string.btn_check_updates)
                 }
             }
+        }
+    }
+
+    private fun startInAppApkUpdate() {
+        if (downloadingApk) return
+        val url = pendingUpdate?.apkUrl ?: AppUpdateChecker.DEFAULT_APK_URL
+        val versionLabel = pendingUpdate?.versionName?.let { "v$it" } ?: "latest"
+        val destFile = File(File(cacheDir, "updates"), "ScrobblerJukebox.apk")
+
+        downloadingApk = true
+        binding.btnDownloadApk.isEnabled = false
+        binding.btnCheckUpdates.isEnabled = false
+        binding.btnDownloadApk.text = getString(R.string.btn_downloading_apk)
+        showStatus("Downloading Scrobbler Jukebox $versionLabel…")
+
+        uiScope.launch {
+            try {
+                var lastReportedPercent = -1
+                var lastReportedMbTenths = -1L
+                val result = withContext(Dispatchers.IO) {
+                    updateChecker.downloadApk(url, destFile) { downloaded, total ->
+                        if (total > 0L) {
+                            val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                            if (pct == 100 || pct - lastReportedPercent >= 5) {
+                                lastReportedPercent = pct
+                                uiScope.launch {
+                                    binding.btnDownloadApk.text = getString(R.string.btn_downloading_apk) + " $pct%"
+                                    showStatus("Downloading Scrobbler Jukebox $versionLabel… $pct%")
+                                }
+                            }
+                        } else {
+                            val tenths = downloaded / (100L * 1024L)
+                            if (tenths != lastReportedMbTenths) {
+                                lastReportedMbTenths = tenths
+                                val mb = tenths / 10.0
+                                uiScope.launch {
+                                    showStatus("Downloading Scrobbler Jukebox $versionLabel… %.1f MB".format(mb))
+                                }
+                            }
+                        }
+                    }
+                }
+                when (result) {
+                    is ApkDownloadResult.Success -> {
+                        showStatus("Download complete. Opening Android installer…")
+                        promptAndLaunchApkInstaller(result.apkFile)
+                    }
+                    is ApkDownloadResult.Failed -> {
+                        showStatus("Update download failed: ${result.reason}\nYou can also tap GitHub Release.")
+                    }
+                }
+            } finally {
+                downloadingApk = false
+                binding.btnDownloadApk.isEnabled = true
+                binding.btnCheckUpdates.isEnabled = true
+                binding.btnDownloadApk.text = getString(R.string.btn_download_apk)
+            }
+        }
+    }
+
+    private fun promptAndLaunchApkInstaller(apkFile: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkFile = apkFile
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Allow app installs")
+                .setMessage(
+                    "To install updates directly inside Scrobbler Jukebox, enable \"Allow from this source\" on the next screen, then press Back."
+                )
+                .setPositiveButton("Open Settings") { _, _ ->
+                    val settingsIntent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName"),
+                    )
+                    try {
+                        installPermissionLauncher.launch(settingsIntent)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingInstallApkFile = null
+                        showStatus("Could not open install permissions screen. Tap GitHub Release instead.")
+                    }
+                }
+                .setNegativeButton("Cancel") { _, _ ->
+                    pendingInstallApkFile = null
+                    showStatus("Update downloaded. Allow \"Install unknown apps\" or tap GitHub Release to install.")
+                }
+                .show()
+            return
+        }
+        launchSystemApkInstaller(apkFile)
+    }
+
+    private fun launchSystemApkInstaller(apkFile: File) {
+        val apkUri = FileProvider.getUriForFile(
+            this,
+            "${BuildConfig.APPLICATION_ID}.fileprovider",
+            apkFile,
+        )
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(installIntent)
+        } catch (_: ActivityNotFoundException) {
+            showStatus("No Android package installer available. Tap GitHub Release instead.")
+        }
+    }
+
+    private fun clearCachedUpdateApks() {
+        val updatesDir = File(cacheDir, "updates")
+        if (updatesDir.exists()) {
+            updatesDir.listFiles()?.forEach { it.delete() }
         }
     }
 
