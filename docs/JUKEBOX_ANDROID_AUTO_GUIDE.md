@@ -79,11 +79,26 @@ You can create separate shortcuts (e.g. `Spin 1001 Albums`, `Spin Rough Trade`, 
 | --- | --- | --- | --- |
 | `source` | `"library"`, `"1001"`, `"rough_trade"`, `"song"` | `"library"` | Picks from your Library, 1001 Albums, Rough Trade Top 100, or a single random song. |
 | `mode` | `"any"`, `"unplayed"`, `"least"`, `"most"` | `"any"` | Filters album picks by play history (e.g. `"unplayed"` for records you haven't heard yet). |
+| `decades` *(or `decade`)* | `[1970, 1980]`, `["90s"]`, `[2000]`, `"2000s"` | All decades | Optional release-decade filter for `"1001"`, `"library"` (saved albums), and `"rough_trade"`. Omit it to spin from any era. |
 
 Example — pick an unplayed album from **1001 Albums**:
 
 ```json
 {"source": "1001", "mode": "unplayed"}
+```
+
+Example — create decade-specific voice shortcuts (e.g. *"Spin 2000s 1001"* or *"Spin 90s Library"*):
+
+```json
+{"source": "1001", "mode": "unplayed", "decades": [2000]}
+```
+
+```json
+{"source": "library", "decades": ["90s"]}
+```
+
+```json
+{"source": "1001", "mode": "unplayed", "decades": [1970, 1980]}
 ```
 
 ---
@@ -95,4 +110,5 @@ Example — pick an unplayed album from **1001 Albums**:
 - **"No active Spotify device" / nothing plays:** Open Spotify on your phone or in Android Auto/CarPlay and play/pause a track briefly so Spotify Connect registers your phone, then run the shortcut again.
 - **`403` / playback permissions error:** Go to **Settings → Scrobble** and tap **Reconnect Spotify** so your account has the playback control scopes.
 - **`401 Unauthorized`:** Check that your `X-Jukebox-Token` header matches the full token (starting with `jbx_`) and hasn't been rotated or revoked in Settings.
-- **Car voice assistant doesn't recognise the shortcut:** Keep the shortcut name short and easy to pronounce (for example, `Spin Jukebox` or `Lucky Dip`).
+- **"No albums found for the selected decade(s)":** Your selected source has no albums with release years in that decade (for `"library"`, check that your Jukebox uses synced Spotify saved albums rather than Library Archive).
+- **Car voice assistant doesn't recognise the shortcut:** Keep the shortcut name short and easy to pronounce (for example, `Spin Jukebox`, `Spin 90s 1001`, or `Spin 2000s 1001`).
