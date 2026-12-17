@@ -339,7 +339,8 @@ export default function UserGuideSection() {
             <em>Settings → General → Album Jukebox</em> to spin hands-free while driving (either via
             phone shortcuts or the Android Auto companion app—including customisable presets built
             with the Jukebox Customiser for Library, 1001, Rough Trade, Singles, Decades, Genres,
-            Daily Pick, and Forgotten Favourites).
+            Daily Pick, and Forgotten Favourites, plus automatic GitHub update alerts inside the
+            phone app).
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can

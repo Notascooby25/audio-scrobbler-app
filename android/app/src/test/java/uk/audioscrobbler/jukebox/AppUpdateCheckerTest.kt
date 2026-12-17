@@ -127,6 +127,12 @@ class AppUpdateCheckerTest {
         )
         assertEquals(AppUpdateChecker.DEFAULT_APK_URL, otherRepo)
 
+        val traversalUrl = AppUpdateChecker.sanitizeGithubReleaseUrl(
+            "https://github.com/Notascooby25/audio-scrobbler-app/../../someone-else/evil/releases/download/v1/app.apk",
+            AppUpdateChecker.DEFAULT_APK_URL,
+        )
+        assertEquals(AppUpdateChecker.DEFAULT_APK_URL, traversalUrl)
+
         val validAsset = "https://objects.githubusercontent.com/github-production-release-asset/12345"
         assertEquals(
             validAsset,

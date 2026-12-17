@@ -38,6 +38,7 @@ If you want dedicated car-screen menus in Android Auto (**My Jukeboxes**, **Spin
 4. Tap **Save Settings** (which tucks the Setup panel back away) and **Test Connection** (confirms Today's Daily Pick and your Forgotten Favourites list load).
 5. Tap **+ New** under **My Custom Jukeboxes** to build custom one-tap presets without typing JSON—pick an optional title, **Albums** or **Singles**, a collection, optional **Decades** (e.g. `80s` + `90s`), and optional **Genres** (e.g. `Pop`).
 6. In your car, open **Scrobbler Jukebox** in Android Auto to browse **My Jukeboxes**, **Spin**, **Decades**, and **Forgotten**.
+7. **Updates without losing settings:** When a new APK build is published to `android-latest`, the phone app shows an **Update available** banner with **Download APK** and **GitHub Release** buttons (or tap **Check for updates** in the version footer). As long as CI signs releases with your persistent keystore (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Repository Secrets), installing the new APK overwrites the existing app in place and preserves your Server URL, `jbx_` token, Cloudflare Access credentials, and custom presets. *(If your phone currently has an earlier debug-signed build installed, uninstall it once before installing the first release-signed APK.)*
 
 ### Option B: HTTP Shortcuts (Voice / Automation)
 

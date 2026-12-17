@@ -106,7 +106,7 @@ class AppUpdateChecker(
             val trimmed = rawUrl?.trim().orEmpty()
             if (trimmed.isEmpty()) return fallback
             val uri = try {
-                URI(trimmed)
+                URI(trimmed).normalize()
             } catch (_: Exception) {
                 return fallback
             }

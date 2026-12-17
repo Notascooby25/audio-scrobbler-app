@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.66.1",
+    date: "2026-12-17",
+    changes: [
+      "Scrobbler Jukebox Android app: added an in-app Update available banner on your phone when a newer APK is published to the `android-latest` GitHub Release (with direct Download APK, GitHub Release, and Later buttons, plus a Check for updates footer), and published `version.json` release metadata alongside the APK so release-signed builds update in place while keeping your saved URL, token, Cloudflare credentials, and presets.",
+    ],
+  },
+  {
     version: "0.66.0",
     date: "2026-12-17",
     changes: [

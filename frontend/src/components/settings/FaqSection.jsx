@@ -323,8 +323,9 @@ const FAQ_DATA = [
           device, and you can also generate a Voice &amp; Phone Shortcut token in{" "}
           <em>Settings → General → Album Jukebox</em> for hands-free spins while driving (using HTTP
           Shortcuts / Apple Shortcuts or the companion Android Auto APK, which tucks connection
-          details behind a <em>Setup</em> button and includes a tap-to-select Jukebox Customiser for
-          custom album or single mixes by decade and genre).
+          details behind a <em>Setup</em> button, includes a tap-to-select Jukebox Customiser for
+          custom album or single mixes by decade and genre, and notifies you inside the phone app
+          when a newer APK build is released on GitHub).
         </p>
       </>
     ),
