@@ -14,6 +14,7 @@ from backend.app.db import Base, get_db
 from backend.app.main import app
 from backend.app.models import (
     BlockedItem,
+    GenreCache,
     LikedTrack,
     ListeningEvent,
     SavedAlbum,
@@ -24,7 +25,7 @@ from backend.app.models import (
 )
 from backend.app.security import encrypt_refresh_token
 from backend.app.services.auth_service import create_access_token
-from backend.app.services.jukebox_playback_service import SpotifyPlaybackError, normalize_decades
+from backend.app.services.jukebox_playback_service import SpotifyPlaybackError, normalize_decades, normalize_genres
 
 client = TestClient(app)
 
@@ -465,13 +466,6 @@ def test_roll_and_play_library_decade_filtering_and_song_error(db_session, activ
                 headers=jwt_headers,
             )
             assert res_unfiltered.status_code == 200
-
-            res_song = client.post(
-                "/jukebox/roll-and-play",
-                json={"source": "song", "decades": [1990]},
-                headers=jwt_headers,
-            )
-            assert res_song.status_code == 400
     finally:
         app.dependency_overrides.clear()
 
@@ -579,5 +573,250 @@ def test_car_menu_and_daily_forgotten_roll_and_play(db_session, active_user) -> 
                 headers={"X-Jukebox-Token": raw_token},
             )
             assert res_daily_decade.status_code == 400
+
+            res_daily_genre = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "daily", "genres": ["Pop"]},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_daily_genre.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_normalize_genres_formats_and_validation() -> None:
+    assert normalize_genres(None) is None
+    assert normalize_genres([]) is None
+    assert normalize_genres(["pop", "hip-hop", "POP", "Rock"], genre="jazz") == ["Pop", "Hip Hop", "Rock", "Jazz"]
+
+    with pytest.raises(SpotifyPlaybackError) as exc_blank:
+        normalize_genres(["   "])
+    assert exc_blank.value.status_code == 400
+
+
+def test_roll_and_play_genre_and_decade_across_albums_and_singles(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        db_session.add_all(
+            [
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="alb80sPop",
+                    album_name="True",
+                    artist_name="Spandau Ballet",
+                    release_year=1983,
+                    genres=["synthpop"],
+                    added_at=datetime.now(timezone.utc),
+                ),
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="alb90sPopCache",
+                    album_name="Debut",
+                    artist_name="Bjork",
+                    release_year=1993,
+                    genres=[],
+                    added_at=datetime.now(timezone.utc),
+                ),
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="alb90sRock",
+                    album_name="Nevermind",
+                    artist_name="Nirvana",
+                    release_year=1991,
+                    genres=["grunge"],
+                    added_at=datetime.now(timezone.utc),
+                ),
+            ]
+        )
+        db_session.add_all(
+            [
+                GenreCache(artist_spotify_id="art-bjork", genres=["art pop", "electronic"]),
+                GenreCache(artist_spotify_id="art-nirvana", genres=["grunge", "rock"]),
+                GenreCache(artist_spotify_id="art-madonna", genres=["dance-pop"]),
+            ]
+        )
+        db_session.add_all(
+            [
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="trk80sPop",
+                    track_name="Like a Prayer",
+                    artist_name="Madonna",
+                    album_name="Like a Prayer",
+                    added_at=datetime.now(timezone.utc),
+                    raw_metadata={
+                        "track": {
+                            "artists": [{"id": "art-madonna", "name": "Madonna"}],
+                            "album": {"release_date": "1989-03-21"},
+                        }
+                    },
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="trk90sRock",
+                    track_name="Smells Like Teen Spirit",
+                    artist_name="Nirvana",
+                    album_name="Nevermind",
+                    added_at=datetime.now(timezone.utc),
+                    raw_metadata={
+                        "track": {
+                            "artists": [{"id": "art-nirvana", "name": "Nirvana"}],
+                            "album": {"release_date": "1991-09-24"},
+                        }
+                    },
+                ),
+            ]
+        )
+
+        old_dt = datetime.now(timezone.utc) - timedelta(days=150)
+        for i in range(4):
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="trkForgotten80s",
+                    track_name="Human Nature",
+                    artist_name="Bjork",
+                    album_name="Debut",
+                    played_at=old_dt - timedelta(minutes=i * 5),
+                    duration_ms=250000,
+                    source="spotify",
+                    play_id=f"bjork-play-{i}",
+                    raw_metadata={
+                        "track": {
+                            "artists": [{"id": "art-bjork", "name": "Bjork"}],
+                            "album": {"release_date": "1993-07-05"},
+                        }
+                    },
+                )
+            )
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="trkForgottenRock",
+                    track_name="Come As You Are",
+                    artist_name="Nirvana",
+                    album_name="Nevermind",
+                    played_at=old_dt - timedelta(minutes=i * 5 + 30),
+                    duration_ms=220000,
+                    source="spotify",
+                    play_id=f"nirvana-play-{i}",
+                    raw_metadata={
+                        "track": {
+                            "artists": [{"id": "art-nirvana", "name": "Nirvana"}],
+                            "album": {"release_date": "1991-09-24"},
+                        }
+                    },
+                )
+            )
+        db_session.commit()
+
+        mock_put_ok = MagicMock(status_code=204)
+        mock_search_resp = MagicMock(
+            ok=True,
+            json=lambda: {
+                "albums": {
+                    "items": [
+                        {
+                            "uri": "spotify:album:cat1001",
+                            "external_urls": {"spotify": "https://open.spotify.com/album/cat1001"},
+                        }
+                    ]
+                }
+            },
+        )
+        fake_1001_catalog = {
+            "albums": [
+                {
+                    "id": 10,
+                    "album_name": "Purple Rain",
+                    "artist_name": "Prince",
+                    "decade": 1980,
+                    "release_year": 1984,
+                    "genres": ["Pop", "Funk"],
+                    "play_count": 0,
+                    "is_completed": False,
+                },
+                {
+                    "id": 11,
+                    "album_name": "OK Computer",
+                    "artist_name": "Radiohead",
+                    "decade": 1990,
+                    "release_year": 1997,
+                    "genres": ["Rock"],
+                    "play_count": 0,
+                    "is_completed": False,
+                },
+            ]
+        }
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
+            patch(
+                "backend.app.services.jukebox_playback_service.get_user_1001_catalog",
+                return_value=fake_1001_catalog,
+            ),
+        ):
+            # Library album matching 90s + Pop via GenreCache fallback
+            res_lib_pop = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": [1990], "genres": ["Pop"]},
+                headers=jwt_headers,
+            )
+            assert res_lib_pop.status_code == 200
+            assert res_lib_pop.json()["spotify_uri"] == "spotify:album:alb90sPopCache"
+
+            # Library album matching 80s or 90s + Pop
+            res_lib_80s_90s_pop = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": [1980, 1990], "genres": ["Pop"]},
+                headers=jwt_headers,
+            )
+            assert res_lib_80s_90s_pop.status_code == 200
+            assert res_lib_80s_90s_pop.json()["spotify_uri"] in {
+                "spotify:album:alb80sPop",
+                "spotify:album:alb90sPopCache",
+            }
+
+            # Singles (song) filtered by decade + genre
+            res_song_pop = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "song", "decades": [1980, 1990], "genres": ["Pop"]},
+                headers=jwt_headers,
+            )
+            assert res_song_pop.status_code == 200
+            assert res_song_pop.json()["spotify_uri"] == "spotify:track:trk80sPop"
+
+            # Forgotten favourites filtered by decade + genre
+            res_forgotten_pop = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "forgotten", "decades": [1990], "genres": ["Pop"]},
+                headers=jwt_headers,
+            )
+            assert res_forgotten_pop.status_code == 200
+            assert res_forgotten_pop.json()["spotify_uri"] == "spotify:track:trkForgotten80s"
+
+            # 1001 Albums filtered by decade + genre
+            res_1001_pop = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "1001", "decades": [1980, 1990], "genres": ["Pop"]},
+                headers=jwt_headers,
+            )
+            assert res_1001_pop.status_code == 200
+            assert res_1001_pop.json()["title"] == "Purple Rain"
+
+            # Empty match yields 404
+            res_miss = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": [1980], "genres": ["Metal"]},
+                headers=jwt_headers,
+            )
+            assert res_miss.status_code == 404
+            assert "Metal" in res_miss.json()["detail"]
     finally:
         app.dependency_overrides.clear()
