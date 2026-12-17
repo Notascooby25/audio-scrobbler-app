@@ -8,7 +8,7 @@
     <string name="status_setup_needed_short">Tap Setup to connect your server</string>
 
     <string name="label_server_url">Server URL</string>
-    <string name="hint_server_url">https://your-scrobbler-url</string>
+    <string name="hint_server_url">https://your-site.uk (root URL, without /jukebox/…)</string>
     <string name="label_jukebox_token">Jukebox Shortcut Token</string>
     <string name="hint_jukebox_token">jbx_…</string>
     <string name="label_cf_section">Cloudflare Access (optional)</string>
@@ -38,5 +38,5 @@
     <string name="btn_test_spin">Spin Selected</string>
     <string name="label_test_spin_mode">Standard option</string>
     <string name="aa_checklist_title">Android Auto Setup Checklist</string>
-    <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources.\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
+    <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
 </resources>

@@ -143,4 +143,21 @@ class JukeboxApiClientTest {
         assertEquals("Pop", body.getJSONArray("genres").getString(0))
         assertEquals("True", result.title)
     }
+
+    @Test
+    fun fetchCarMenu_explainsGeneric404NotFound() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(404)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"detail":"Not Found"}""")
+        )
+
+        val exc = assertThrows(JukeboxApiException::class.java) {
+            client.fetchCarMenu(testConfig())
+        }
+        assertEquals(404, exc.statusCode)
+        assertTrue(exc.message.contains("site root"))
+        assertTrue(exc.message.contains("/jukebox/roll-and-play"))
+    }
 }

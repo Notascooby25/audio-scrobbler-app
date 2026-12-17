@@ -714,6 +714,15 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      navigator.clipboard?.writeText(window.location.origin);
+                      setShortcutCopied("server");
+                    }}
+                  >
+                    {shortcutCopied === "server" ? "Copied Server URL!" : "Copy Server URL"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       navigator.clipboard?.writeText(
                         `${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`
                       );
@@ -733,7 +742,12 @@ export default function SettingsPage() {
                   </button>
                 </div>
                 <p style={{ margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
-                  <strong>POST URL:</strong>{" "}
+                  <strong>Android Auto APK Server URL:</strong>{" "}
+                  <code>{window.location.origin}</code> (root address only, without{" "}
+                  <code>/jukebox/roll-and-play</code>)
+                </p>
+                <p style={{ margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
+                  <strong>HTTP / Apple Shortcuts POST URL:</strong>{" "}
                   <code>{`${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`}</code>
                 </p>
                 <p style={{ margin: "0.25rem 0", fontSize: "0.9rem" }}>
@@ -747,11 +761,14 @@ export default function SettingsPage() {
                 <p
                   style={{ margin: "0.5rem 0 0", fontSize: "0.85rem", color: "var(--color-muted)" }}
                 >
-                  In Android HTTP Shortcuts, use a <strong>Regular Shortcut</strong> (Response:{" "}
-                  <strong>Toast</strong>). If your server uses Cloudflare Access, also add{" "}
-                  <code>CF-Access-Client-Id</code> and <code>CF-Access-Client-Secret</code> headers
-                  and tap <strong>Reconnect Spotify</strong> under{" "}
-                  <strong>Settings → Scrobble</strong>.
+                  For the <strong>Scrobbler Jukebox</strong> Android Auto APK, also tick{" "}
+                  <strong>Unknown sources</strong> in Android Auto{" "}
+                  <strong>Developer settings</strong> so it appears in{" "}
+                  <strong>Customise launcher</strong>. In Android HTTP Shortcuts, use a{" "}
+                  <strong>Regular Shortcut</strong> (Response: <strong>Toast</strong>). If your
+                  server uses Cloudflare Access, add <code>CF-Access-Client-Id</code> and{" "}
+                  <code>CF-Access-Client-Secret</code> and tap <strong>Reconnect Spotify</strong>{" "}
+                  under <strong>Settings → Scrobble</strong>.
                 </p>
               </div>
             )}
