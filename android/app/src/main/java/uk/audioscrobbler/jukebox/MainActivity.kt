@@ -1,5 +1,8 @@
 package uk.audioscrobbler.jukebox
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -24,10 +27,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: SecurePreferences
     private val apiClient = JukeboxApiClient()
+    private val updateChecker = AppUpdateChecker()
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var setupExpanded = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
+    private var pendingUpdate: AppUpdateInfo? = null
 
     private val spinOptions = listOf(
         "Spin Library (Any)" to RollRequest(source = "library", mode = "any"),
@@ -55,12 +60,37 @@ class MainActivity : AppCompatActivity() {
         updateConnectionSummary(initialConfig)
         renderCustomPresets()
 
+        binding.txtAppVersion.text = getString(
+            R.string.footer_app_version,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+        )
+
         val labels = spinOptions.map { it.first }
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         binding.spinnerSpinSource.adapter = adapter
 
         binding.btnToggleSetup.setOnClickListener {
             setSetupExpanded(!setupExpanded)
+        }
+
+        binding.btnDownloadApk.setOnClickListener {
+            val url = pendingUpdate?.apkUrl ?: AppUpdateChecker.DEFAULT_APK_URL
+            openBrowserUrl(url)
+        }
+
+        binding.btnViewRelease.setOnClickListener {
+            val url = pendingUpdate?.releaseUrl ?: AppUpdateChecker.DEFAULT_RELEASE_URL
+            openBrowserUrl(url)
+        }
+
+        binding.btnDismissUpdate.setOnClickListener {
+            pendingUpdate?.let { prefs.setDismissedUpdateVersionCode(it.versionCode) }
+            binding.cardUpdateBanner.visibility = View.GONE
+        }
+
+        binding.btnCheckUpdates.setOnClickListener {
+            runUpdateCheck(manual = true)
         }
 
         binding.btnSave.setOnClickListener {
@@ -84,6 +114,8 @@ class MainActivity : AppCompatActivity() {
             val index = binding.spinnerSpinSource.selectedItemPosition.coerceIn(0, spinOptions.lastIndex)
             runSpin(config, spinOptions[index].second, spinOptions[index].first)
         }
+
+        runUpdateCheck(manual = false)
     }
 
     override fun onDestroy() {
@@ -382,6 +414,80 @@ class MainActivity : AppCompatActivity() {
             } finally {
                 setBusy(false)
             }
+        }
+    }
+
+    private fun runUpdateCheck(manual: Boolean) {
+        if (manual) {
+            binding.btnCheckUpdates.isEnabled = false
+            binding.btnCheckUpdates.text = getString(R.string.btn_checking_updates)
+            showStatus("Checking GitHub for APK updates…")
+        }
+        uiScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    updateChecker.checkForUpdate(BuildConfig.VERSION_CODE)
+                }
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        val info = result.info
+                        pendingUpdate = info
+                        if (manual || info.versionCode != prefs.getDismissedUpdateVersionCode()) {
+                            showUpdateBanner(info)
+                        }
+                        if (manual) {
+                            showStatus("Update available: v${info.versionName} (build #${info.versionCode}).")
+                        }
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        pendingUpdate = null
+                        binding.cardUpdateBanner.visibility = View.GONE
+                        if (manual) {
+                            showStatus(
+                                "You are on the latest version (v${BuildConfig.VERSION_NAME}, build #${BuildConfig.VERSION_CODE})."
+                            )
+                        }
+                    }
+                    is UpdateCheckResult.Failed -> {
+                        if (manual) {
+                            showStatus("Could not check for updates: ${result.reason}")
+                        }
+                    }
+                }
+            } finally {
+                if (manual) {
+                    binding.btnCheckUpdates.isEnabled = true
+                    binding.btnCheckUpdates.text = getString(R.string.btn_check_updates)
+                }
+            }
+        }
+    }
+
+    private fun showUpdateBanner(info: AppUpdateInfo) {
+        binding.txtUpdateTitle.text = getString(
+            R.string.update_banner_title,
+            info.versionName,
+            info.versionCode,
+        )
+        val baseBody = getString(R.string.update_banner_body)
+        binding.txtUpdateBody.text = if (info.commit.isNotBlank()) {
+            "Build ${info.commit} is ready on GitHub. $baseBody"
+        } else {
+            baseBody
+        }
+        binding.cardUpdateBanner.visibility = View.VISIBLE
+    }
+
+    private fun openBrowserUrl(rawUrl: String) {
+        val safeUrl = AppUpdateChecker.sanitizeGithubReleaseUrl(
+            rawUrl,
+            AppUpdateChecker.DEFAULT_RELEASE_URL,
+        )
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl))
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            showStatus("No web browser found to open $safeUrl")
         }
     }
 

@@ -69,24 +69,58 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ScrobblerJukebox.apk"
           fi
 
+      - name: Generate version.json metadata
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+
+          gradle_text = pathlib.Path("android/app/build.gradle.kts").read_text(encoding="utf-8")
+          match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+          version_name = match.group(1) if match else "0.0.0"
+          version_code = int(os.environ["ANDROID_VERSION_CODE"])
+          repo = os.environ["GITHUB_REPOSITORY"]
+          commit = os.environ["GITHUB_SHA"][:7]
+
+          payload = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "commit": commit,
+              "apkUrl": f"https://github.com/{repo}/releases/download/android-latest/ScrobblerJukebox.apk",
+              "releaseUrl": f"https://github.com/{repo}/releases/tag/android-latest",
+          }
+          out_path = pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "version.json"
+          out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+          PY
+
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: ScrobblerJukebox-apk
-          path: ScrobblerJukebox.apk
+          path: |
+            ScrobblerJukebox.apk
+            version.json
           retention-days: 30
 
       - name: Publish rolling APK release on main
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
         run: |
-          NOTES=$(printf 'Latest **Scrobbler Jukebox** Android Auto companion APK built from `main` (commit `%s`).\n\nDownload **ScrobblerJukebox.apk** below and install it on your phone (with Android Auto Developer settings → **Unknown sources** enabled).' "${GITHUB_SHA::7}")
+          VERSION_NAME=$(python3 -c 'import pathlib, re; m = re.search(r"versionName\s*=\s*\"([^\"]+)\"", pathlib.Path("android/app/build.gradle.kts").read_text()); print(m.group(1) if m else "unknown")')
+          NOTES=$(printf 'Latest **Scrobbler Jukebox** Android Auto companion APK (`v%s`, build `#%s`, commit `%s`).\n\nDownload **ScrobblerJukebox.apk** below and install it on your phone (with Android Auto Developer settings → **Unknown sources** enabled).' "$VERSION_NAME" "$ANDROID_VERSION_CODE" "${GITHUB_SHA::7}")
           if gh release view android-latest >/dev/null 2>&1; then
-            gh release upload android-latest "$GITHUB_WORKSPACE/ScrobblerJukebox.apk" --clobber
+            gh release upload android-latest "$GITHUB_WORKSPACE/ScrobblerJukebox.apk" "$GITHUB_WORKSPACE/version.json" --clobber
             gh release edit android-latest --target main --notes "$NOTES"
           else
-            gh release create android-latest "$GITHUB_WORKSPACE/ScrobblerJukebox.apk" \
+            gh release create android-latest "$GITHUB_WORKSPACE/ScrobblerJukebox.apk" "$GITHUB_WORKSPACE/version.json" \
               --target main \
               --title "Scrobbler Jukebox (Android Auto APK)" \
               --notes "$NOTES"
