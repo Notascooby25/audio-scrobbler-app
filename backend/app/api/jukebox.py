@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 import jwt
 from pydantic import BaseModel
@@ -17,6 +17,7 @@ from ..services.auth_service import decode_access_token
 from ..services.jukebox_playback_service import (
     SHORTCUT_TOKEN_PREFIX,
     SpotifyPlaybackError,
+    get_car_menu,
     resolve_user_by_shortcut_token,
     roll_and_play,
 )
@@ -183,7 +184,7 @@ def get_daily_album(
 
 
 class RollAndPlayRequest(BaseModel):
-    source: Literal["library", "1001", "rough_trade", "song"] | None = None
+    source: Literal["library", "1001", "rough_trade", "song", "daily", "forgotten"] | None = None
     mode: Literal["any", "unplayed", "least", "most"] = "any"
     decade: int | str | None = None
     decades: list[int | str] | int | str | None = None
@@ -204,6 +205,29 @@ class RollAndPlayResponse(BaseModel):
     artwork_url: str | None = None
     spotify_uri: str
     spotify_url: str | None = None
+
+
+class CarMenuDailyPick(BaseModel):
+    title: str
+    artist: str
+    artwork_url: str | None = None
+    spotify_uri: str | None = None
+    spotify_url: str | None = None
+
+
+class CarMenuForgottenTrack(BaseModel):
+    track_name: str
+    artist_name: str
+    album_name: str | None = None
+    artwork_url: str | None = None
+    play_count: int = 0
+    context_badge: str = ""
+    spotify_uri: str | None = None
+
+
+class CarMenuResponse(BaseModel):
+    daily_pick: CarMenuDailyPick | None = None
+    forgotten_favorites: list[CarMenuForgottenTrack]
 
 
 def _get_jukebox_user(
@@ -256,6 +280,16 @@ def _get_jukebox_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+@router.get("/car-menu", response_model=CarMenuResponse)
+def get_car_menu_endpoint(
+    forgotten_limit: int = Query(default=15, ge=1, le=50),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_get_jukebox_user),
+) -> CarMenuResponse:
+    data = get_car_menu(db, current_user, forgotten_limit=forgotten_limit)
+    return CarMenuResponse(**data)
 
 
 @router.post("/roll-and-play", response_model=RollAndPlayResponse)

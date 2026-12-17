@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -15,6 +15,7 @@ from backend.app.main import app
 from backend.app.models import (
     BlockedItem,
     LikedTrack,
+    ListeningEvent,
     SavedAlbum,
     User,
     User1001PendingConfirmation,
@@ -471,5 +472,112 @@ def test_roll_and_play_library_decade_filtering_and_song_error(db_session, activ
                 headers=jwt_headers,
             )
             assert res_song.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_car_menu_and_daily_forgotten_roll_and_play(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_user] = lambda: active_user
+    try:
+        res_create = client.post("/users/me/settings/jukebox-shortcut-token")
+        assert res_create.status_code == 200
+        raw_token = res_create.json()["token"]
+
+        res_unauth = client.get("/jukebox/car-menu")
+        assert res_unauth.status_code == 401
+
+        res_bad = client.get("/jukebox/car-menu", headers={"X-Jukebox-Token": "jbx_invalid"})
+        assert res_bad.status_code == 401
+
+        mock_put_ok = MagicMock(status_code=204)
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            res_empty_daily = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "daily"},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_empty_daily.status_code == 404
+
+            res_empty_forgotten = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "forgotten"},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_empty_forgotten.status_code == 404
+
+        saved = SavedAlbum(
+            user_id=active_user.id,
+            spotify_album_id="dailyalb1",
+            album_name="Blue Lines",
+            artist_name="Massive Attack",
+            artwork_url="https://img.example/bluelines.jpg",
+            added_at=datetime.now(timezone.utc),
+        )
+        db_session.add(saved)
+
+        old_dt = datetime.now(timezone.utc) - timedelta(days=150)
+        for i in range(4):
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="4cOdK2wGLETKBW3PvgPWqT",
+                    track_name="Glory Box",
+                    artist_name="Portishead",
+                    album_name="Dummy",
+                    artwork_url="https://img.example/dummy.jpg",
+                    played_at=old_dt - timedelta(minutes=i * 5),
+                    duration_ms=300000,
+                    source="spotify",
+                    play_id=f"old-play-{i}",
+                )
+            )
+        db_session.commit()
+
+        res_menu = client.get("/jukebox/car-menu", headers={"X-Jukebox-Token": raw_token})
+        assert res_menu.status_code == 200
+        menu = res_menu.json()
+        assert menu["daily_pick"]["title"] == "Blue Lines"
+        assert menu["daily_pick"]["spotify_uri"] == "spotify:album:dailyalb1"
+        assert len(menu["forgotten_favorites"]) == 1
+        assert menu["forgotten_favorites"][0]["track_name"] == "Glory Box"
+        assert menu["forgotten_favorites"][0]["spotify_uri"] == "spotify:track:4cOdK2wGLETKBW3PvgPWqT"
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            res_daily = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "daily"},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_daily.status_code == 200
+            assert res_daily.json()["spotify_uri"] == "spotify:album:dailyalb1"
+
+            res_forgotten = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "forgotten"},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_forgotten.status_code == 200
+            assert res_forgotten.json()["spotify_uri"] == "spotify:track:4cOdK2wGLETKBW3PvgPWqT"
+            assert res_forgotten.json()["kind"] == "track"
+
+            res_daily_decade = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "daily", "decades": [1990]},
+                headers={"X-Jukebox-Token": raw_token},
+            )
+            assert res_daily_decade.status_code == 400
     finally:
         app.dependency_overrides.clear()
