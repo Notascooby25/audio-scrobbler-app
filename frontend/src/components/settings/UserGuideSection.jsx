@@ -336,7 +336,9 @@ export default function UserGuideSection() {
             left), and the button at the bottom of the Jukebox switches between the Flat and Arcade
             views. In the Flat view, you can also tap <strong>Play on Spotify</strong> to start
             playback on your active Spotify Connect device, or generate a personal shortcut token in{" "}
-            <em>Settings → General → Album Jukebox</em> to spin hands-free while driving.
+            <em>Settings → General → Album Jukebox</em> to spin hands-free while driving (either via
+            phone shortcuts or the Android Auto companion app for Library, 1001, Rough Trade,
+            Decades, Daily Pick, and Forgotten Favourites).
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can

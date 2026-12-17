@@ -1,0 +1,67 @@
+package uk.audioscrobbler.jukebox
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JukeboxMenuTreeTest {
+
+    @Test
+    fun unconfiguredRootPromptsPhoneSetup() {
+        val items = JukeboxMenuTree.getChildren(JukeboxMenuTree.ROOT_ID, isConfigured = false, carMenu = null)
+        assertEquals(1, items.size)
+        assertEquals(JukeboxMenuTree.SETUP_REQUIRED_ID, items[0].mediaId)
+        assertNull(JukeboxMenuTree.resolveMediaId(JukeboxMenuTree.SETUP_REQUIRED_ID, null))
+    }
+
+    @Test
+    fun configuredRootHasThreeTabs() {
+        val items = JukeboxMenuTree.getChildren(JukeboxMenuTree.ROOT_ID, isConfigured = true, carMenu = null)
+        assertEquals(
+            listOf(JukeboxMenuTree.TAB_SPIN_ID, JukeboxMenuTree.TAB_DECADES_ID, JukeboxMenuTree.TAB_FORGOTTEN_ID),
+            items.map { it.mediaId }
+        )
+        assertTrue(items.all { it.browsable })
+    }
+
+    @Test
+    fun spinTabAndForgottenTabPopulateFromCarMenu() {
+        val menu = CarMenuResult(
+            dailyPick = DailyPickItem("Dummy", "Portishead", null, "spotify:album:1"),
+            forgottenFavorites = listOf(
+                ForgottenTrackItem("Glory Box", "Portishead", "Dummy", null, 12, "12 plays · Last played Feb 2025", "spotify:track:abc")
+            )
+        )
+
+        val spinItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_SPIN_ID, true, menu)
+        val dailyItem = spinItems.first { it.mediaId == "spin:daily:any" }
+        assertEquals("Dummy — Portishead", dailyItem.subtitle)
+        assertEquals(RollRequest(source = "daily", mode = "any"), JukeboxMenuTree.resolveMediaId("spin:daily:any", menu))
+
+        val forgottenItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_FORGOTTEN_ID, true, menu)
+        assertEquals(2, forgottenItems.size)
+        assertEquals("Glory Box", forgottenItems[1].title)
+
+        val resolvedTrack = JukeboxMenuTree.resolveMediaId("forgotten_track:0", menu)
+        assertEquals("spotify:track:abc", resolvedTrack?.spotifyUri)
+        assertEquals("forgotten", resolvedTrack?.source)
+    }
+
+    @Test
+    fun decadeItemAndVoiceQueryResolution() {
+        val decReq = JukeboxMenuTree.resolveMediaId("spin_decade:1001:unplayed:1990", null)
+        assertEquals(RollRequest(source = "1001", mode = "unplayed", decades = listOf(1990)), decReq)
+
+        assertEquals(RollRequest(source = "daily"), JukeboxMenuTree.resolveVoiceQuery("play today's daily pick"))
+        assertEquals(RollRequest(source = "forgotten"), JukeboxMenuTree.resolveVoiceQuery("spin forgotten favourites"))
+        assertEquals(
+            RollRequest(source = "1001", mode = "unplayed", decades = listOf(1990)),
+            JukeboxMenuTree.resolveVoiceQuery("spin unplayed 90s 1001")
+        )
+        assertEquals(
+            RollRequest(source = "library", mode = "any", decades = listOf(2000)),
+            JukeboxMenuTree.resolveVoiceQuery("2000s library")
+        )
+    }
+}

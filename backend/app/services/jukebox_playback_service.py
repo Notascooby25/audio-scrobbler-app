@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..datetime_utils import utc_now
 from ..models import BlockedItem, LikedTrack, ListeningEvent, SavedAlbum, User, UserPreferences
-from ..queries.analytics_queries import not_blocked_clause
+from ..queries.analytics_queries import get_forgotten_favorites, not_blocked_clause
 from . import preferences_service
 from .catalog_1001_service import get_user_1001_catalog, record_user_1001_pending_play
 from .catalog_rough_trade_service import get_user_rough_trade_catalog, record_user_rough_trade_pending_play
@@ -23,6 +23,7 @@ from .spotify_oauth_service import (
     _mark_spotify_rate_limited,
     spotify_rate_limit_blocked_until,
 )
+from .spotify_playlist_service import normalize_spotify_uri
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 SHORTCUT_TOKEN_PREFIX = "jbx_"
@@ -127,6 +128,33 @@ def search_spotify_album_uri(access_token: str, artist_name: str, album_name: st
     album = items[0]
     uri = album.get("uri")
     url = album.get("external_urls", {}).get("spotify")
+    return uri, url
+
+
+def search_spotify_track_uri(access_token: str, artist_name: str, track_name: str) -> tuple[str | None, str | None]:
+    query = f"track:{track_name} artist:{artist_name}".strip()
+    resp = _spotify_get(
+        f"{SPOTIFY_API_BASE}/search",
+        access_token,
+        params={"q": query, "type": "track", "limit": 1},
+    )
+    if not resp.ok:
+        return None, None
+    items = resp.json().get("tracks", {}).get("items", [])
+    if not items:
+        fallback_resp = _spotify_get(
+            f"{SPOTIFY_API_BASE}/search",
+            access_token,
+            params={"q": f"{artist_name} {track_name}".strip(), "type": "track", "limit": 1},
+        )
+        if not fallback_resp.ok:
+            return None, None
+        items = fallback_resp.json().get("tracks", {}).get("items", [])
+    if not items:
+        return None, None
+    track = items[0]
+    uri = track.get("uri")
+    url = track.get("external_urls", {}).get("spotify")
     return uri, url
 
 
@@ -423,6 +451,141 @@ def _pick_from_song(db: Session, user: User) -> dict[str, Any]:
     return random.choice(candidates)
 
 
+def _hash_daily_seed(seed_str: str) -> int:
+    h = 2166136261
+    for char in seed_str:
+        h ^= ord(char)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def get_daily_album_pick(db: Session, user_id: int) -> dict[str, Any] | None:
+    prefs = db.query(UserPreferences).filter(UserPreferences.user_id == user_id).first()
+    source = prefs.jukebox_source if prefs else "spotify_saved"
+    archive_limit = getattr(prefs, "jukebox_archive_limit", 100) or 100
+
+    saved_albums = db.query(SavedAlbum).filter(SavedAlbum.user_id == user_id).all()
+    today_str = utc_now().strftime("%Y-%m-%d")
+    seed = _hash_daily_seed(today_str)
+
+    if source == "library_archive" or not saved_albums:
+        scrobble_albums = (
+            db.query(
+                ListeningEvent.album_name,
+                ListeningEvent.artist_name,
+                func.count().label("plays"),
+                func.max(ListeningEvent.artwork_url).label("artwork_url"),
+            )
+            .filter(
+                ListeningEvent.user_id == user_id,
+                ListeningEvent.album_name.isnot(None),
+                ListeningEvent.album_name != "",
+            )
+            .group_by(ListeningEvent.album_name, ListeningEvent.artist_name)
+            .order_by(func.count().desc())
+            .limit(archive_limit)
+            .all()
+        )
+        if not scrobble_albums:
+            return None
+        row = scrobble_albums[seed % len(scrobble_albums)]
+        return {
+            "kind": "album",
+            "title": row.album_name,
+            "album": row.album_name,
+            "artist": row.artist_name,
+            "artwork_url": row.artwork_url,
+            "spotify_album_id": None,
+            "spotify_uri": None,
+            "spotify_url": None,
+            "saved_album_obj": None,
+        }
+
+    sorted_albums = sorted(saved_albums, key=lambda a: a.id)
+    chosen = sorted_albums[seed % len(sorted_albums)]
+    return {
+        "kind": "album",
+        "title": chosen.album_name,
+        "album": chosen.album_name,
+        "artist": chosen.artist_name,
+        "artwork_url": chosen.artwork_url,
+        "spotify_album_id": chosen.spotify_album_id,
+        "spotify_uri": f"spotify:album:{chosen.spotify_album_id}" if chosen.spotify_album_id else None,
+        "spotify_url": chosen.spotify_url
+        or (f"https://open.spotify.com/album/{chosen.spotify_album_id}" if chosen.spotify_album_id else None),
+        "saved_album_obj": chosen,
+    }
+
+
+def _pick_from_daily(db: Session, user: User) -> dict[str, Any]:
+    daily = get_daily_album_pick(db, user.id)
+    if daily is None:
+        raise SpotifyPlaybackError(404, "No albums available for today's daily pick.")
+    return daily
+
+
+def _pick_from_forgotten(db: Session, user: User) -> dict[str, Any]:
+    rows = get_forgotten_favorites(db, user.id, limit=50)
+    if not rows:
+        raise SpotifyPlaybackError(404, "No forgotten favourites found in your listening history yet.")
+
+    candidates: list[dict[str, Any]] = []
+    spotify_candidates: list[dict[str, Any]] = []
+    for row in rows:
+        norm_uri = normalize_spotify_uri(row.get("track_id") or "")
+        track_id_part = norm_uri.rsplit(":", 1)[-1] if norm_uri else ""
+        item = {
+            "kind": "track",
+            "title": row["track_name"],
+            "album": row.get("album_name") or row["track_name"],
+            "artist": row["artist_name"],
+            "artwork_url": row.get("artwork_url"),
+            "spotify_uri": norm_uri,
+            "spotify_url": f"https://open.spotify.com/track/{track_id_part}" if track_id_part else None,
+        }
+        candidates.append(item)
+        if norm_uri:
+            spotify_candidates.append(item)
+
+    return random.choice(spotify_candidates or candidates)
+
+
+def get_car_menu(db: Session, user: User, forgotten_limit: int = 15) -> dict[str, Any]:
+    daily = get_daily_album_pick(db, user.id)
+    daily_payload = (
+        {
+            "title": daily["title"],
+            "artist": daily["artist"],
+            "artwork_url": daily.get("artwork_url"),
+            "spotify_uri": daily.get("spotify_uri"),
+            "spotify_url": daily.get("spotify_url"),
+        }
+        if daily is not None
+        else None
+    )
+
+    forgotten_rows = get_forgotten_favorites(db, user.id, limit=forgotten_limit)
+    forgotten_payload = []
+    for row in forgotten_rows:
+        norm_uri = normalize_spotify_uri(row.get("track_id") or "")
+        forgotten_payload.append(
+            {
+                "track_name": row["track_name"],
+                "artist_name": row["artist_name"],
+                "album_name": row.get("album_name"),
+                "artwork_url": row.get("artwork_url"),
+                "play_count": row.get("play_count", 0),
+                "context_badge": row.get("context_badge") or "",
+                "spotify_uri": norm_uri,
+            }
+        )
+
+    return {
+        "daily_pick": daily_payload,
+        "forgotten_favorites": forgotten_payload,
+    }
+
+
 def roll_and_play(
     db: Session,
     user: User,
@@ -438,8 +601,8 @@ def roll_and_play(
 ) -> dict[str, Any]:
     effective_source = source or "library"
     target_decades = normalize_decades(decades, decade=decade) if not spotify_uri else None
-    if target_decades and effective_source == "song":
-        raise SpotifyPlaybackError(400, "Decade filtering is not supported for 'song' mode.")
+    if target_decades and effective_source in ("song", "daily", "forgotten"):
+        raise SpotifyPlaybackError(400, f"Decade filtering is not supported for '{effective_source}' mode.")
 
     if not user.refresh_token_cipher:
         raise SpotifyPlaybackError(400, "Spotify is not connected for this account.")
@@ -467,8 +630,22 @@ def roll_and_play(
             "spotify_uri": spotify_uri,
             "spotify_url": None,
         }
+    elif effective_source == "forgotten" and title:
+        chosen = {
+            "kind": "track",
+            "title": title,
+            "album": title,
+            "artist": artist or "",
+            "artwork_url": artwork_url,
+            "spotify_uri": None,
+            "spotify_url": None,
+        }
     elif effective_source == "song":
         chosen = _pick_from_song(db, user)
+    elif effective_source == "daily":
+        chosen = _pick_from_daily(db, user)
+    elif effective_source == "forgotten":
+        chosen = _pick_from_forgotten(db, user)
     elif effective_source == "1001":
         catalog = get_user_1001_catalog(db, user.id)
         raw_items = [
@@ -519,11 +696,18 @@ def roll_and_play(
 
     if not resolved_uri:
         try:
-            resolved_uri, searched_url = search_spotify_album_uri(
-                access_token,
-                chosen.get("artist") or "",
-                chosen.get("title") or "",
-            )
+            if chosen.get("kind") == "track":
+                resolved_uri, searched_url = search_spotify_track_uri(
+                    access_token,
+                    chosen.get("artist") or "",
+                    chosen.get("title") or "",
+                )
+            else:
+                resolved_uri, searched_url = search_spotify_album_uri(
+                    access_token,
+                    chosen.get("artist") or "",
+                    chosen.get("title") or "",
+                )
             resolved_url = resolved_url or searched_url
         except SpotifyRateLimitedError as exc:
             raise SpotifyPlaybackError(429, str(exc)) from exc

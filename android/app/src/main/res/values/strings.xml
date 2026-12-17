@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scrobbler Jukebox</string>
+    <string name="setup_subtitle">Connect your phone to spin your Jukebox, Daily Pick, and Forgotten Favourites on Android Auto.</string>
+    <string name="label_server_url">Server URL</string>
+    <string name="hint_server_url">https://your-scrobbler-url</string>
+    <string name="label_jukebox_token">Jukebox Shortcut Token</string>
+    <string name="hint_jukebox_token">jbx_…</string>
+    <string name="label_cf_section">Cloudflare Access (optional)</string>
+    <string name="label_cf_client_id">CF-Access-Client-Id</string>
+    <string name="label_cf_client_secret">CF-Access-Client-Secret</string>
+    <string name="btn_save">Save Settings</string>
+    <string name="btn_test_connection">Test Connection</string>
+    <string name="btn_test_spin">Test Spin</string>
+    <string name="label_test_spin_mode">Quick spin source</string>
+    <string name="aa_checklist_title">Android Auto Setup Checklist</string>
+    <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources.\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox and tap any spin option.</string>
+</resources>
