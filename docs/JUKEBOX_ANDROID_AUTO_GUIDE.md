@@ -27,11 +27,12 @@ Spin the Album Jukebox from your phone or car—using voice commands, a home-scr
 If you want dedicated car-screen menus in Android Auto (**Spin**, **Decades**, and **Forgotten**), you can install the companion APK built from `android/` in this repository:
 
 1. Download **ScrobblerJukebox.apk** directly from this repository's **Releases** page (`android-latest`) on GitHub, or build it yourself (`cd android && ANDROID_HOME=/opt/android-sdk gradle assembleDebug`) and install it on your phone.
-2. Enable Android Auto's **Unknown sources** setting on your phone:
+2. Enable Android Auto's **Unknown sources** setting on your phone (required for **Scrobbler Jukebox** to appear in Android Auto's **Customise launcher**):
    - Open phone **Settings → Android Auto** → scroll to the bottom and tap **Version** 10 times to unlock Developer settings.
    - Tap **⋮** (top-right) → **Developer settings** → tick **Unknown sources**.
+   - Force-stop **Android Auto** in your phone's app settings (or restart your phone) if **Scrobbler Jukebox** does not show in **Customise launcher** straight away.
 3. Open **Scrobbler Jukebox** on your phone and enter:
-   - **Server URL:** `https://<your-app-url>`
+   - **Server URL:** your root site address only, e.g. `https://<your-app-url>` *(do **not** paste the `/jukebox/roll-and-play` URL used for HTTP Shortcuts; from v0.65.1 onwards the app will also strip `/jukebox/...` automatically if pasted)*
    - **Jukebox Shortcut Token:** your `jbx_…` token from Step 1
    - **Cloudflare Access (optional):** `CF-Access-Client-Id` and `CF-Access-Client-Secret` if your site sits behind Cloudflare Access
 4. Tap **Test Connection** (confirms Today's Daily Pick and your Forgotten Favourites list load) and **Test Spin** with Spotify open on your phone.

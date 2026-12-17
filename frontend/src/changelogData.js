@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.65.1",
+    date: "2026-12-17",
+    changes: [
+      "Android Auto Jukebox APK: automatically strips `/jukebox/...` or web page paths if pasted into Server URL, adds clearer 404 guidance, and notes that Android Auto's Unknown sources developer toggle is required for Customise launcher.",
+      "Settings → Album Jukebox: added a one-tap Copy Server URL button alongside Copy URL so the Android Auto APK root address and the HTTP Shortcuts POST URL are clearly separated.",
+    ],
+  },
+  {
     version: "0.65.0",
     date: "2026-12-17",
     changes: [

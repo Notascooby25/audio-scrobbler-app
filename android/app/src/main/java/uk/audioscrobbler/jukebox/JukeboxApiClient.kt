@@ -203,7 +203,12 @@ class JukeboxApiClient(
             }
 
             if (!res.isSuccessful) {
-                val detail = extractDetail(body) ?: "Server returned HTTP ${res.code}"
+                val rawDetail = extractDetail(body)
+                val detail = if (res.code == 404 && (rawDetail == null || rawDetail.equals("Not Found", ignoreCase = true))) {
+                    "Endpoint not found (HTTP 404). Make sure Server URL is your site root (without /jukebox/roll-and-play) and your backend is up to date."
+                } else {
+                    rawDetail ?: "Server returned HTTP ${res.code}"
+                }
                 throw JukeboxApiException(res.code, detail)
             }
             return body

@@ -678,8 +678,10 @@ describe("SettingsPage", () => {
 
     expect(await screen.findByText("jbx_secret_demo_token")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy token" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy Server URL" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy URL" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy JSON" })).toBeInTheDocument();
+    expect(screen.getByText(/Android Auto APK Server URL:/i)).toBeInTheDocument();
     const revokeBtn = screen.getByRole("button", { name: "Revoke token" });
     fireEvent.click(revokeBtn);
 
