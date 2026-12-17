@@ -1,0 +1,263 @@
+package uk.audioscrobbler.jukebox
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.os.Bundle
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.media.MediaBrowserServiceCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class JukeboxMediaService : MediaBrowserServiceCompat() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var prefs: SecurePreferences
+    private lateinit var apiClient: JukeboxApiClient
+    private lateinit var mediaSession: MediaSessionCompat
+
+    @Volatile
+    private var cachedMenu: CarMenuResult? = null
+    @Volatile
+    private var cachedAtMs: Long = 0L
+    @Volatile
+    private var lastRollRequest: RollRequest = RollRequest(source = "library", mode = "any")
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = SecurePreferences(applicationContext)
+        apiClient = JukeboxApiClient()
+
+        mediaSession = MediaSessionCompat(this, "ScrobblerJukeboxSession").apply {
+            setCallback(SessionCallback())
+            setPlaybackState(
+                PlaybackStateCompat.Builder()
+                    .setActions(
+                        PlaybackStateCompat.ACTION_PLAY or
+                            PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
+                            PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH or
+                            PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                    )
+                    .setState(PlaybackStateCompat.STATE_NONE, 0L, 1f)
+                    .build()
+            )
+            isActive = true
+        }
+        sessionToken = mediaSession.sessionToken
+    }
+
+    override fun onDestroy() {
+        mediaSession.release()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onGetRoot(
+        clientPackageName: String,
+        clientUid: Int,
+        rootHints: Bundle?
+    ): BrowserRoot {
+        val extras = Bundle().apply {
+            putBoolean(CONTENT_STYLE_SUPPORTED, true)
+            putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
+            putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
+        }
+        return BrowserRoot(JukeboxMenuTree.ROOT_ID, extras)
+    }
+
+    override fun onLoadChildren(
+        parentId: String,
+        result: Result<MutableList<MediaBrowserCompat.MediaItem>>
+    ) {
+        val config = prefs.loadConfig()
+        val needsRemoteRefresh =
+            config.isConfigured() &&
+                (parentId == JukeboxMenuTree.TAB_SPIN_ID || parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID) &&
+                (cachedMenu == null || System.currentTimeMillis() - cachedAtMs > CACHE_TTL_MS)
+
+        if (!needsRemoteRefresh) {
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu))
+            return
+        }
+
+        result.detach()
+        serviceScope.launch {
+            val freshMenu = withContext(Dispatchers.IO) {
+                try {
+                    apiClient.fetchCarMenu(config)
+                } catch (_: Exception) {
+                    cachedMenu
+                }
+            }
+            if (freshMenu != null) {
+                cachedMenu = freshMenu
+                cachedAtMs = System.currentTimeMillis()
+            }
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu))
+        }
+    }
+
+    private fun buildMediaItems(
+        parentId: String,
+        isConfigured: Boolean,
+        carMenu: CarMenuResult?,
+    ): MutableList<MediaBrowserCompat.MediaItem> {
+        return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu)
+            .map { entry -> toMediaItem(entry) }
+            .toMutableList()
+    }
+
+    private fun toMediaItem(entry: MenuEntry): MediaBrowserCompat.MediaItem {
+        val iconRes = when (entry.icon) {
+            MenuIconKind.DISC -> R.drawable.ic_disc
+            MenuIconKind.DECADE -> R.drawable.ic_decade
+            MenuIconKind.FORGOTTEN -> R.drawable.ic_forgotten
+            MenuIconKind.DAILY -> R.drawable.ic_daily
+            MenuIconKind.SONG -> R.drawable.ic_song
+        }
+        val iconUri = Uri.Builder()
+            .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+            .authority(packageName)
+            .appendPath("drawable")
+            .appendPath(resources.getResourceEntryName(iconRes))
+            .build()
+
+        val desc = MediaDescriptionCompat.Builder()
+            .setMediaId(entry.mediaId)
+            .setTitle(entry.title)
+            .setSubtitle(entry.subtitle)
+            .setIconUri(iconUri)
+            .build()
+
+        val flags = if (entry.browsable) {
+            MediaBrowserCompat.MediaItem.FLAG_BROWSABLE
+        } else {
+            MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+        }
+        return MediaBrowserCompat.MediaItem(desc, flags)
+    }
+
+    private fun triggerRoll(rollRequest: RollRequest) {
+        lastRollRequest = rollRequest
+        val config = prefs.loadConfig()
+        if (!config.isConfigured()) {
+            setErrorState(
+                PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED,
+                "Open Scrobbler Jukebox on your phone to save your server URL and token."
+            )
+            return
+        }
+
+        mediaSession.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "Spinning Jukebox…")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Audio Scrobbler")
+                .build()
+        )
+        mediaSession.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(
+                    PlaybackStateCompat.ACTION_PLAY or
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                )
+                .setState(PlaybackStateCompat.STATE_BUFFERING, 0L, 1f)
+                .build()
+        )
+
+        serviceScope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    apiClient.rollAndPlay(config, rollRequest)
+                }
+                mediaSession.setMetadata(
+                    MediaMetadataCompat.Builder()
+                        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, res.title)
+                        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, res.artist)
+                        .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, res.album ?: res.title)
+                        .build()
+                )
+                mediaSession.setPlaybackState(
+                    PlaybackStateCompat.Builder()
+                        .setActions(
+                            PlaybackStateCompat.ACTION_PLAY or
+                                PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                        )
+                        .setState(PlaybackStateCompat.STATE_PAUSED, 0L, 1f)
+                        .build()
+                )
+            } catch (exc: JukeboxApiException) {
+                val errorCode = if (exc.statusCode == 401) {
+                    PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED
+                } else {
+                    PlaybackStateCompat.ERROR_CODE_APP_ERROR
+                }
+                setErrorState(errorCode, exc.message)
+            } catch (exc: Exception) {
+                setErrorState(
+                    PlaybackStateCompat.ERROR_CODE_APP_ERROR,
+                    exc.message ?: "Failed to trigger Jukebox playback."
+                )
+            }
+        }
+    }
+
+    private fun setErrorState(errorCode: Int, message: String) {
+        mediaSession.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(
+                    PlaybackStateCompat.ACTION_PLAY or
+                        PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                )
+                .setState(PlaybackStateCompat.STATE_ERROR, 0L, 1f)
+                .setErrorMessage(errorCode, message)
+                .build()
+        )
+    }
+
+    private inner class SessionCallback : MediaSessionCompat.Callback() {
+        override fun onPlay() {
+            triggerRoll(lastRollRequest)
+        }
+
+        override fun onSkipToNext() {
+            triggerRoll(lastRollRequest)
+        }
+
+        override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+            val id = mediaId ?: return
+            if (id == JukeboxMenuTree.SETUP_REQUIRED_ID) {
+                setErrorState(
+                    PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED,
+                    "Open Scrobbler Jukebox on your phone to save your server URL and token."
+                )
+                return
+            }
+            val request = JukeboxMenuTree.resolveMediaId(id, cachedMenu)
+            if (request == null) {
+                setErrorState(PlaybackStateCompat.ERROR_CODE_APP_ERROR, "Selected item is no longer available.")
+                return
+            }
+            triggerRoll(request)
+        }
+
+        override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query))
+        }
+    }
+
+    companion object {
+        private const val CACHE_TTL_MS = 2 * 60 * 1000L
+        private const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
+        private const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
+        private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
+        private const val CONTENT_STYLE_LIST_ITEM_HINT_VALUE = 1
+    }
+}

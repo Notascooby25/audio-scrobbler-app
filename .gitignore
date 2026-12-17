@@ -49,3 +49,13 @@ HANDOVER.private.md
 brag-output/
 .agents/
 skills-lock.json
+
+# Android Gradle & APK build artifacts
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
