@@ -23,6 +23,7 @@ from backend.app.models import (
 )
 from backend.app.security import encrypt_refresh_token
 from backend.app.services.auth_service import create_access_token
+from backend.app.services.jukebox_playback_service import SpotifyPlaybackError, normalize_decades
 
 client = TestClient(app)
 
@@ -297,5 +298,178 @@ def test_roll_and_play_1001_and_rough_trade_search_fallback_and_pending_play(db_
             .count()
             == 1
         )
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_normalize_decades_formats_and_validation() -> None:
+    assert normalize_decades(None) is None
+    assert normalize_decades([]) is None
+    assert normalize_decades([1990, "2000s", "90s", "00's", 1974]) == {1970, 1990, 2000}
+    assert normalize_decades("10s", decade=2020) == {2010, 2020}
+
+    for invalid in ("rock", "", True, 999, 3000):
+        with pytest.raises(SpotifyPlaybackError) as exc_info:
+            normalize_decades([invalid])
+        assert exc_info.value.status_code == 400
+
+
+def test_roll_and_play_1001_decade_filtering(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    fake_catalog = {
+        "albums": [
+            {
+                "id": 1,
+                "album_name": "70s Record",
+                "artist_name": "Band A",
+                "decade": 1970,
+                "release_year": 1975,
+                "play_count": 0,
+                "is_completed": False,
+            },
+            {
+                "id": 2,
+                "album_name": "2000s Record",
+                "artist_name": "Band B",
+                "decade": 2000,
+                "release_year": 2004,
+                "play_count": 3,
+                "is_completed": True,
+            },
+        ]
+    }
+    mock_search_resp = MagicMock(
+        ok=True,
+        json=lambda: {
+            "albums": {
+                "items": [
+                    {
+                        "uri": "spotify:album:dec123",
+                        "external_urls": {"spotify": "https://open.spotify.com/album/dec123"},
+                    }
+                ]
+            }
+        },
+    )
+    mock_put_ok = MagicMock(status_code=204)
+    try:
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch(
+                "backend.app.services.jukebox_playback_service.get_user_1001_catalog",
+                return_value=fake_catalog,
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            # Even with mode=unplayed, filtering to 2000s stays inside 2000s rather than picking 1970s
+            res = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "1001", "mode": "unplayed", "decades": ["00s"]},
+                headers=jwt_headers,
+            )
+            assert res.status_code == 200
+            assert res.json()["title"] == "2000s Record"
+
+            res_single = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "1001", "decade": 1970},
+                headers=jwt_headers,
+            )
+            assert res_single.status_code == 200
+            assert res_single.json()["title"] == "70s Record"
+
+            res_empty = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "1001", "decades": [1950]},
+                headers=jwt_headers,
+            )
+            assert res_empty.status_code == 404
+            assert "1950s" in res_empty.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_roll_and_play_library_decade_filtering_and_song_error(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        db_session.add_all(
+            [
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="alb90s",
+                    album_name="Dummy",
+                    artist_name="Portishead",
+                    release_year=1994,
+                    added_at=datetime.now(timezone.utc),
+                ),
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="alb00s",
+                    album_name="In Rainbows",
+                    artist_name="Radiohead",
+                    release_date="2007-10-10",
+                    added_at=datetime.now(timezone.utc),
+                ),
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="albNoYear",
+                    album_name="Unknown Year",
+                    artist_name="Mystery",
+                    added_at=datetime.now(timezone.utc),
+                ),
+            ]
+        )
+        db_session.commit()
+
+        mock_put_ok = MagicMock(status_code=204)
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            res_90s = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": ["90s"]},
+                headers=jwt_headers,
+            )
+            assert res_90s.status_code == 200
+            assert res_90s.json()["spotify_uri"] == "spotify:album:alb90s"
+
+            res_00s = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": [2000]},
+                headers=jwt_headers,
+            )
+            assert res_00s.status_code == 200
+            assert res_00s.json()["spotify_uri"] == "spotify:album:alb00s"
+
+            res_none = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library", "decades": [1960]},
+                headers=jwt_headers,
+            )
+            assert res_none.status_code == 404
+
+            res_unfiltered = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "library"},
+                headers=jwt_headers,
+            )
+            assert res_unfiltered.status_code == 200
+
+            res_song = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "song", "decades": [1990]},
+                headers=jwt_headers,
+            )
+            assert res_song.status_code == 400
     finally:
         app.dependency_overrides.clear()

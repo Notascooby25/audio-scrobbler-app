@@ -185,6 +185,8 @@ def get_daily_album(
 class RollAndPlayRequest(BaseModel):
     source: Literal["library", "1001", "rough_trade", "song"] | None = None
     mode: Literal["any", "unplayed", "least", "most"] = "any"
+    decade: int | str | None = None
+    decades: list[int | str] | int | str | None = None
     device_id: str | None = None
     spotify_uri: str | None = None
     title: str | None = None
@@ -269,6 +271,8 @@ def roll_and_play_endpoint(
             current_user,
             source=req.source,
             mode=req.mode,
+            decade=req.decade,
+            decades=req.decades,
             device_id=req.device_id,
             spotify_uri=req.spotify_uri,
             title=req.title,
