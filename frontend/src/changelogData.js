@@ -3,7 +3,7 @@ export const CHANGELOG = [
     version: "0.65.0",
     date: "2026-12-17",
     changes: [
-      "Android Auto Jukebox APK: added a companion Android app (`android/`) with native Android Auto menus for Spin (Library, 1001 Albums, Rough Trade, Random Song, Forgotten Favourite, and Today's Daily Pick), Decades, and your Forgotten Favourites tracks, plus optional Cloudflare Access header support.",
+      "Android Auto Jukebox APK: added a companion Android app (`android/`) with native Android Auto menus for Spin (Library, 1001 Albums, Rough Trade, Random Song, Forgotten Favourite, and Today's Daily Pick), Decades, and your Forgotten Favourites tracks, plus optional Cloudflare Access header support and automatic GitHub Releases APK builds.",
       "Album Jukebox API: added `daily` and `forgotten` sources to `POST /jukebox/roll-and-play` and a `GET /jukebox/car-menu` endpoint authenticated via your `jbx_` shortcut token.",
     ],
   },

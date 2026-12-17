@@ -26,7 +26,7 @@ Spin the Album Jukebox from your phone or car—using voice commands, a home-scr
 
 If you want dedicated car-screen menus in Android Auto (**Spin**, **Decades**, and **Forgotten**), you can install the companion APK built from `android/` in this repository:
 
-1. Build the APK (`cd android && ANDROID_HOME=/opt/android-sdk gradle assembleDebug`) and install `android/app/build/outputs/apk/debug/app-debug.apk` on your phone.
+1. Download **ScrobblerJukebox.apk** directly from this repository's **Releases** page (`android-latest`) on GitHub, or build it yourself (`cd android && ANDROID_HOME=/opt/android-sdk gradle assembleDebug`) and install it on your phone.
 2. Enable Android Auto's **Unknown sources** setting on your phone:
    - Open phone **Settings → Android Auto** → scroll to the bottom and tap **Version** 10 times to unlock Developer settings.
    - Tap **⋮** (top-right) → **Developer settings** → tick **Unknown sources**.
