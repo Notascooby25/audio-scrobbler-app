@@ -2,12 +2,17 @@ package uk.audioscrobbler.jukebox
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.TextView
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -47,9 +52,14 @@ class MainActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemWindowInsets()
 
         prefs = SecurePreferences(applicationContext)
         loadSavedSettings()
@@ -121,6 +131,30 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         uiScope.cancel()
         super.onDestroy()
+    }
+
+    private fun applySystemWindowInsets() {
+        val scrollView = binding.scrollMain
+        val basePadding = EdgeInsets(
+            left = scrollView.paddingLeft,
+            top = scrollView.paddingTop,
+            right = scrollView.paddingRight,
+            bottom = scrollView.paddingBottom,
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(scrollView) { view, windowInsets ->
+            val sys = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val target = WindowInsetsHelper.combinePadding(
+                basePadding = basePadding,
+                systemBars = EdgeInsets(sys.left, sys.top, sys.right, sys.bottom),
+                displayCutout = EdgeInsets(cutout.left, cutout.top, cutout.right, cutout.bottom),
+                ime = EdgeInsets(ime.left, ime.top, ime.right, ime.bottom),
+            )
+            view.setPadding(target.left, target.top, target.right, target.bottom)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(scrollView)
     }
 
     private fun setSetupExpanded(expanded: Boolean) {
