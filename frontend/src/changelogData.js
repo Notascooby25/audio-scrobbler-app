@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.66.2",
+    date: "2026-12-17",
+    changes: [
+      "Scrobbler Jukebox Android app: added edge-to-edge system bar, display cutout, and keyboard inset padding so the Setup button at the top and version footer at the bottom stay clear of the phone's status and navigation bars on Android 15+.",
+    ],
+  },
+  {
     version: "0.66.1",
     date: "2026-12-17",
     changes: [
