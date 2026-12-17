@@ -41,8 +41,9 @@
     <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
 
     <string name="update_banner_title">Update available: v%1$s (build #%2$d)</string>
-    <string name="update_banner_body">Download and install the new APK to update in place while keeping your saved settings and presets.</string>
-    <string name="btn_download_apk">Download APK</string>
+    <string name="update_banner_body">Tap Install Update to download and install directly in the app while keeping your saved settings and presets.</string>
+    <string name="btn_download_apk">Install Update</string>
+    <string name="btn_downloading_apk">Downloading…</string>
     <string name="btn_view_release">GitHub Release</string>
     <string name="btn_dismiss_update">Later</string>
     <string name="footer_app_version">Version %1$s (build #%2$d)</string>

@@ -2,12 +2,17 @@ package uk.audioscrobbler.jukebox
 
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class AppUpdateCheckerTest {
 
@@ -137,6 +142,104 @@ class AppUpdateCheckerTest {
         assertEquals(
             validAsset,
             AppUpdateChecker.sanitizeGithubReleaseUrl(validAsset, AppUpdateChecker.DEFAULT_APK_URL),
+        )
+    }
+
+    @Test
+    fun downloadApk_writesValidApkAndReportsProgress() {
+        val apkBytes = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x01, 0x02)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/vnd.android.package-archive")
+                .setBody(Buffer().write(apkBytes))
+        )
+
+        val tempDir = Files.createTempDirectory("apk-download-ok").toFile()
+        try {
+            val destFile = File(tempDir, "updates/ScrobblerJukebox.apk")
+            val progressUpdates = mutableListOf<Pair<Long, Long>>()
+            val result = checker.downloadApk(
+                rawUrl = server.url("/ScrobblerJukebox.apk").toString(),
+                destFile = destFile,
+                enforceTrustedHost = false,
+            ) { downloaded, total ->
+                progressUpdates.add(downloaded to total)
+            }
+
+            assertTrue(result is ApkDownloadResult.Success)
+            val success = result as ApkDownloadResult.Success
+            assertEquals(apkBytes.size.toLong(), success.bytesDownloaded)
+            assertTrue(destFile.exists())
+            assertArrayEquals(apkBytes, destFile.readBytes())
+            assertFalse(File(destFile.parentFile, "${destFile.name}.part").exists())
+            assertTrue(progressUpdates.isNotEmpty())
+            assertEquals(apkBytes.size.toLong(), progressUpdates.last().first)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun downloadApk_rejectsNonApkHtmlPayload() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "text/html")
+                .setBody("<html><body>Not an APK</body></html>")
+        )
+
+        val tempDir = Files.createTempDirectory("apk-download-html").toFile()
+        try {
+            val destFile = File(tempDir, "updates/ScrobblerJukebox.apk")
+            val result = checker.downloadApk(
+                rawUrl = server.url("/ScrobblerJukebox.apk").toString(),
+                destFile = destFile,
+                enforceTrustedHost = false,
+            )
+            assertTrue(result is ApkDownloadResult.Failed)
+            assertFalse(destFile.exists())
+            assertFalse(File(destFile.parentFile, "${destFile.name}.part").exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun downloadApk_rejectsHttpErrorsAndClearsTempFiles() {
+        server.enqueue(MockResponse().setResponseCode(502))
+
+        val tempDir = Files.createTempDirectory("apk-download-err").toFile()
+        try {
+            val destFile = File(tempDir, "updates/ScrobblerJukebox.apk")
+            val result = checker.downloadApk(
+                rawUrl = server.url("/ScrobblerJukebox.apk").toString(),
+                destFile = destFile,
+                enforceTrustedHost = false,
+            )
+            assertTrue(result is ApkDownloadResult.Failed)
+            assertFalse(destFile.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun isTrustedGithubReleaseUrl_acceptsReleaseAssetsAndRejectsOthers() {
+        assertTrue(
+            AppUpdateChecker.isTrustedGithubReleaseUrl(
+                "https://release-assets.githubusercontent.com/github-production-release-asset/12345"
+            )
+        )
+        assertTrue(
+            AppUpdateChecker.isTrustedGithubReleaseUrl(
+                "https://github.com/Notascooby25/audio-scrobbler-app/releases/download/android-latest/ScrobblerJukebox.apk"
+            )
+        )
+        assertFalse(
+            AppUpdateChecker.isTrustedGithubReleaseUrl(
+                "https://attacker.example/ScrobblerJukebox.apk"
+            )
         )
     }
 }

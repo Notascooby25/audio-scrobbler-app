@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.66.3",
+    date: "2026-12-17",
+    changes: [
+      "Scrobbler Jukebox Android app: replaced the browser APK link with an in-app OTA downloader and installer (`Install Update`), showing download progress and opening Android's package installer directly via `FileProvider` so updates do not stall in browser download sheets.",
+    ],
+  },
+  {
     version: "0.66.2",
     date: "2026-12-17",
     changes: [
