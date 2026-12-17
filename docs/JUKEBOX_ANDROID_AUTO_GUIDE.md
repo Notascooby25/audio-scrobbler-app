@@ -20,9 +20,26 @@ Spin the Album Jukebox from your phone or car—using voice commands, a home-scr
 
 ---
 
-## Step 2: Set up on Android (for Android Auto & Google Assistant)
+## Step 2: Set up on Android (Android Auto App or HTTP Shortcuts)
 
-Android Auto does not allow third-party web apps to add custom buttons directly to the car screen, so the easiest way to trigger the Jukebox hands-free is with the free **HTTP Shortcuts** app on Android.
+### Option A: Native Android Auto App (`Scrobbler Jukebox` APK)
+
+If you want dedicated car-screen menus in Android Auto (**Spin**, **Decades**, and **Forgotten**), you can install the companion APK built from `android/` in this repository:
+
+1. Build the APK (`cd android && ANDROID_HOME=/opt/android-sdk gradle assembleDebug`) and install `android/app/build/outputs/apk/debug/app-debug.apk` on your phone.
+2. Enable Android Auto's **Unknown sources** setting on your phone:
+   - Open phone **Settings → Android Auto** → scroll to the bottom and tap **Version** 10 times to unlock Developer settings.
+   - Tap **⋮** (top-right) → **Developer settings** → tick **Unknown sources**.
+3. Open **Scrobbler Jukebox** on your phone and enter:
+   - **Server URL:** `https://<your-app-url>`
+   - **Jukebox Shortcut Token:** your `jbx_…` token from Step 1
+   - **Cloudflare Access (optional):** `CF-Access-Client-Id` and `CF-Access-Client-Secret` if your site sits behind Cloudflare Access
+4. Tap **Test Connection** (confirms Today's Daily Pick and your Forgotten Favourites list load) and **Test Spin** with Spotify open on your phone.
+5. In your car, open **Scrobbler Jukebox** in Android Auto to browse **Spin** (Library, 1001, Rough Trade, Random Song, Forgotten Favourite, Today's Daily Pick), **Decades**, and **Forgotten** (your Forgotten Favourites tracks).
+
+### Option B: HTTP Shortcuts (Voice / Automation)
+
+If you prefer not to sideload an APK, you can trigger the Jukebox with the free **HTTP Shortcuts** app on Android:
 
 1. Install **HTTP Shortcuts** from Google Play or F-Droid.
 2. Tap **+** and choose **Regular Shortcut** *(do not choose Browser Shortcut)*.
@@ -73,11 +90,11 @@ Android Auto does not allow third-party web apps to add custom buttons directly 
 
 ## Customising what the Jukebox picks
 
-You can create separate shortcuts (e.g. `Spin 1001 Albums`, `Spin Rough Trade`, `Spin a Song`) by changing the JSON body:
+You can create separate shortcuts (e.g. `Spin 1001 Albums`, `Spin Rough Trade`, `Spin a Song`, `Daily Pick`, `Forgotten Favourites`) by changing the JSON body:
 
 | Option | Values | Default | What it does |
 | --- | --- | --- | --- |
-| `source` | `"library"`, `"1001"`, `"rough_trade"`, `"song"` | `"library"` | Picks from your Library, 1001 Albums, Rough Trade Top 100, or a single random song. |
+| `source` | `"library"`, `"1001"`, `"rough_trade"`, `"song"`, `"daily"`, `"forgotten"` | `"library"` | Picks from your Library, 1001 Albums, Rough Trade Top 100, a random song, Today's Daily Pick, or a random Forgotten Favourite. |
 | `mode` | `"any"`, `"unplayed"`, `"least"`, `"most"` | `"any"` | Filters album picks by play history (e.g. `"unplayed"` for records you haven't heard yet). |
 | `decades` *(or `decade`)* | `[1970, 1980]`, `["90s"]`, `[2000]`, `"2000s"` | All decades | Optional release-decade filter for `"1001"`, `"library"` (saved albums), and `"rough_trade"`. Omit it to spin from any era. |
 
