@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.66.0",
+    date: "2026-12-17",
+    changes: [
+      "Scrobbler Jukebox Android app: tucked the Server URL, shortcut token, Cloudflare Access fields, and checklist behind a Setup button once connected, and added a tap-to-build Jukebox Customiser (pick a title, Singles or Albums, collection, decades, and genres) with one-tap preset buttons on your phone and a My Jukeboxes tab in Android Auto.",
+      "Album Jukebox API: added genre filtering (`genres` / `genre`) and extended decade + genre filtering to Singles (`song` and `forgotten`) on `POST /jukebox/roll-and-play`.",
+    ],
+  },
+  {
     version: "0.65.0",
     date: "2026-12-17",
     changes: [
