@@ -28,10 +28,31 @@ data class JukeboxConfig(
             if (host.isEmpty()) {
                 throw IllegalArgumentException("Server URL must include a host name.")
             }
+            if (!uri.rawUserInfo.isNullOrEmpty()) {
+                throw IllegalArgumentException("Server URL must not include a username or password.")
+            }
             if (scheme != "https" && !(scheme == "http" && host in LOCAL_HTTP_HOSTS)) {
                 throw IllegalArgumentException("Server URL must start with https://")
             }
-            return trimmed
+            val cleanedPath = (uri.path ?: "")
+                .trimEnd('/')
+                .replace(JUKEBOX_PATH_SUFFIX_REGEX, "")
+                .replace(WEB_ROUTE_PATH_REGEX, "")
+                .trimEnd('/')
+            return URI(
+                scheme,
+                null,
+                host,
+                uri.port,
+                cleanedPath.ifEmpty { null },
+                null,
+                null,
+            ).toString().trimEnd('/')
         }
+
+        private val JUKEBOX_PATH_SUFFIX_REGEX = Regex("(?i)/jukebox(?:/.*)?$")
+        private val WEB_ROUTE_PATH_REGEX = Regex(
+            "(?i)^/(?:settings|play|connect|library|gigs|reports|profile|following|changelog|overview|setlists)(?:/.*)?$"
+        )
     }
 }

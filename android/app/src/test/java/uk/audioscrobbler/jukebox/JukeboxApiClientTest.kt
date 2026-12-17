@@ -106,4 +106,21 @@ class JukeboxApiClientTest {
         assertEquals(404, exc.statusCode)
         assertTrue(exc.message.contains("No active Spotify device"))
     }
+
+    @Test
+    fun fetchCarMenu_explainsGeneric404NotFound() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(404)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"detail":"Not Found"}""")
+        )
+
+        val exc = assertThrows(JukeboxApiException::class.java) {
+            client.fetchCarMenu(testConfig())
+        }
+        assertEquals(404, exc.statusCode)
+        assertTrue(exc.message.contains("site root"))
+        assertTrue(exc.message.contains("/jukebox/roll-and-play"))
+    }
 }

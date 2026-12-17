@@ -27,9 +27,32 @@ class JukeboxConfigTest {
     }
 
     @Test
+    fun normalizeBaseUrl_stripsJukeboxEndpointAndWebPaths() {
+        assertEquals(
+            "https://audio-scrobbler.example",
+            JukeboxConfig.normalizeBaseUrl("https://audio-scrobbler.example/jukebox/roll-and-play")
+        )
+        assertEquals(
+            "https://audio-scrobbler.example",
+            JukeboxConfig.normalizeBaseUrl("https://audio-scrobbler.example/jukebox/car-menu/")
+        )
+        assertEquals(
+            "https://audio-scrobbler.example",
+            JukeboxConfig.normalizeBaseUrl("https://audio-scrobbler.example/settings?tab=general#jukebox")
+        )
+        assertEquals(
+            "https://audio-scrobbler.example/subpath",
+            JukeboxConfig.normalizeBaseUrl("https://audio-scrobbler.example/subpath/jukebox/roll-and-play")
+        )
+    }
+
+    @Test
     fun normalizeBaseUrl_rejectsRemoteHttpAndEmpty() {
         assertThrows(IllegalArgumentException::class.java) {
             JukeboxConfig.normalizeBaseUrl("http://example.com")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            JukeboxConfig.normalizeBaseUrl("https://user@example.com")
         }
         assertThrows(IllegalArgumentException::class.java) {
             JukeboxConfig.normalizeBaseUrl("   ")
