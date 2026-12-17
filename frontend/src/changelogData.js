@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.64.2",
+    date: "2026-12-17",
+    changes: [
+      "Album Jukebox shortcuts: added optional decade filtering (`decades` or `decade`, supporting formats like `1990`, `\"90s\"`, `2000`, or `\"2000s\"`) to `POST /jukebox/roll-and-play` for 1001 Albums, Library saved albums, and Rough Trade, so you can build era-specific voice shortcuts while keeping unfiltered spins working as before.",
+    ],
+  },
+  {
     version: "0.64.1",
     date: "2026-12-16",
     changes: [

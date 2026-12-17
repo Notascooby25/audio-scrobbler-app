@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import random
+import re
 import secrets
 from typing import Any
 
@@ -184,6 +185,84 @@ def start_spotify_playback(access_token: str, spotify_uri: str, device_id: str |
     raise SpotifyPlaybackError(502, f"Spotify playback failed (HTTP {resp.status_code}).")
 
 
+def normalize_decades(
+    decades: list[int | str] | int | str | None = None,
+    decade: int | str | None = None,
+) -> set[int] | None:
+    """Normalises decade inputs (e.g. 1990, '1990s', '90s', 2000, '00s') into 4-digit decade ints."""
+    raw_values: list[int | str] = []
+    if decades is not None:
+        if isinstance(decades, (list, tuple, set)):
+            raw_values.extend(decades)
+        else:
+            raw_values.append(decades)
+    if decade is not None:
+        raw_values.append(decade)
+
+    if not raw_values:
+        return None
+
+    normalised: set[int] = set()
+    for val in raw_values:
+        if isinstance(val, bool):
+            raise SpotifyPlaybackError(
+                400,
+                f"Invalid decade filter: {val!r}. Use values like 1990, '90s', 2000, or '2000s'.",
+            )
+        text = str(val).strip().lower()
+        match = re.fullmatch(r"(\d{2,4})(?:'?s)?", text)
+        if not match:
+            raise SpotifyPlaybackError(
+                400,
+                f"Invalid decade filter: {val!r}. Use values like 1990, '90s', 2000, or '2000s'.",
+            )
+        digits = match.group(1)
+        num = int(digits)
+        if len(digits) == 2:
+            dec = (2000 + (num // 10) * 10) if num <= 29 else (1900 + (num // 10) * 10)
+        elif len(digits) == 4 and 1900 <= num <= 2099:
+            dec = (num // 10) * 10
+        else:
+            raise SpotifyPlaybackError(
+                400,
+                f"Invalid decade filter: {val!r}. Use values like 1990, '90s', 2000, or '2000s'.",
+            )
+        normalised.add(dec)
+    return normalised
+
+
+def _extract_item_decade(
+    decade_val: Any = None,
+    year_val: Any = None,
+    release_date: str | None = None,
+) -> int | None:
+    for candidate in (decade_val, year_val):
+        if candidate is not None and not isinstance(candidate, bool):
+            try:
+                yr = int(candidate)
+                if 1900 <= yr <= 2099:
+                    return (yr // 10) * 10
+            except (TypeError, ValueError):
+                pass
+    if release_date:
+        match = re.match(r"^(\d{4})", str(release_date).strip())
+        if match:
+            yr = int(match.group(1))
+            if 1900 <= yr <= 2099:
+                return (yr // 10) * 10
+    return None
+
+
+def _filter_by_decades(items: list[dict[str, Any]], target_decades: set[int] | None) -> list[dict[str, Any]]:
+    if not target_decades:
+        return items
+    filtered = [item for item in items if item.get("decade") in target_decades]
+    if not filtered:
+        labels = ", ".join(f"{dec}s" for dec in sorted(target_decades))
+        raise SpotifyPlaybackError(404, f"No albums found for the selected decade(s): {labels}.")
+    return filtered
+
+
 def _select_by_mode(items: list[dict[str, Any]], mode: str) -> dict[str, Any]:
     if not items:
         raise SpotifyPlaybackError(404, "No items available in the selected Jukebox source.")
@@ -202,10 +281,18 @@ def _select_by_mode(items: list[dict[str, Any]], mode: str) -> dict[str, Any]:
     return random.choice(pool)
 
 
-def _pick_from_library(db: Session, user: User, mode: str) -> dict[str, Any]:
+def _pick_from_library(
+    db: Session,
+    user: User,
+    mode: str,
+    target_decades: set[int] | None = None,
+) -> dict[str, Any]:
     prefs = preferences_service.get_or_create(db, user.id)
     saved_albums = db.query(SavedAlbum).filter(SavedAlbum.user_id == user.id).all()
     if prefs.jukebox_source == "library_archive" or not saved_albums:
+        if target_decades:
+            labels = ", ".join(f"{dec}s" for dec in sorted(target_decades))
+            raise SpotifyPlaybackError(404, f"No albums found for the selected decade(s): {labels}.")
         limit = prefs.jukebox_archive_limit or 100
         rows = (
             db.query(
@@ -259,6 +346,7 @@ def _pick_from_library(db: Session, user: User, mode: str) -> dict[str, Any]:
             "album": a.album_name,
             "artist": a.artist_name,
             "artwork_url": a.artwork_url,
+            "decade": _extract_item_decade(None, a.release_year, a.release_date),
             "play_count": counts_map.get((a.album_name.lower(), a.artist_name.lower()), 0),
             "spotify_album_id": a.spotify_album_id,
             "spotify_url": a.spotify_url,
@@ -266,6 +354,7 @@ def _pick_from_library(db: Session, user: User, mode: str) -> dict[str, Any]:
         }
         for a in saved_albums
     ]
+    items = _filter_by_decades(items, target_decades)
     return _select_by_mode(items, mode)
 
 
@@ -339,12 +428,19 @@ def roll_and_play(
     user: User,
     source: str | None = None,
     mode: str = "any",
+    decade: int | str | None = None,
+    decades: list[int | str] | int | str | None = None,
     device_id: str | None = None,
     spotify_uri: str | None = None,
     title: str | None = None,
     artist: str | None = None,
     artwork_url: str | None = None,
 ) -> dict[str, Any]:
+    effective_source = source or "library"
+    target_decades = normalize_decades(decades, decade=decade) if not spotify_uri else None
+    if target_decades and effective_source == "song":
+        raise SpotifyPlaybackError(400, "Decade filtering is not supported for 'song' mode.")
+
     if not user.refresh_token_cipher:
         raise SpotifyPlaybackError(400, "Spotify is not connected for this account.")
 
@@ -360,8 +456,6 @@ def roll_and_play(
             blocked = _mark_spotify_rate_limited(resp.headers.get("Retry-After"))
             raise SpotifyPlaybackError(429, str(SpotifyRateLimitedError(blocked))) from exc
         raise SpotifyPlaybackError(401, "Could not refresh Spotify session. Please re-connect Spotify.") from exc
-
-    effective_source = source or "library"
 
     if spotify_uri:
         chosen = {
@@ -385,11 +479,13 @@ def roll_and_play(
                 "album": a["album_name"],
                 "artist": a["artist_name"],
                 "artwork_url": a.get("artwork_url"),
+                "decade": _extract_item_decade(a.get("decade"), a.get("release_year")),
                 "play_count": a.get("play_count", 0),
                 "is_completed": a.get("is_completed", False),
             }
             for a in catalog.get("albums", [])
         ]
+        raw_items = _filter_by_decades(raw_items, target_decades)
         chosen = _select_by_mode(raw_items, mode)
     elif effective_source == "rough_trade":
         catalog = get_user_rough_trade_catalog(db, user.id)
@@ -401,14 +497,16 @@ def roll_and_play(
                 "album": a["album_name"],
                 "artist": a["artist_name"],
                 "artwork_url": a.get("artwork_url"),
+                "decade": _extract_item_decade(None, a.get("year")),
                 "play_count": a.get("play_count", 0),
                 "is_completed": a.get("is_completed", False),
             }
             for a in catalog.get("albums", [])
         ]
+        raw_items = _filter_by_decades(raw_items, target_decades)
         chosen = _select_by_mode(raw_items, mode)
     else:
-        chosen = _pick_from_library(db, user, mode)
+        chosen = _pick_from_library(db, user, mode, target_decades=target_decades)
 
     resolved_uri = chosen.get("spotify_uri")
     resolved_url = chosen.get("spotify_url")
