@@ -1,8 +1,14 @@
 package uk.audioscrobbler.jukebox
 
 import android.os.Bundle
+import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,6 +16,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.audioscrobbler.jukebox.databinding.ActivityMainBinding
+import uk.audioscrobbler.jukebox.databinding.DialogJukeboxCustomizerBinding
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
 
@@ -17,6 +25,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SecurePreferences
     private val apiClient = JukeboxApiClient()
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var setupExpanded = false
+    private var customPresets: MutableList<CustomPreset> = mutableListOf()
 
     private val spinOptions = listOf(
         "Spin Library (Any)" to RollRequest(source = "library", mode = "any"),
@@ -37,13 +48,26 @@ class MainActivity : AppCompatActivity() {
 
         prefs = SecurePreferences(applicationContext)
         loadSavedSettings()
+        customPresets = prefs.loadCustomPresets().toMutableList()
+
+        val initialConfig = prefs.loadConfig()
+        setSetupExpanded(!initialConfig.isConfigured())
+        updateConnectionSummary(initialConfig)
+        renderCustomPresets()
 
         val labels = spinOptions.map { it.first }
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         binding.spinnerSpinSource.adapter = adapter
 
+        binding.btnToggleSetup.setOnClickListener {
+            setSetupExpanded(!setupExpanded)
+        }
+
         binding.btnSave.setOnClickListener {
-            saveFromInputs(showStatus = true)
+            val saved = saveFromInputs(showStatus = true)
+            if (saved != null) {
+                setSetupExpanded(false)
+            }
         }
 
         binding.btnTestConnection.setOnClickListener {
@@ -51,10 +75,14 @@ class MainActivity : AppCompatActivity() {
             runTestConnection(config)
         }
 
+        binding.btnNewPreset.setOnClickListener {
+            openCustomizerDialog(existing = null)
+        }
+
         binding.btnTestSpin.setOnClickListener {
-            val config = saveFromInputs(showStatus = false) ?: return@setOnClickListener
+            val config = requireConfiguredOrOpenSetup() ?: return@setOnClickListener
             val index = binding.spinnerSpinSource.selectedItemPosition.coerceIn(0, spinOptions.lastIndex)
-            runTestSpin(config, spinOptions[index].second)
+            runSpin(config, spinOptions[index].second, spinOptions[index].first)
         }
     }
 
@@ -63,12 +91,39 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun setSetupExpanded(expanded: Boolean) {
+        setupExpanded = expanded
+        binding.layoutSetupContainer.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.btnToggleSetup.text = getString(if (expanded) R.string.btn_hide_setup else R.string.btn_setup)
+    }
+
+    private fun updateConnectionSummary(config: JukeboxConfig) {
+        binding.txtConnectionSummary.text = if (config.isConfigured()) {
+            getString(R.string.status_connected_short)
+        } else {
+            getString(R.string.status_setup_needed_short)
+        }
+    }
+
+    private fun showStatus(message: String) {
+        binding.cardStatus.visibility = View.VISIBLE
+        binding.txtStatus.text = message
+    }
+
     private fun loadSavedSettings() {
         val saved = prefs.loadConfig()
         binding.inputServerUrl.setText(saved.serverUrl)
         binding.inputJukeboxToken.setText(saved.jukeboxToken)
         binding.inputCfClientId.setText(saved.cfClientId)
         binding.inputCfClientSecret.setText(saved.cfClientSecret)
+    }
+
+    private fun requireConfiguredOrOpenSetup(): JukeboxConfig? {
+        val config = prefs.loadConfig()
+        if (config.isConfigured()) return config
+        setSetupExpanded(true)
+        showStatus("Enter your server URL and jbx_ token in Setup first.")
+        return null
     }
 
     private fun saveFromInputs(showStatus: Boolean): JukeboxConfig? {
@@ -80,12 +135,12 @@ class MainActivity : AppCompatActivity() {
         val normalizedUrl = try {
             JukeboxConfig.normalizeBaseUrl(rawUrl)
         } catch (exc: IllegalArgumentException) {
-            binding.txtStatus.text = exc.message
+            showStatus(exc.message ?: "Invalid server URL.")
             return null
         }
 
         if (token.isEmpty()) {
-            binding.txtStatus.text = "Enter your jbx_ shortcut token from Settings → General → Album Jukebox."
+            showStatus("Enter your jbx_ shortcut token from Settings → General → Album Jukebox.")
             return null
         }
 
@@ -97,38 +152,233 @@ class MainActivity : AppCompatActivity() {
         )
         prefs.saveConfig(config)
         binding.inputServerUrl.setText(normalizedUrl)
+        updateConnectionSummary(config)
         if (showStatus) {
-            binding.txtStatus.text = "Settings saved securely on this device."
+            showStatus("Setup saved securely on this device.")
         }
         return config
     }
 
+    private fun renderCustomPresets() {
+        val container = binding.containerCustomPresets
+        container.removeAllViews()
+        binding.txtCustomEmpty.visibility = if (customPresets.isEmpty()) View.VISIBLE else View.GONE
+
+        customPresets.forEach { preset ->
+            val card = layoutInflater.inflate(R.layout.item_custom_preset, container, false)
+            card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
+            card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
+
+            val triggerPlay = {
+                val config = requireConfiguredOrOpenSetup()
+                if (config != null) {
+                    runSpin(config, preset.toRollRequest(), preset.title)
+                }
+            }
+
+            card.setOnClickListener { triggerPlay() }
+            card.findViewById<MaterialButton>(R.id.btnPresetPlay).setOnClickListener { triggerPlay() }
+            card.findViewById<MaterialButton>(R.id.btnPresetEdit).setOnClickListener {
+                openCustomizerDialog(existing = preset)
+            }
+            card.findViewById<MaterialButton>(R.id.btnPresetDelete).setOnClickListener {
+                confirmDeletePreset(preset)
+            }
+            container.addView(card)
+        }
+    }
+
+    private fun confirmDeletePreset(preset: CustomPreset) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Delete \"${preset.title}\"?")
+            .setMessage("This removes the custom jukebox from your phone and Android Auto.")
+            .setPositiveButton("Delete") { _, _ ->
+                customPresets.removeAll { it.id == preset.id }
+                prefs.saveCustomPresets(customPresets)
+                renderCustomPresets()
+                showStatus("Deleted \"${preset.title}\".")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createFilterChip(group: ChipGroup, label: String, tagValue: Any, checked: Boolean): Chip {
+        val chip = layoutInflater.inflate(R.layout.item_filter_chip, group, false) as Chip
+        chip.id = View.generateViewId()
+        chip.text = label
+        chip.tag = tagValue
+        chip.isCheckable = true
+        chip.isChecked = checked
+        return chip
+    }
+
+    private fun openCustomizerDialog(existing: CustomPreset?) {
+        val dialogBinding = DialogJukeboxCustomizerBinding.inflate(layoutInflater)
+        dialogBinding.inputPresetTitle.setText(existing?.title.orEmpty())
+
+        var selectedMediaType = existing?.mediaType ?: CustomPreset.MEDIA_ALBUMS
+        var selectedSource = existing?.source ?: if (selectedMediaType == CustomPreset.MEDIA_SINGLES) "song" else "library"
+        var selectedMode = existing?.mode ?: "any"
+
+        fun populateSourceChips(mediaType: String, currentSource: String) {
+            dialogBinding.chipGroupSource.removeAllViews()
+            val options = if (mediaType == CustomPreset.MEDIA_SINGLES) {
+                CustomPreset.SINGLE_SOURCES
+            } else {
+                CustomPreset.ALBUM_SOURCES
+            }
+            val effectiveSource = if (options.any { it.first == currentSource }) currentSource else options.first().first
+            selectedSource = effectiveSource
+            options.forEach { (key, label) ->
+                val chip = createFilterChip(dialogBinding.chipGroupSource, label, key, key == effectiveSource)
+                chip.setOnCheckedChangeListener { button, isChecked ->
+                    if (isChecked) {
+                        selectedSource = button.tag as String
+                    }
+                }
+                dialogBinding.chipGroupSource.addView(chip)
+            }
+        }
+
+        fun populateModeChips(currentMode: String) {
+            dialogBinding.chipGroupMode.removeAllViews()
+            CustomPreset.ALBUM_MODES.forEach { (key, label) ->
+                val chip = createFilterChip(dialogBinding.chipGroupMode, label, key, key == currentMode)
+                chip.setOnCheckedChangeListener { button, isChecked ->
+                    if (isChecked) {
+                        selectedMode = button.tag as String
+                    }
+                }
+                dialogBinding.chipGroupMode.addView(chip)
+            }
+        }
+
+        // Media type selection
+        if (selectedMediaType == CustomPreset.MEDIA_SINGLES) {
+            dialogBinding.chipMediaSingles.isChecked = true
+            dialogBinding.layoutAlbumModeSection.visibility = View.GONE
+        } else {
+            dialogBinding.chipMediaAlbums.isChecked = true
+            dialogBinding.layoutAlbumModeSection.visibility = View.VISIBLE
+        }
+
+        populateSourceChips(selectedMediaType, selectedSource)
+        populateModeChips(selectedMode)
+
+        dialogBinding.chipGroupMediaType.setOnCheckedStateChangeListener { _, checkedIds ->
+            val nextType = if (checkedIds.contains(dialogBinding.chipMediaSingles.id)) {
+                CustomPreset.MEDIA_SINGLES
+            } else {
+                CustomPreset.MEDIA_ALBUMS
+            }
+            if (nextType != selectedMediaType) {
+                selectedMediaType = nextType
+                dialogBinding.layoutAlbumModeSection.visibility =
+                    if (nextType == CustomPreset.MEDIA_ALBUMS) View.VISIBLE else View.GONE
+                populateSourceChips(nextType, selectedSource)
+            }
+        }
+
+        // Decades multi-select chips
+        val preselectedDecades = existing?.decades.orEmpty().toSet()
+        CustomPreset.AVAILABLE_DECADES.forEach { decade ->
+            val shortLabel = "${(decade % 100).toString().padStart(2, '0')}s"
+            val chip = createFilterChip(dialogBinding.chipGroupDecades, shortLabel, decade, decade in preselectedDecades)
+            dialogBinding.chipGroupDecades.addView(chip)
+        }
+
+        // Genres multi-select chips
+        val preselectedGenres = existing?.genres.orEmpty().toSet()
+        CustomPreset.AVAILABLE_GENRES.forEach { genre ->
+            val chip = createFilterChip(dialogBinding.chipGroupGenres, genre, genre, genre in preselectedGenres)
+            dialogBinding.chipGroupGenres.addView(chip)
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) R.string.customizer_title_new else R.string.customizer_title_edit)
+            .setView(dialogBinding.root)
+            .setPositiveButton("Save") { _, _ ->
+                val chosenDecades = collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
+                val chosenGenres = collectCheckedTags<String>(dialogBinding.chipGroupGenres)
+                val typedTitle = dialogBinding.inputPresetTitle.text?.toString().orEmpty().trim()
+                val finalTitle = typedTitle.ifEmpty {
+                    CustomPreset.suggestedTitle(
+                        mediaType = selectedMediaType,
+                        source = selectedSource,
+                        mode = selectedMode,
+                        decades = chosenDecades,
+                        genres = chosenGenres,
+                    )
+                }
+
+                val savedPreset = CustomPreset(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    title = finalTitle,
+                    mediaType = selectedMediaType,
+                    source = selectedSource,
+                    mode = if (selectedMediaType == CustomPreset.MEDIA_ALBUMS) selectedMode else "any",
+                    decades = chosenDecades,
+                    genres = chosenGenres,
+                )
+
+                if (existing == null) {
+                    customPresets.add(savedPreset)
+                } else {
+                    val idx = customPresets.indexOfFirst { it.id == existing.id }
+                    if (idx >= 0) {
+                        customPresets[idx] = savedPreset
+                    } else {
+                        customPresets.add(savedPreset)
+                    }
+                }
+                prefs.saveCustomPresets(customPresets)
+                renderCustomPresets()
+                showStatus("Saved \"${savedPreset.title}\".")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private inline fun <reified T> collectCheckedTags(group: ChipGroup): List<T> {
+        val result = mutableListOf<T>()
+        for (i in 0 until group.childCount) {
+            val child = group.getChildAt(i)
+            if (child is Chip && child.isChecked) {
+                val tagVal = child.tag
+                if (tagVal is T) {
+                    result.add(tagVal)
+                }
+            }
+        }
+        return result
+    }
+
     private fun runTestConnection(config: JukeboxConfig) {
         setBusy(true)
-        binding.txtStatus.text = "Checking connection…"
+        showStatus("Checking connection…")
         uiScope.launch {
             try {
                 val menu = withContext(Dispatchers.IO) { apiClient.fetchCarMenu(config) }
                 val dailyText = menu.dailyPick?.let { "${it.title} — ${it.artist}" } ?: "No daily pick available"
                 val count = menu.forgottenFavorites.size
-                binding.txtStatus.text = "Connected!\nDaily Pick: $dailyText\nForgotten Favourites loaded: $count"
+                showStatus("Connected!\nDaily Pick: $dailyText\nForgotten Favourites loaded: $count")
             } catch (exc: Exception) {
-                binding.txtStatus.text = exc.message ?: "Connection failed."
+                showStatus(exc.message ?: "Connection failed.")
             } finally {
                 setBusy(false)
             }
         }
     }
 
-    private fun runTestSpin(config: JukeboxConfig, rollRequest: RollRequest) {
+    private fun runSpin(config: JukeboxConfig, rollRequest: RollRequest, label: String) {
         setBusy(true)
-        binding.txtStatus.text = "Spinning Jukebox…"
+        showStatus("Spinning \"$label\"…")
         uiScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { apiClient.rollAndPlay(config, rollRequest) }
-                binding.txtStatus.text = "Playing: ${result.title} — ${result.artist}"
+                showStatus("Playing: ${result.title} — ${result.artist}")
             } catch (exc: Exception) {
-                binding.txtStatus.text = exc.message ?: "Spin failed."
+                showStatus(exc.message ?: "Spin failed.")
             } finally {
                 setBusy(false)
             }
@@ -139,5 +389,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnSave.isEnabled = !busy
         binding.btnTestConnection.isEnabled = !busy
         binding.btnTestSpin.isEnabled = !busy
+        binding.btnNewPreset.isEnabled = !busy
     }
 }

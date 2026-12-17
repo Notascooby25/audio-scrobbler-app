@@ -188,6 +188,8 @@ class RollAndPlayRequest(BaseModel):
     mode: Literal["any", "unplayed", "least", "most"] = "any"
     decade: int | str | None = None
     decades: list[int | str] | int | str | None = None
+    genre: str | None = None
+    genres: list[str] | str | None = None
     device_id: str | None = None
     spotify_uri: str | None = None
     title: str | None = None
@@ -307,6 +309,8 @@ def roll_and_play_endpoint(
             mode=req.mode,
             decade=req.decade,
             decades=req.decades,
+            genre=req.genre,
+            genres=req.genres,
             device_id=req.device_id,
             spotify_uri=req.spotify_uri,
             title=req.title,

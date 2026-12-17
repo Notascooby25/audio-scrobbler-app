@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand_accent">#0066FF</color>
+    <color name="brand_accent_soft">#EBF3FF</color>
     <color name="surface_bg">#F7F8FA</color>
     <color name="surface_card">#FFFFFF</color>
+    <color name="surface_tile">#F3F4F6</color>
     <color name="text_primary">#111827</color>
     <color name="text_secondary">#4B5563</color>
     <color name="border_subtle">#E5E7EB</color>
+    <color name="danger_text">#DC2626</color>
 </resources>

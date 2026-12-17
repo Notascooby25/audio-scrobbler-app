@@ -24,19 +24,20 @@ Spin the Album Jukebox from your phone or car—using voice commands, a home-scr
 
 ### Option A: Native Android Auto App (`Scrobbler Jukebox` APK)
 
-If you want dedicated car-screen menus in Android Auto (**Spin**, **Decades**, and **Forgotten**), you can install the companion APK built from `android/` in this repository:
+If you want dedicated car-screen menus in Android Auto (**My Jukeboxes**, **Spin**, **Decades**, and **Forgotten**) plus a tap-to-build **Jukebox Customiser** on your phone, you can install the companion APK built from `android/` in this repository:
 
 1. Download **ScrobblerJukebox.apk** directly from this repository's **Releases** page (`android-latest`) on GitHub, or build it yourself (`cd android && ANDROID_HOME=/opt/android-sdk gradle assembleDebug`) and install it on your phone.
 2. Enable Android Auto's **Unknown sources** setting on your phone (required for **Scrobbler Jukebox** to appear in Android Auto's **Customise launcher**):
    - Open phone **Settings → Android Auto** → scroll to the bottom and tap **Version** 10 times to unlock Developer settings.
    - Tap **⋮** (top-right) → **Developer settings** → tick **Unknown sources**.
    - Force-stop **Android Auto** in your phone's app settings (or restart your phone) if **Scrobbler Jukebox** does not show in **Customise launcher** straight away.
-3. Open **Scrobbler Jukebox** on your phone and enter:
+3. Open **Scrobbler Jukebox** on your phone (if you already saved settings previously, tap **Setup** in the top-right to open them) and enter:
    - **Server URL:** your root site address only, e.g. `https://<your-app-url>` *(do **not** paste the `/jukebox/roll-and-play` URL used for HTTP Shortcuts; from v0.65.1 onwards the app will also strip `/jukebox/...` automatically if pasted)*
    - **Jukebox Shortcut Token:** your `jbx_…` token from Step 1
    - **Cloudflare Access (optional):** `CF-Access-Client-Id` and `CF-Access-Client-Secret` if your site sits behind Cloudflare Access
-4. Tap **Test Connection** (confirms Today's Daily Pick and your Forgotten Favourites list load) and **Test Spin** with Spotify open on your phone.
-5. In your car, open **Scrobbler Jukebox** in Android Auto to browse **Spin** (Library, 1001, Rough Trade, Random Song, Forgotten Favourite, Today's Daily Pick), **Decades**, and **Forgotten** (your Forgotten Favourites tracks).
+4. Tap **Save Settings** (which tucks the Setup panel back away) and **Test Connection** (confirms Today's Daily Pick and your Forgotten Favourites list load).
+5. Tap **+ New** under **My Custom Jukeboxes** to build custom one-tap presets without typing JSON—pick an optional title, **Albums** or **Singles**, a collection, optional **Decades** (e.g. `80s` + `90s`), and optional **Genres** (e.g. `Pop`).
+6. In your car, open **Scrobbler Jukebox** in Android Auto to browse **My Jukeboxes**, **Spin**, **Decades**, and **Forgotten**.
 
 ### Option B: HTTP Shortcuts (Voice / Automation)
 
@@ -97,7 +98,8 @@ You can create separate shortcuts (e.g. `Spin 1001 Albums`, `Spin Rough Trade`, 
 | --- | --- | --- | --- |
 | `source` | `"library"`, `"1001"`, `"rough_trade"`, `"song"`, `"daily"`, `"forgotten"` | `"library"` | Picks from your Library, 1001 Albums, Rough Trade Top 100, a random song, Today's Daily Pick, or a random Forgotten Favourite. |
 | `mode` | `"any"`, `"unplayed"`, `"least"`, `"most"` | `"any"` | Filters album picks by play history (e.g. `"unplayed"` for records you haven't heard yet). |
-| `decades` *(or `decade`)* | `[1970, 1980]`, `["90s"]`, `[2000]`, `"2000s"` | All decades | Optional release-decade filter for `"1001"`, `"library"` (saved albums), and `"rough_trade"`. Omit it to spin from any era. |
+| `decades` *(or `decade`)* | `[1970, 1980]`, `["90s"]`, `[2000]`, `"2000s"` | All decades | Optional release-decade filter for `"1001"`, `"library"`, `"rough_trade"`, `"song"`, and `"forgotten"`. Omit it to spin from any era. |
+| `genres` *(or `genre`)* | `["Pop"]`, `["Rock", "Electronic"]` | All genres | Optional genre filter (`Rock`, `Pop`, `Electronic`, `Soul`, `Jazz`, `Punk`, `Hip Hop`, `Folk`, `Metal`, `Funk`) for albums and singles. |
 
 Example — pick an unplayed album from **1001 Albums**:
 
@@ -105,18 +107,18 @@ Example — pick an unplayed album from **1001 Albums**:
 {"source": "1001", "mode": "unplayed"}
 ```
 
-Example — create decade-specific voice shortcuts (e.g. *"Spin 2000s 1001"* or *"Spin 90s Library"*):
+Example — create decade and genre voice shortcuts (e.g. *"Spin 80s & 90s Pop"* or *"Spin 2000s 1001"*):
+
+```json
+{"source": "library", "decades": ["80s", "90s"], "genres": ["Pop"]}
+```
 
 ```json
 {"source": "1001", "mode": "unplayed", "decades": [2000]}
 ```
 
 ```json
-{"source": "library", "decades": ["90s"]}
-```
-
-```json
-{"source": "1001", "mode": "unplayed", "decades": [1970, 1980]}
+{"source": "song", "decades": [1990], "genres": ["Rock"]}
 ```
 
 ---

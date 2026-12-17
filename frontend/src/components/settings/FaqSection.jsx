@@ -322,7 +322,9 @@ const FAQ_DATA = [
           the Flat view, <em>Play on Spotify</em> starts playback on your active Spotify Connect
           device, and you can also generate a Voice &amp; Phone Shortcut token in{" "}
           <em>Settings → General → Album Jukebox</em> for hands-free spins while driving (using HTTP
-          Shortcuts / Apple Shortcuts or the companion Android Auto APK).
+          Shortcuts / Apple Shortcuts or the companion Android Auto APK, which tucks connection
+          details behind a <em>Setup</em> button and includes a tap-to-select Jukebox Customiser for
+          custom album or single mixes by decade and genre).
         </p>
       </>
     ),

@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Scrobbler Jukebox</string>
-    <string name="setup_subtitle">Connect your phone to spin your Jukebox, Daily Pick, and Forgotten Favourites on Android Auto.</string>
+    <string name="setup_subtitle">Spin custom mixes or standard jukeboxes on your phone and Android Auto.</string>
+    <string name="btn_setup">Setup</string>
+    <string name="btn_hide_setup">Hide Setup</string>
+    <string name="status_connected_short">Connected to server</string>
+    <string name="status_setup_needed_short">Tap Setup to connect your server</string>
+
     <string name="label_server_url">Server URL</string>
     <string name="hint_server_url">https://your-site.uk (root URL, without /jukebox/…)</string>
     <string name="label_jukebox_token">Jukebox Shortcut Token</string>
@@ -11,8 +16,27 @@
     <string name="label_cf_client_secret">CF-Access-Client-Secret</string>
     <string name="btn_save">Save Settings</string>
     <string name="btn_test_connection">Test Connection</string>
-    <string name="btn_test_spin">Test Spin</string>
-    <string name="label_test_spin_mode">Quick spin source</string>
+
+    <string name="custom_section_title">My Custom Jukeboxes</string>
+    <string name="btn_new_custom">+ New</string>
+    <string name="custom_empty_hint">Tap + New to build your own Jukebox mix (for example, 80s &amp; 90s Pop Albums).</string>
+    <string name="btn_play_preset">Play</string>
+    <string name="btn_edit_preset">Edit</string>
+    <string name="btn_delete_preset">Delete</string>
+
+    <string name="customizer_title_new">New Custom Jukebox</string>
+    <string name="customizer_title_edit">Edit Custom Jukebox</string>
+    <string name="label_preset_title">Title (optional — auto-named if blank)</string>
+    <string name="hint_preset_title">e.g. 80s &amp; 90s Pop</string>
+    <string name="label_media_type">What to play</string>
+    <string name="label_source_collection">Collection</string>
+    <string name="label_album_mode">Pick from</string>
+    <string name="label_decades_optional">Decades (optional — leave blank for any)</string>
+    <string name="label_genres_optional">Genres (optional — leave blank for any)</string>
+
+    <string name="standard_section_title">Standard Jukeboxes</string>
+    <string name="btn_test_spin">Spin Selected</string>
+    <string name="label_test_spin_mode">Standard option</string>
     <string name="aa_checklist_title">Android Auto Setup Checklist</string>
-    <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox and tap any spin option.</string>
+    <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
 </resources>
