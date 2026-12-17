@@ -16,13 +16,55 @@ class JukeboxMenuTreeTest {
     }
 
     @Test
-    fun configuredRootHasThreeTabs() {
+    fun configuredRootHasFourTabsIncludingCustom() {
         val items = JukeboxMenuTree.getChildren(JukeboxMenuTree.ROOT_ID, isConfigured = true, carMenu = null)
         assertEquals(
-            listOf(JukeboxMenuTree.TAB_SPIN_ID, JukeboxMenuTree.TAB_DECADES_ID, JukeboxMenuTree.TAB_FORGOTTEN_ID),
+            listOf(
+                JukeboxMenuTree.TAB_CUSTOM_ID,
+                JukeboxMenuTree.TAB_SPIN_ID,
+                JukeboxMenuTree.TAB_DECADES_ID,
+                JukeboxMenuTree.TAB_FORGOTTEN_ID,
+            ),
             items.map { it.mediaId }
         )
         assertTrue(items.all { it.browsable })
+    }
+
+    @Test
+    fun customTabResolvesPresetsAndVoiceMatchesPresetOrGenre() {
+        val presets = listOf(
+            CustomPreset(
+                id = "mix1",
+                title = "80s & 90s Pop",
+                mediaType = CustomPreset.MEDIA_ALBUMS,
+                source = "library",
+                mode = "any",
+                decades = listOf(1980, 1990),
+                genres = listOf("Pop"),
+            )
+        )
+
+        val emptyItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_CUSTOM_ID, true, null, emptyList())
+        assertEquals(1, emptyItems.size)
+        assertEquals(JukeboxMenuTree.CUSTOM_EMPTY_ID, emptyItems[0].mediaId)
+        assertNull(JukeboxMenuTree.resolveMediaId(JukeboxMenuTree.CUSTOM_EMPTY_ID, null, emptyList()))
+
+        val customItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_CUSTOM_ID, true, null, presets)
+        assertEquals(1, customItems.size)
+        assertEquals("custom:mix1", customItems[0].mediaId)
+        assertEquals("80s & 90s Pop", customItems[0].title)
+
+        val resolved = JukeboxMenuTree.resolveMediaId("custom:mix1", null, presets)
+        assertEquals(
+            RollRequest(source = "library", mode = "any", decades = listOf(1980, 1990), genres = listOf("Pop")),
+            resolved,
+        )
+
+        assertEquals(resolved, JukeboxMenuTree.resolveVoiceQuery("play 80s & 90s pop", presets))
+        assertEquals(
+            RollRequest(source = "song", mode = "any", decades = listOf(1990), genres = listOf("Rock")),
+            JukeboxMenuTree.resolveVoiceQuery("90s rock single", emptyList()),
+        )
     }
 
     @Test

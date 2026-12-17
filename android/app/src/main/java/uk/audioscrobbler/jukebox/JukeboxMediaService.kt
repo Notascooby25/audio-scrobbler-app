@@ -77,13 +77,14 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         result: Result<MutableList<MediaBrowserCompat.MediaItem>>
     ) {
         val config = prefs.loadConfig()
+        val customPresets = prefs.loadCustomPresets()
         val needsRemoteRefresh =
             config.isConfigured() &&
                 (parentId == JukeboxMenuTree.TAB_SPIN_ID || parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID) &&
                 (cachedMenu == null || System.currentTimeMillis() - cachedAtMs > CACHE_TTL_MS)
 
         if (!needsRemoteRefresh) {
-            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu))
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets))
             return
         }
 
@@ -100,7 +101,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                 cachedMenu = freshMenu
                 cachedAtMs = System.currentTimeMillis()
             }
-            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu))
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets))
         }
     }
 
@@ -108,8 +109,9 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         parentId: String,
         isConfigured: Boolean,
         carMenu: CarMenuResult?,
+        customPresets: List<CustomPreset>,
     ): MutableList<MediaBrowserCompat.MediaItem> {
-        return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu)
+        return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu, customPresets)
             .map { entry -> toMediaItem(entry) }
             .toMutableList()
     }
@@ -150,7 +152,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         if (!config.isConfigured()) {
             setErrorState(
                 PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED,
-                "Open Scrobbler Jukebox on your phone to save your server URL and token."
+                "Open Scrobbler Jukebox on your phone and tap Setup to save your URL and token."
             )
             return
         }
@@ -236,11 +238,19 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             if (id == JukeboxMenuTree.SETUP_REQUIRED_ID) {
                 setErrorState(
                     PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED,
-                    "Open Scrobbler Jukebox on your phone to save your server URL and token."
+                    "Open Scrobbler Jukebox on your phone and tap Setup to save your URL and token."
                 )
                 return
             }
-            val request = JukeboxMenuTree.resolveMediaId(id, cachedMenu)
+            if (id == JukeboxMenuTree.CUSTOM_EMPTY_ID) {
+                setErrorState(
+                    PlaybackStateCompat.ERROR_CODE_APP_ERROR,
+                    "Open Scrobbler Jukebox on your phone and tap + New to create a custom jukebox."
+                )
+                return
+            }
+            val customPresets = prefs.loadCustomPresets()
+            val request = JukeboxMenuTree.resolveMediaId(id, cachedMenu, customPresets)
             if (request == null) {
                 setErrorState(PlaybackStateCompat.ERROR_CODE_APP_ERROR, "Selected item is no longer available.")
                 return
@@ -249,7 +259,8 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         }
 
         override fun onPlayFromSearch(query: String?, extras: Bundle?) {
-            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query))
+            val customPresets = prefs.loadCustomPresets()
+            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets))
         }
     }
 

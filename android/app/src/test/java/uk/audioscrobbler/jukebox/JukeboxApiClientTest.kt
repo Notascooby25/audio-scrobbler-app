@@ -106,4 +106,41 @@ class JukeboxApiClientTest {
         assertEquals(404, exc.statusCode)
         assertTrue(exc.message.contains("No active Spotify device"))
     }
+
+    @Test
+    fun rollAndPlay_sendsGenresAndDecadesInJsonBody() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "status": "playing",
+                      "source": "library",
+                      "kind": "album",
+                      "title": "True",
+                      "artist": "Spandau Ballet",
+                      "spotify_uri": "spotify:album:abc"
+                    }
+                    """.trimIndent()
+                )
+        )
+
+        val result = client.rollAndPlay(
+            testConfig(),
+            RollRequest(
+                source = "library",
+                mode = "any",
+                decades = listOf(1980, 1990),
+                genres = listOf("Pop"),
+            ),
+        )
+        val recorded = server.takeRequest()
+        val body = org.json.JSONObject(recorded.body.readUtf8())
+        assertEquals("library", body.getString("source"))
+        assertEquals(listOf(1980, 1990), listOf(body.getJSONArray("decades").getInt(0), body.getJSONArray("decades").getInt(1)))
+        assertEquals("Pop", body.getJSONArray("genres").getString(0))
+        assertEquals("True", result.title)
+    }
 }

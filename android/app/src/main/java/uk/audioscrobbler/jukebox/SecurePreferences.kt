@@ -32,6 +32,16 @@ class SecurePreferences(context: Context) {
         )
     }
 
+    fun saveCustomPresets(presets: List<CustomPreset>) {
+        prefs.edit()
+            .putString(KEY_CUSTOM_PRESETS, CustomPreset.listToJson(presets))
+            .apply()
+    }
+
+    fun loadCustomPresets(): List<CustomPreset> {
+        return CustomPreset.listFromJson(prefs.getString(KEY_CUSTOM_PRESETS, null))
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
@@ -88,5 +98,6 @@ class SecurePreferences(context: Context) {
         private const val KEY_JUKEBOX_TOKEN_ENC = "jukebox_token_enc"
         private const val KEY_CF_CLIENT_ID = "cf_client_id"
         private const val KEY_CF_CLIENT_SECRET_ENC = "cf_client_secret_enc"
+        private const val KEY_CUSTOM_PRESETS = "custom_jukebox_presets"
     }
 }

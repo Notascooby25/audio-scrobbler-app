@@ -18,23 +18,30 @@ data class MenuEntry(
 
 object JukeboxMenuTree {
     const val ROOT_ID = "__ROOT__"
+    const val TAB_CUSTOM_ID = "__TAB_CUSTOM__"
     const val TAB_SPIN_ID = "__TAB_SPIN__"
     const val TAB_DECADES_ID = "__TAB_DECADES__"
     const val TAB_FORGOTTEN_ID = "__TAB_FORGOTTEN__"
     const val DECADES_1001_ID = "__DECADES_1001__"
     const val DECADES_LIBRARY_ID = "__DECADES_LIBRARY__"
     const val SETUP_REQUIRED_ID = "__SETUP_REQUIRED__"
+    const val CUSTOM_EMPTY_ID = "__CUSTOM_EMPTY__"
 
     private val DECADES_1001 = listOf(1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020)
     private val DECADES_LIBRARY = listOf(1960, 1970, 1980, 1990, 2000, 2010, 2020)
 
-    fun getChildren(parentId: String, isConfigured: Boolean, carMenu: CarMenuResult?): List<MenuEntry> {
+    fun getChildren(
+        parentId: String,
+        isConfigured: Boolean,
+        carMenu: CarMenuResult?,
+        customPresets: List<CustomPreset> = emptyList(),
+    ): List<MenuEntry> {
         if (!isConfigured && parentId == ROOT_ID) {
             return listOf(
                 MenuEntry(
                     mediaId = SETUP_REQUIRED_ID,
                     title = "Open Scrobbler Jukebox on phone",
-                    subtitle = "Save your server URL and jbx_ token to unlock Android Auto spins",
+                    subtitle = "Tap Setup on your phone to unlock Android Auto spins",
                     browsable = false,
                     icon = MenuIconKind.DISC,
                 )
@@ -43,6 +50,17 @@ object JukeboxMenuTree {
 
         return when (parentId) {
             ROOT_ID -> listOf(
+                MenuEntry(
+                    mediaId = TAB_CUSTOM_ID,
+                    title = "My Jukeboxes",
+                    subtitle = if (customPresets.isNotEmpty()) {
+                        "${customPresets.size} custom mix${if (customPresets.size == 1) "" else "es"}"
+                    } else {
+                        "Create custom mixes in phone app"
+                    },
+                    browsable = true,
+                    icon = MenuIconKind.DISC,
+                ),
                 MenuEntry(
                     mediaId = TAB_SPIN_ID,
                     title = "Spin",
@@ -65,6 +83,34 @@ object JukeboxMenuTree {
                     icon = MenuIconKind.FORGOTTEN,
                 ),
             )
+
+            TAB_CUSTOM_ID -> {
+                if (customPresets.isEmpty()) {
+                    listOf(
+                        MenuEntry(
+                            mediaId = CUSTOM_EMPTY_ID,
+                            title = "No custom jukeboxes yet",
+                            subtitle = "Open Scrobbler Jukebox on your phone and tap + New",
+                            browsable = false,
+                            icon = MenuIconKind.DISC,
+                        )
+                    )
+                } else {
+                    customPresets.map { preset ->
+                        MenuEntry(
+                            mediaId = "custom:${preset.id}",
+                            title = preset.title,
+                            subtitle = preset.summaryLabel(),
+                            browsable = false,
+                            icon = if (preset.mediaType == CustomPreset.MEDIA_SINGLES) {
+                                MenuIconKind.SONG
+                            } else {
+                                MenuIconKind.DISC
+                            },
+                        )
+                    }
+                }
+            }
 
             TAB_SPIN_ID -> {
                 val dailySubtitle = carMenu?.dailyPick?.let {
@@ -157,8 +203,16 @@ object JukeboxMenuTree {
         }
     }
 
-    fun resolveMediaId(mediaId: String, carMenu: CarMenuResult?): RollRequest? {
-        if (mediaId == SETUP_REQUIRED_ID) return null
+    fun resolveMediaId(
+        mediaId: String,
+        carMenu: CarMenuResult?,
+        customPresets: List<CustomPreset> = emptyList(),
+    ): RollRequest? {
+        if (mediaId == SETUP_REQUIRED_ID || mediaId == CUSTOM_EMPTY_ID) return null
+        if (mediaId.startsWith("custom:")) {
+            val id = mediaId.removePrefix("custom:")
+            return customPresets.firstOrNull { it.id == id }?.toRollRequest()
+        }
         val parts = mediaId.split(":")
         return when (parts.firstOrNull()) {
             "spin" -> {
@@ -191,9 +245,20 @@ object JukeboxMenuTree {
         }
     }
 
-    fun resolveVoiceQuery(query: String?): RollRequest {
+    fun resolveVoiceQuery(
+        query: String?,
+        customPresets: List<CustomPreset> = emptyList(),
+    ): RollRequest {
         val text = query.orEmpty().trim().lowercase()
         if (text.isEmpty()) return RollRequest(source = "library", mode = "any")
+
+        val matchedPreset = customPresets.firstOrNull { preset ->
+            val name = preset.title.trim().lowercase()
+            name.length >= 3 && (text.contains(name) || (text.length >= 3 && name.contains(text)))
+        }
+        if (matchedPreset != null) {
+            return matchedPreset.toRollRequest()
+        }
 
         val decadeMatch = Regex("""\b(19[5-9]0|20[0-2]0|50|60|70|80|90|00|10|20)s?\b""").find(text)
         val parsedDecade = decadeMatch?.groupValues?.getOrNull(1)?.let { digits ->
@@ -208,35 +273,51 @@ object JukeboxMenuTree {
                 else -> null
             }
         }
+        val parsedGenres = CustomPreset.AVAILABLE_GENRES.filter { g ->
+            text.contains(g.lowercase())
+        }
 
         return when {
             text.contains("daily") || text.contains("today") -> RollRequest(source = "daily")
-            text.contains("forgotten") || text.contains("rediscover") -> RollRequest(source = "forgotten")
+            text.contains("forgotten") || text.contains("rediscover") -> RollRequest(
+                source = "forgotten",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
             text.contains("rough trade") -> RollRequest(
                 source = "rough_trade",
                 mode = if (text.contains("unplayed")) "unplayed" else "any",
                 decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
             )
             text.contains("1001") -> RollRequest(
                 source = "1001",
                 mode = if (text.contains("unplayed")) "unplayed" else "any",
                 decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
             )
-            text.contains("song") || text.contains("track") -> RollRequest(source = "song")
+            text.contains("song") || text.contains("track") || text.contains("single") -> RollRequest(
+                source = "song",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
             text.contains("unplayed") -> RollRequest(
                 source = "library",
                 mode = "unplayed",
                 decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
             )
             text.contains("least") -> RollRequest(
                 source = "library",
                 mode = "least",
                 decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
             )
             else -> RollRequest(
                 source = "library",
                 mode = "any",
                 decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
             )
         }
     }

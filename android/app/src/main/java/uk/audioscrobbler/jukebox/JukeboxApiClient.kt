@@ -13,6 +13,7 @@ data class RollRequest(
     val source: String = "library",
     val mode: String = "any",
     val decades: List<Int> = emptyList(),
+    val genres: List<String> = emptyList(),
     val spotifyUri: String? = null,
     val title: String? = null,
     val artist: String? = null,
@@ -113,6 +114,9 @@ class JukeboxApiClient(
             put("mode", rollRequest.mode)
             if (rollRequest.decades.isNotEmpty()) {
                 put("decades", JSONArray(rollRequest.decades))
+            }
+            if (rollRequest.genres.isNotEmpty()) {
+                put("genres", JSONArray(rollRequest.genres))
             }
             if (!rollRequest.spotifyUri.isNullOrBlank()) {
                 put("spotify_uri", rollRequest.spotifyUri)
