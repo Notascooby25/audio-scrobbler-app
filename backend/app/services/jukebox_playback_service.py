@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections import deque
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import random
 import re
 import secrets
+import threading
 from typing import Any
 
 import requests
@@ -26,7 +28,7 @@ from ..models import (
 )
 from ..queries.analytics_queries import get_forgotten_favorites, get_on_this_day_tracks, not_blocked_clause
 from . import preferences_service
-from .catalog_1001_service import get_user_1001_catalog, record_user_1001_pending_play
+from .catalog_1001_service import get_user_1001_catalog, normalize_match_str, record_user_1001_pending_play
 from .catalog_rough_trade_service import get_user_rough_trade_catalog, record_user_rough_trade_pending_play
 from .live_radio_adapters import BBCLiveRadioAdapter, LiveRadioUpstreamError
 from .live_radio_registry import LONDON_TZ, get_station
@@ -37,11 +39,67 @@ from .spotify_oauth_service import (
     spotify_rate_limit_blocked_until,
 )
 from .spotify_playlist_service import normalize_spotify_uri
+from .text_cleaning import clean_title
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 SHORTCUT_TOKEN_PREFIX = "jbx_"
 SINGLE_QUEUE_LIMIT = 125
 MAX_GIG_PREP_SEARCHES = 12
+ALBUM_COOLDOWN_DAYS = 7
+_RECENT_ALBUM_SPINS: dict[int, deque[str]] = {}
+_RECENT_TRACK_SPINS: dict[int, deque[str]] = {}
+_SPIN_CACHE_MAX_USERS = 500
+_SPIN_LOCK = threading.Lock()
+
+
+def _album_spin_key(item: dict[str, Any]) -> str:
+    album_id = item.get("spotify_album_id") or item.get("album_id")
+    if album_id:
+        return f"id:{album_id}"
+    artist = (item.get("artist") or "").strip().lower()
+    title = (item.get("title") or item.get("album") or "").strip().lower()
+    return f"name:{artist}::{title}"
+
+
+def _get_recent_album_spins(user_id: int | None) -> set[str]:
+    if user_id is None:
+        return set()
+    with _SPIN_LOCK:
+        buf = _RECENT_ALBUM_SPINS.get(user_id)
+        return set(buf) if buf else set()
+
+
+def _record_recent_album_spin(user_id: int | None, key: str) -> None:
+    if user_id is None or not key:
+        return
+    with _SPIN_LOCK:
+        if user_id not in _RECENT_ALBUM_SPINS and len(_RECENT_ALBUM_SPINS) >= _SPIN_CACHE_MAX_USERS:
+            _RECENT_ALBUM_SPINS.pop(next(iter(_RECENT_ALBUM_SPINS)))
+        buf = _RECENT_ALBUM_SPINS.setdefault(user_id, deque(maxlen=20))
+        if key in buf:
+            buf.remove(key)
+        buf.append(key)
+
+
+def _get_recent_track_spins(user_id: int | None) -> set[str]:
+    if user_id is None:
+        return set()
+    with _SPIN_LOCK:
+        buf = _RECENT_TRACK_SPINS.get(user_id)
+        return set(buf) if buf else set()
+
+
+def _record_recent_track_spins(user_id: int | None, uris: list[str]) -> None:
+    if user_id is None or not uris:
+        return
+    with _SPIN_LOCK:
+        if user_id not in _RECENT_TRACK_SPINS and len(_RECENT_TRACK_SPINS) >= _SPIN_CACHE_MAX_USERS:
+            _RECENT_TRACK_SPINS.pop(next(iter(_RECENT_TRACK_SPINS)))
+        buf = _RECENT_TRACK_SPINS.setdefault(user_id, deque(maxlen=40))
+        for uri in uris[:5]:
+            if uri in buf:
+                buf.remove(uri)
+            buf.append(uri)
 
 
 class SpotifyPlaybackError(Exception):
@@ -380,6 +438,37 @@ def normalize_decades(
     return normalised
 
 
+def normalize_years(
+    years: list[int | str] | int | str | None = None,
+    year: int | str | None = None,
+) -> set[int] | None:
+    """Normalises 4-digit release year inputs (e.g. 2024, '2024') into integer years."""
+    raw_values: list[int | str] = []
+    if years is not None:
+        if isinstance(years, (list, tuple, set)):
+            raw_values.extend(years)
+        else:
+            raw_values.append(years)
+    if year is not None:
+        raw_values.append(year)
+
+    if not raw_values:
+        return None
+
+    normalised: set[int] = set()
+    for val in raw_values:
+        if isinstance(val, bool):
+            raise SpotifyPlaybackError(400, f"Invalid year filter: {val!r}.")
+        try:
+            yr = int(str(val).strip())
+        except (TypeError, ValueError) as exc:
+            raise SpotifyPlaybackError(400, f"Invalid year filter: {val!r}.") from exc
+        if not (1900 <= yr <= 2099):
+            raise SpotifyPlaybackError(400, f"Invalid year filter: {val!r}.")
+        normalised.add(yr)
+    return normalised
+
+
 def normalize_genres(
     genres: list[str] | str | None = None,
     genre: str | None = None,
@@ -480,12 +569,69 @@ def _extract_raw_track_info(raw_metadata: Any) -> tuple[str | None, int | None]:
     return artist_id, decade
 
 
+def _load_blocked_sets(db: Session, user_id: int) -> tuple[set[str], set[str], set[str]]:
+    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user_id).all()
+    blocked_artists = {b.name.strip().lower() for b in blocked_rows if b.entity_type == "artist" and b.name}
+    blocked_albums = {b.name.strip().lower() for b in blocked_rows if b.entity_type == "album" and b.name}
+    blocked_tracks = {b.name.strip().lower() for b in blocked_rows if b.entity_type == "track" and b.name}
+    return blocked_artists, blocked_albums, blocked_tracks
+
+
+def _is_blocked_entry(
+    artist_name: str | None,
+    album_name: str | None,
+    track_name: str | None,
+    blocked_artists: set[str],
+    blocked_albums: set[str],
+    blocked_tracks: set[str],
+) -> bool:
+    if artist_name and artist_name.strip().lower() in blocked_artists:
+        return True
+    if album_name and album_name.strip().lower() in blocked_albums:
+        return True
+    return bool(track_name and track_name.strip().lower() in blocked_tracks)
+
+
+def _load_album_play_counts(
+    db: Session,
+    user_id: int,
+) -> tuple[dict[tuple[str, str], int], dict[tuple[str, str], int]]:
+    rows = (
+        db.query(
+            func.lower(ListeningEvent.album_name).label("alb_lower"),
+            func.lower(ListeningEvent.artist_name).label("art_lower"),
+            func.count(ListeningEvent.id).label("plays"),
+        )
+        .filter(
+            ListeningEvent.user_id == user_id,
+            ListeningEvent.album_name.isnot(None),
+            ListeningEvent.album_name != "",
+            not_blocked_clause(user_id),
+        )
+        .group_by(func.lower(ListeningEvent.album_name), func.lower(ListeningEvent.artist_name))
+        .all()
+    )
+    exact_map: dict[tuple[str, str], int] = {}
+    norm_map: dict[tuple[str, str], int] = {}
+    for row in rows:
+        alb = (row.alb_lower or "").strip()
+        art = (row.art_lower or "").strip()
+        plays = int(row.plays or 0)
+        if not alb:
+            continue
+        exact_map[(alb, art)] = exact_map.get((alb, art), 0) + plays
+        norm_key = (normalize_match_str(alb), normalize_match_str(art))
+        if norm_key[0]:
+            norm_map[norm_key] = norm_map.get(norm_key, 0) + plays
+    return exact_map, norm_map
+
+
 def _load_artist_genres_maps(
     db: Session,
     user_id: int,
     extra_artist_ids: set[str] | None = None,
 ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
-    """Builds (genres_by_artist_id, genres_by_artist_name_lower) from GenreCache for a user."""
+    """Builds (genres_by_artist_id, genres_by_artist_name_lower) from GenreCache & SavedAlbum for a user."""
     artist_name_to_ids: dict[str, set[str]] = {}
     all_ids: set[str] = set(extra_artist_ids or ())
 
@@ -505,7 +651,7 @@ def _load_artist_genres_maps(
         db.query(ListeningEvent.artist_name, ListeningEvent.raw_metadata)
         .filter(ListeningEvent.user_id == user_id, ListeningEvent.raw_metadata.isnot(None))
         .order_by(ListeningEvent.played_at.desc())
-        .limit(3000)
+        .limit(10000)
         .all()
     )
     for artist_name, raw_meta in event_rows:
@@ -515,14 +661,12 @@ def _load_artist_genres_maps(
             if artist_name:
                 artist_name_to_ids.setdefault(artist_name.strip().lower(), set()).add(aid)
 
-    if not all_ids:
-        return {}, {}
-
     genres_by_id: dict[str, list[str]] = {}
-    cache_rows = db.query(GenreCache).filter(GenreCache.artist_spotify_id.in_(all_ids)).all()
-    for row in cache_rows:
-        if row.genres:
-            genres_by_id[row.artist_spotify_id] = list(row.genres)
+    if all_ids:
+        cache_rows = db.query(GenreCache).filter(GenreCache.artist_spotify_id.in_(all_ids)).all()
+        for row in cache_rows:
+            if row.genres:
+                genres_by_id[row.artist_spotify_id] = list(row.genres)
 
     genres_by_name: dict[str, list[str]] = {}
     for name_lower, ids in artist_name_to_ids.items():
@@ -536,6 +680,24 @@ def _load_artist_genres_maps(
                     merged.append(str(g))
         if merged:
             genres_by_name[name_lower] = merged
+
+    # Fallback to SavedAlbum genres when GenreCache has no entry for an artist
+    saved_genre_rows = (
+        db.query(SavedAlbum.artist_name, SavedAlbum.genres)
+        .filter(SavedAlbum.user_id == user_id, SavedAlbum.genres.isnot(None))
+        .all()
+    )
+    for artist_name, alb_genres in saved_genre_rows:
+        if not artist_name or not alb_genres:
+            continue
+        name_lower = artist_name.strip().lower()
+        target = genres_by_name.setdefault(name_lower, [])
+        seen_lower = {g.lower() for g in target}
+        for g in alb_genres:
+            gl = str(g).strip().lower()
+            if gl and gl not in seen_lower:
+                seen_lower.add(gl)
+                target.append(str(g).strip())
 
     return genres_by_id, genres_by_name
 
@@ -569,6 +731,20 @@ def _filter_by_decades(
     return filtered
 
 
+def _filter_by_years(
+    items: list[dict[str, Any]],
+    target_years: set[int] | None,
+    empty_noun: str = "albums",
+) -> list[dict[str, Any]]:
+    if not target_years:
+        return items
+    filtered = [item for item in items if item.get("release_year") in target_years]
+    if not filtered:
+        labels = ", ".join(str(yr) for yr in sorted(target_years))
+        raise SpotifyPlaybackError(404, f"No {empty_noun} found for the selected year(s): {labels}.")
+    return filtered
+
+
 def _filter_by_genres(
     items: list[dict[str, Any]],
     target_genres: list[str] | None,
@@ -583,30 +759,58 @@ def _filter_by_genres(
     return filtered
 
 
-def _select_by_mode(items: list[dict[str, Any]], mode: str) -> dict[str, Any]:
-    if not items:
-        raise SpotifyPlaybackError(404, "No items available in the selected Jukebox source.")
-    if mode == "unplayed":
-        pool = [item for item in items if (item.get("play_count") or 0) == 0 and not item.get("is_completed")]
-        if not pool:
-            pool = items
-    elif mode == "least":
-        sorted_items = sorted(items, key=lambda x: x.get("play_count") or 0)
-        pool = sorted_items[: max(1, len(sorted_items) // 4)]
-    elif mode in ("most", "heavy"):
-        sorted_items = sorted(items, key=lambda x: x.get("play_count") or 0, reverse=True)
-        pool = sorted_items[: max(1, len(sorted_items) // 4)]
-    else:
-        pool = items
-    return random.choice(pool)
-
-
 def _dt_timestamp(dt: datetime | None) -> float:
     if dt is None:
         return 0.0
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc).timestamp()
     return dt.timestamp()
+
+
+def _apply_album_cooldown(items: list[dict[str, Any]], user_id: int | None) -> list[dict[str, Any]]:
+    if len(items) <= 1:
+        return items
+    recent_keys = _get_recent_album_spins(user_id)
+    cooldown_cutoff = _dt_timestamp(utc_now() - timedelta(days=ALBUM_COOLDOWN_DAYS))
+    fresh = [
+        item
+        for item in items
+        if _album_spin_key(item) not in recent_keys and _dt_timestamp(item.get("last_picked_at")) < cooldown_cutoff
+    ]
+    if fresh:
+        return fresh
+    not_in_memory = [item for item in items if _album_spin_key(item) not in recent_keys]
+    if not_in_memory:
+        return not_in_memory
+    sorted_by_oldest = sorted(items, key=lambda x: _dt_timestamp(x.get("last_picked_at")))
+    return sorted_by_oldest[: max(1, len(sorted_by_oldest) // 2)]
+
+
+def _select_by_mode(items: list[dict[str, Any]], mode: str, user_id: int | None = None) -> dict[str, Any]:
+    if not items:
+        raise SpotifyPlaybackError(404, "No items available in the selected Jukebox source.")
+    if mode == "unplayed":
+        unplayed = [item for item in items if (item.get("play_count") or 0) == 0 and not item.get("is_completed")]
+        pool = _apply_album_cooldown(unplayed if unplayed else items, user_id)
+        return random.choice(pool)
+    if mode == "least":
+        cooled = _apply_album_cooldown(items, user_id)
+        sorted_items = sorted(cooled, key=lambda x: (x.get("play_count") or 0, _dt_timestamp(x.get("last_picked_at"))))
+        slice_size = max(1, (len(sorted_items) * 2) // 5) if len(sorted_items) > 4 else max(1, len(sorted_items) // 2)
+        pool = sorted_items[:slice_size]
+        weights = [1.0 / (1.0 + max(0, int(x.get("play_count") or 0))) for x in pool]
+        return random.choices(pool, weights=weights, k=1)[0]
+    if mode in ("most", "heavy"):
+        cooled = _apply_album_cooldown(items, user_id)
+        played = [x for x in cooled if (x.get("play_count") or 0) > 0]
+        base = played if played else cooled
+        sorted_items = sorted(base, key=lambda x: x.get("play_count") or 0, reverse=True)
+        slice_size = max(1, (len(sorted_items) * 7) // 20) if len(sorted_items) > 4 else max(1, len(sorted_items) // 2)
+        pool = sorted_items[:slice_size]
+        weights = [1.0 + max(0, int(x.get("play_count") or 0)) for x in pool]
+        return random.choices(pool, weights=weights, k=1)[0]
+    pool = _apply_album_cooldown(items, user_id)
+    return random.choice(pool)
 
 
 def _load_track_play_stats(db: Session, user_id: int) -> dict[tuple[str, str], dict[str, Any]]:
@@ -643,7 +847,8 @@ def _apply_single_mode(candidates: list[dict[str, Any]], mode: str) -> list[dict
         return pool if pool else candidates
     if mode == "least":
         sorted_items = sorted(candidates, key=lambda c: c.get("play_count") or 0)
-        return sorted_items[: max(1, len(sorted_items) // 4)]
+        slice_size = max(1, (len(sorted_items) * 7) // 20) if len(sorted_items) > 4 else max(1, len(sorted_items) // 4)
+        return sorted_items[:slice_size]
     if mode in ("most", "heavy"):
         played = [c for c in candidates if (c.get("play_count") or 0) > 0]
         base = played if played else candidates
@@ -652,7 +857,8 @@ def _apply_single_mode(candidates: list[dict[str, Any]], mode: str) -> list[dict
             key=lambda c: (c.get("play_count") or 0, c.get("recent_play_count") or 0),
             reverse=True,
         )
-        return sorted_items[: max(1, len(sorted_items) // 4)]
+        slice_size = max(1, (len(sorted_items) * 7) // 20) if len(sorted_items) > 4 else max(1, len(sorted_items) // 4)
+        return sorted_items[:slice_size]
     if mode == "hidden_gems":
         gems = [c for c in candidates if 1 <= (c.get("play_count") or 0) <= 2]
         if not gems:
@@ -675,34 +881,153 @@ def _apply_single_mode(candidates: list[dict[str, Any]], mode: str) -> list[dict
     return candidates
 
 
-def _order_single_candidates(candidates: list[dict[str, Any]], queue_order: str) -> list[dict[str, Any]]:
+def _order_single_candidates(
+    candidates: list[dict[str, Any]],
+    queue_order: str,
+    user_id: int | None = None,
+) -> list[dict[str, Any]]:
     ordered = list(candidates)
     random.shuffle(ordered)
+    recent_uris = _get_recent_track_spins(user_id)
+
     if queue_order == "most_played":
         ordered.sort(
-            key=lambda c: (c.get("play_count") or 0, c.get("recent_play_count") or 0),
-            reverse=True,
-        )
-    elif queue_order == "least_played":
-        ordered.sort(key=lambda c: (c.get("play_count") or 0, c.get("recent_play_count") or 0))
-    elif queue_order == "newest":
-        ordered.sort(
             key=lambda c: (
-                c.get("release_year") or c.get("decade") or 0,
-                _dt_timestamp(c.get("last_played_at")),
+                (c.get("play_count") or 0) * random.uniform(0.85, 1.15)
+                + (c.get("recent_play_count") or 0) * 0.25
+                - (0.5 if c.get("spotify_uri") in recent_uris and len(ordered) > 3 else 0.0)
             ),
             reverse=True,
         )
+    elif queue_order == "least_played":
+        ordered.sort(
+            key=lambda c: (
+                (c.get("play_count") or 0)
+                + random.uniform(0.0, 0.75)
+                + (0.5 if c.get("spotify_uri") in recent_uris and len(ordered) > 3 else 0.0)
+            )
+        )
+    elif queue_order == "newest":
+        # Randomise intra-year order (ordered was shuffled above) while sorting newest years first
+        ordered.sort(
+            key=lambda c: (
+                c.get("release_year") or c.get("decade") or 0,
+                0 if (c.get("spotify_uri") in recent_uris and len(ordered) > 3) else 1,
+            ),
+            reverse=True,
+        )
+    elif recent_uris and len(ordered) > 3:
+        fresh = [c for c in ordered if c.get("spotify_uri") not in recent_uris]
+        stale = [c for c in ordered if c.get("spotify_uri") in recent_uris]
+        ordered = fresh + stale
+
     return ordered
 
 
-def _build_single_queue_result(ordered_candidates: list[dict[str, Any]]) -> dict[str, Any]:
+def _dedupe_single_candidates(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    deduped: list[dict[str, Any]] = []
+    seen_uris: set[str] = set()
+    seen_title_keys: set[tuple[str, str]] = set()
+    for item in candidates:
+        uri = item.get("spotify_uri")
+        if uri and uri in seen_uris:
+            continue
+        raw_title = (item.get("title") or "").strip()
+        cleaned = clean_title(raw_title).lower() or raw_title.lower()
+        artist_key = (item.get("artist") or "").strip().lower()
+        title_key = (cleaned, artist_key)
+        if cleaned and title_key in seen_title_keys:
+            continue
+        if uri:
+            seen_uris.add(uri)
+        if cleaned:
+            seen_title_keys.add(title_key)
+        deduped.append(item)
+    return deduped
+
+
+def _interleave_by_artist(
+    candidates: list[dict[str, Any]],
+    limit: int = SINGLE_QUEUE_LIMIT,
+    preserve_first: bool = False,
+) -> list[dict[str, Any]]:
+    if len(candidates) <= 2:
+        return candidates[:limit]
+    distinct_artists = {(c.get("artist") or "").strip().lower() for c in candidates if c.get("artist")}
+    if len(distinct_artists) < 4:
+        return candidates[:limit]
+
+    per_artist_cap = max(4, limit // min(len(distinct_artists), 15))
+    selected: list[dict[str, Any]] = []
+    artist_counts: dict[str, int] = {}
+    deferred: list[dict[str, Any]] = []
+    pool = list(candidates)
+
+    if preserve_first and pool:
+        first = pool.pop(0)
+        selected.append(first)
+        first_art = (first.get("artist") or "").strip().lower()
+        if first_art:
+            artist_counts[first_art] = 1
+
+    last_artist = (selected[-1].get("artist") or "").strip().lower() if selected else ""
+    while pool and len(selected) < limit:
+        picked_idx: int | None = None
+        scan_limit = min(len(pool), 40)
+        for idx in range(scan_limit):
+            art = (pool[idx].get("artist") or "").strip().lower()
+            if art and art == last_artist:
+                continue
+            if art and artist_counts.get(art, 0) >= per_artist_cap:
+                continue
+            picked_idx = idx
+            break
+        if picked_idx is None:
+            for idx in range(scan_limit):
+                art = (pool[idx].get("artist") or "").strip().lower()
+                if art != last_artist:
+                    picked_idx = idx
+                    break
+        if picked_idx is None:
+            deferred.append(pool.pop(0))
+            continue
+
+        chosen_item = pool.pop(picked_idx)
+        art = (chosen_item.get("artist") or "").strip().lower()
+        if art and artist_counts.get(art, 0) >= per_artist_cap:
+            deferred.append(chosen_item)
+            continue
+        selected.append(chosen_item)
+        if art:
+            artist_counts[art] = artist_counts.get(art, 0) + 1
+            last_artist = art
+
+    if len(selected) < limit:
+        for leftover in deferred + pool:
+            selected.append(leftover)
+            if len(selected) >= limit:
+                break
+
+    return selected[:limit]
+
+
+def _build_single_queue_result(
+    ordered_candidates: list[dict[str, Any]],
+    preserve_first: bool = False,
+) -> dict[str, Any]:
     if not ordered_candidates:
         raise SpotifyPlaybackError(404, "No matching tracks found.")
-    chosen = dict(ordered_candidates[0])
+    deduped = _dedupe_single_candidates(ordered_candidates)
+    playable_only = [item for item in deduped if item.get("spotify_uri")]
+    spaced = _interleave_by_artist(
+        playable_only if playable_only else deduped,
+        limit=SINGLE_QUEUE_LIMIT,
+        preserve_first=preserve_first,
+    )
+    chosen = dict(spaced[0])
     queue_uris: list[str] = []
     seen_uris: set[str] = set()
-    for item in ordered_candidates:
+    for item in spaced:
         uri = item.get("spotify_uri")
         if uri and uri not in seen_uris:
             seen_uris.add(uri)
@@ -710,6 +1035,7 @@ def _build_single_queue_result(ordered_candidates: list[dict[str, Any]]) -> dict
             if len(queue_uris) >= SINGLE_QUEUE_LIMIT:
                 break
     chosen["queue_uris"] = queue_uris
+    chosen["candidate_count"] = len(playable_only) if playable_only else len(deduped)
     return chosen
 
 
@@ -747,12 +1073,19 @@ def _pick_from_library(
     mode: str,
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    blocked_artists, blocked_albums, _ = _load_blocked_sets(db, user.id)
     prefs = preferences_service.get_or_create(db, user.id)
-    saved_albums = db.query(SavedAlbum).filter(SavedAlbum.user_id == user.id).all()
+    saved_albums = [
+        a
+        for a in db.query(SavedAlbum).filter(SavedAlbum.user_id == user.id).all()
+        if not _is_blocked_entry(a.artist_name, a.album_name, None, blocked_artists, blocked_albums, set())
+    ]
     if prefs.jukebox_source == "library_archive" or not saved_albums:
         limit = prefs.jukebox_archive_limit or 100
-        if target_decades or target_genres:
+        if target_decades or target_genres or target_years:
             events = (
                 db.query(
                     ListeningEvent.album_name,
@@ -767,14 +1100,14 @@ def _pick_from_library(
                     not_blocked_clause(user.id),
                 )
                 .order_by(ListeningEvent.played_at.desc())
-                .limit(3000)
+                .limit(10000)
                 .all()
             )
             _, genres_by_name = _load_artist_genres_maps(db, user.id) if target_genres else ({}, {})
             grouped: dict[tuple[str, str], dict[str, Any]] = {}
             for ev in events:
                 key = (ev.album_name.lower(), ev.artist_name.lower())
-                aid, dec = _extract_raw_track_info(ev.raw_metadata)
+                _, dec, yr = _extract_raw_track_details(ev.raw_metadata)
                 entry = grouped.get(key)
                 if entry is None:
                     entry = {
@@ -784,8 +1117,10 @@ def _pick_from_library(
                         "artist": ev.artist_name,
                         "artwork_url": ev.artwork_url,
                         "decade": dec,
+                        "release_year": yr,
                         "genres": genres_by_name.get(ev.artist_name.strip().lower(), []),
                         "play_count": 0,
+                        "last_picked_at": None,
                         "spotify_album_id": None,
                         "spotify_url": None,
                         "saved_album_obj": None,
@@ -794,12 +1129,17 @@ def _pick_from_library(
                 entry["play_count"] += 1
                 if entry["decade"] is None and dec is not None:
                     entry["decade"] = dec
+                if entry["release_year"] is None and yr is not None:
+                    entry["release_year"] = yr
                 if not entry["artwork_url"] and ev.artwork_url:
                     entry["artwork_url"] = ev.artwork_url
             items = sorted(grouped.values(), key=lambda x: x["play_count"], reverse=True)
             items = _filter_by_decades(items, target_decades)
+            items = _filter_by_years(items, target_years)
             items = _filter_by_genres(items, target_genres)
-            return _select_by_mode(items, mode)
+            if return_pool:
+                return items
+            return _select_by_mode(items, mode, user_id=user.id)
 
         rows = (
             db.query(
@@ -812,6 +1152,7 @@ def _pick_from_library(
                 ListeningEvent.user_id == user.id,
                 ListeningEvent.album_name.isnot(None),
                 ListeningEvent.album_name != "",
+                not_blocked_clause(user.id),
             )
             .group_by(ListeningEvent.album_name, ListeningEvent.artist_name)
             .order_by(func.count().desc())
@@ -826,20 +1167,27 @@ def _pick_from_library(
                 "artist": row.artist_name,
                 "artwork_url": row.artwork_url,
                 "play_count": row.plays,
+                "last_picked_at": None,
                 "spotify_album_id": None,
                 "spotify_url": None,
                 "saved_album_obj": None,
             }
             for row in rows
         ]
-        return _select_by_mode(items, mode)
+        if return_pool:
+            return items
+        return _select_by_mode(items, mode, user_id=user.id)
 
     album_names = {a.album_name for a in saved_albums if a.album_name}
     counts_map: dict[tuple[str, str], int] = {}
     if album_names:
         counts = (
             db.query(ListeningEvent.album_name, ListeningEvent.artist_name, func.count().label("plays"))
-            .filter(ListeningEvent.user_id == user.id, ListeningEvent.album_name.in_(album_names))
+            .filter(
+                ListeningEvent.user_id == user.id,
+                ListeningEvent.album_name.in_(album_names),
+                not_blocked_clause(user.id),
+            )
             .group_by(ListeningEvent.album_name, ListeningEvent.artist_name)
             .all()
         )
@@ -866,16 +1214,21 @@ def _pick_from_library(
                 "artist": a.artist_name,
                 "artwork_url": a.artwork_url,
                 "decade": _extract_item_decade(None, a.release_year, a.release_date),
+                "release_year": a.release_year or _extract_release_year(a.release_date),
                 "genres": album_genres,
                 "play_count": counts_map.get((a.album_name.lower(), a.artist_name.lower()), 0),
+                "last_picked_at": a.last_picked_at,
                 "spotify_album_id": a.spotify_album_id,
                 "spotify_url": a.spotify_url,
                 "saved_album_obj": a,
             }
         )
     items = _filter_by_decades(items, target_decades)
+    items = _filter_by_years(items, target_years)
     items = _filter_by_genres(items, target_genres)
-    return _select_by_mode(items, mode)
+    if return_pool:
+        return items
+    return _select_by_mode(items, mode, user_id=user.id)
 
 
 def _is_blocked_liked_track(
@@ -898,11 +1251,10 @@ def _pick_from_song(
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
-    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user.id).all()
-    blocked_artists = {b.name.lower() for b in blocked_rows if b.entity_type == "artist"}
-    blocked_albums = {b.name.lower() for b in blocked_rows if b.entity_type == "album"}
-    blocked_tracks = {b.name.lower() for b in blocked_rows if b.entity_type == "track"}
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    blocked_artists, blocked_albums, blocked_tracks = _load_blocked_sets(db, user.id)
 
     play_stats = _load_track_play_stats(db, user.id)
     liked = db.query(LikedTrack).filter(LikedTrack.user_id == user.id).all()
@@ -934,7 +1286,7 @@ def _pick_from_song(
             )
 
     if not candidates:
-        event_limit = 1000 if (target_decades or target_genres) else 200
+        event_limit = 2000 if (target_decades or target_genres or target_years) else 400
         events = (
             db.query(ListeningEvent)
             .filter(
@@ -985,10 +1337,15 @@ def _pick_from_song(
             item["genres"] = genres_by_id.get(aid) or genres_by_name.get(artist_key) or []
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="tracks")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="tracks")
     candidates = _apply_single_mode(candidates, mode)
-    ordered = _order_single_candidates(candidates, queue_order)
-    return _build_single_queue_result(ordered)
+    if return_pool:
+        return candidates
+    ordered = _order_single_candidates(candidates, queue_order, user_id=user.id)
+    return _build_single_queue_result(
+        ordered, preserve_first=(queue_order in ("most_played", "least_played", "newest"))
+    )
 
 
 def _enrich_track_metadata_and_genres(
@@ -1014,7 +1371,7 @@ def _enrich_track_metadata_and_genres(
                     ListeningEvent.raw_metadata.isnot(None),
                 )
                 .order_by(ListeningEvent.played_at.desc())
-                .limit(2500)
+                .limit(8000)
                 .all()
             )
             track_meta_map: dict[tuple[str, str], tuple[str | None, int | None, int | None]] = {}
@@ -1053,11 +1410,14 @@ def _enrich_track_metadata_and_genres(
 def _pick_from_history(
     db: Session,
     user: User,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
     cutoff_90d = utc_now() - timedelta(days=90)
     spotify_track_id_expr = func.coalesce(
         func.max(
@@ -1065,32 +1425,41 @@ def _pick_from_history(
         ),
         func.max(ListeningEvent.track_id),
     )
-    rows = (
+    play_count_expr = func.count(ListeningEvent.id)
+    recent_count_expr = func.coalesce(func.sum(case((ListeningEvent.played_at >= cutoff_90d, 1), else_=0)), 0)
+
+    query = (
         db.query(
             func.max(ListeningEvent.track_name).label("track_name"),
             func.max(ListeningEvent.artist_name).label("artist_name"),
             func.max(ListeningEvent.album_name).label("album_name"),
             func.max(ListeningEvent.artwork_url).label("artwork_url"),
             spotify_track_id_expr.label("track_id"),
-            func.count(ListeningEvent.id).label("play_count"),
-            func.coalesce(func.sum(case((ListeningEvent.played_at >= cutoff_90d, 1), else_=0)), 0).label(
-                "recent_play_count"
-            ),
+            play_count_expr.label("play_count"),
+            recent_count_expr.label("recent_play_count"),
             func.max(ListeningEvent.played_at).label("last_played_at"),
         )
         .filter(ListeningEvent.user_id == user.id, not_blocked_clause(user.id))
         .group_by(func.lower(ListeningEvent.track_name), func.lower(ListeningEvent.artist_name))
-        .order_by(func.count(ListeningEvent.id).desc(), func.max(ListeningEvent.played_at).desc())
-        .limit(2000)
-        .all()
     )
+    if mode == "hidden_gems":
+        query = query.having(play_count_expr >= 1, play_count_expr <= 2)
+    elif mode == "recent":
+        query = query.having(recent_count_expr >= 1)
+
+    if mode in ("least", "hidden_gems"):
+        query = query.order_by(play_count_expr.asc(), func.max(ListeningEvent.played_at).desc())
+    elif mode == "recent":
+        query = query.order_by(recent_count_expr.desc(), play_count_expr.desc())
+    else:
+        query = query.order_by(play_count_expr.desc(), func.max(ListeningEvent.played_at).desc())
+
+    rows = query.limit(10000).all()
 
     candidates: list[dict[str, Any]] = []
     for row in rows:
         norm_uri = normalize_spotify_uri(row.track_id or "")
-        if not norm_uri:
-            continue
-        track_id_part = norm_uri.rsplit(":", 1)[-1]
+        track_id_part = norm_uri.rsplit(":", 1)[-1] if norm_uri else ""
         candidates.append(
             {
                 "kind": "track",
@@ -1105,26 +1474,45 @@ def _pick_from_history(
                 "recent_play_count": int(row.recent_play_count or 0),
                 "last_played_at": row.last_played_at,
                 "spotify_uri": norm_uri,
-                "spotify_url": f"https://open.spotify.com/track/{track_id_part}",
+                "spotify_url": f"https://open.spotify.com/track/{track_id_part}" if track_id_part else None,
             }
         )
 
     if not candidates:
+        if mode == "hidden_gems":
+            raise SpotifyPlaybackError(404, "No One-Hit Wonders (tracks played 1–2 times) matched your filters.")
+        if mode == "recent":
+            raise SpotifyPlaybackError(
+                404, "No Recent Obsessions (tracks played in the last 90 days) matched your filters."
+            )
         raise SpotifyPlaybackError(404, "No Spotify tracks found in your listening history yet.")
 
     _enrich_track_metadata_and_genres(
         db,
         user.id,
         candidates,
-        need_metadata=bool(target_decades or target_genres or queue_order == "newest"),
+        need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
         need_genres=bool(target_genres),
     )
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="tracks")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="tracks")
     candidates = _apply_single_mode(candidates, mode)
-    ordered = _order_single_candidates(candidates, queue_order)
-    return _build_single_queue_result(ordered)
+
+    playable = [c for c in candidates if c.get("spotify_uri")]
+    if return_pool:
+        return playable if playable else candidates
+
+    ordered = _order_single_candidates(playable if playable else candidates, queue_order, user_id=user.id)
+    if not playable and access_token:
+        _resolve_missing_track_uris(access_token, ordered, max_searches=10)
+        ordered = [c for c in ordered if c.get("spotify_uri")]
+    if not ordered:
+        raise SpotifyPlaybackError(404, "No Spotify tracks found in your listening history yet.")
+    return _build_single_queue_result(
+        ordered, preserve_first=(queue_order in ("most_played", "least_played", "newest"))
+    )
 
 
 def _hash_daily_seed(seed_str: str) -> int:
@@ -1136,11 +1524,16 @@ def _hash_daily_seed(seed_str: str) -> int:
 
 
 def get_daily_album_pick(db: Session, user_id: int) -> dict[str, Any] | None:
+    blocked_artists, blocked_albums, _ = _load_blocked_sets(db, user_id)
     prefs = db.query(UserPreferences).filter(UserPreferences.user_id == user_id).first()
     source = prefs.jukebox_source if prefs else "spotify_saved"
     archive_limit = getattr(prefs, "jukebox_archive_limit", 100) or 100
 
-    saved_albums = db.query(SavedAlbum).filter(SavedAlbum.user_id == user_id).all()
+    saved_albums = [
+        a
+        for a in db.query(SavedAlbum).filter(SavedAlbum.user_id == user_id).all()
+        if not _is_blocked_entry(a.artist_name, a.album_name, None, blocked_artists, blocked_albums, set())
+    ]
     today_str = utc_now().strftime("%Y-%m-%d")
     seed = _hash_daily_seed(today_str)
 
@@ -1156,6 +1549,7 @@ def get_daily_album_pick(db: Session, user_id: int) -> dict[str, Any] | None:
                 ListeningEvent.user_id == user_id,
                 ListeningEvent.album_name.isnot(None),
                 ListeningEvent.album_name != "",
+                not_blocked_clause(user_id),
             )
             .group_by(ListeningEvent.album_name, ListeningEvent.artist_name)
             .order_by(func.count().desc())
@@ -1207,8 +1601,10 @@ def _pick_from_forgotten(
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
-    fetch_limit = 250 if (target_decades or target_genres) else 150
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    fetch_limit = 1000 if (target_decades or target_genres or target_years or mode != "any") else 300
     rows = get_forgotten_favorites(db, user.id, limit=fetch_limit)
     if not rows:
         raise SpotifyPlaybackError(404, "No forgotten favourites found in your listening history yet.")
@@ -1239,17 +1635,23 @@ def _pick_from_forgotten(
         db,
         user.id,
         candidates,
-        need_metadata=bool(target_decades or target_genres or queue_order == "newest"),
+        need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
         need_genres=bool(target_genres),
     )
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="forgotten favourites")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="forgotten favourites")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="forgotten favourites")
     candidates = _apply_single_mode(candidates, mode)
+    if return_pool:
+        return candidates
     spotify_candidates = [item for item in candidates if item.get("spotify_uri")]
     if spotify_candidates:
-        ordered = _order_single_candidates(spotify_candidates, queue_order)
-        return _build_single_queue_result(ordered)
+        ordered = _order_single_candidates(spotify_candidates, queue_order, user_id=user.id)
+        return _build_single_queue_result(
+            ordered,
+            preserve_first=(queue_order in ("most_played", "least_played", "newest")),
+        )
     return random.choice(candidates)
 
 
@@ -1260,8 +1662,10 @@ def _pick_from_on_this_day(
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
-    fetch_limit = 250 if (target_decades or target_genres) else 100
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    fetch_limit = 1000 if (target_decades or target_genres or target_years or mode != "any") else 300
     rows = get_on_this_day_tracks(db, user.id, limit=fetch_limit)
     if not rows:
         raise SpotifyPlaybackError(404, "No Time Capsule tracks found for this week in previous years.")
@@ -1294,17 +1698,23 @@ def _pick_from_on_this_day(
         db,
         user.id,
         candidates,
-        need_metadata=bool(target_decades or target_genres or queue_order == "newest"),
+        need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
         need_genres=bool(target_genres),
     )
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="Time Capsule tracks")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="Time Capsule tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="Time Capsule tracks")
     candidates = _apply_single_mode(candidates, mode)
+    if return_pool:
+        return candidates
     spotify_candidates = [item for item in candidates if item.get("spotify_uri")]
     if spotify_candidates:
-        ordered = _order_single_candidates(spotify_candidates, queue_order)
-        return _build_single_queue_result(ordered)
+        ordered = _order_single_candidates(spotify_candidates, queue_order, user_id=user.id)
+        return _build_single_queue_result(
+            ordered,
+            preserve_first=(queue_order in ("most_played", "least_played", "newest")),
+        )
     return random.choice(candidates)
 
 
@@ -1316,10 +1726,7 @@ def _gather_local_tracks_for_artists(
 ) -> list[dict[str, Any]]:
     if not artist_names_lower:
         return []
-    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user_id).all()
-    blocked_artists = {b.name.lower() for b in blocked_rows if b.entity_type == "artist"}
-    blocked_albums = {b.name.lower() for b in blocked_rows if b.entity_type == "album"}
-    blocked_tracks = {b.name.lower() for b in blocked_rows if b.entity_type == "track"}
+    blocked_artists, blocked_albums, blocked_tracks = _load_blocked_sets(db, user_id)
 
     candidates: list[dict[str, Any]] = []
     seen_uris: set[str] = set()
@@ -1398,12 +1805,14 @@ def _gather_local_tracks_for_artists(
 def _pick_from_gig_prep(
     db: Session,
     user: User,
-    access_token: str,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
     now = utc_now()
     today_start = datetime.combine(now.date(), datetime.min.time())
 
@@ -1440,68 +1849,87 @@ def _pick_from_gig_prep(
     covered_artists = {(c.get("artist") or "").strip().lower() for c in candidates}
     seen_uris = {c["spotify_uri"] for c in candidates if c.get("spotify_uri")}
 
-    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user.id).all()
-    blocked_artists = {b.name.lower() for b in blocked_rows if b.entity_type == "artist"}
-    blocked_tracks = {b.name.lower() for b in blocked_rows if b.entity_type == "track"}
+    blocked_artists, _, blocked_tracks = _load_blocked_sets(db, user.id)
 
-    missing_artists = [
-        a for a in artist_names_ordered if a.lower() not in covered_artists and a.lower() not in blocked_artists
-    ]
-    search_artists: list[str] = list(missing_artists[:MAX_GIG_PREP_SEARCHES])
-    if len(search_artists) < MAX_GIG_PREP_SEARCHES and len(candidates) < SINGLE_QUEUE_LIMIT:
-        already_queued = {a.lower() for a in search_artists}
-        local_counts: dict[str, int] = {}
-        for c in candidates:
-            ak = (c.get("artist") or "").strip().lower()
-            if ak:
-                local_counts[ak] = local_counts.get(ak, 0) + 1
-        covered_ordered = sorted(
-            [a for a in artist_names_ordered if a.lower() not in already_queued and a.lower() not in blocked_artists],
-            key=lambda a: local_counts.get(a.lower(), 0),
-        )
-        remaining_slots = MAX_GIG_PREP_SEARCHES - len(search_artists)
-        search_artists.extend(covered_ordered[:remaining_slots])
-    for artist_name in search_artists:
-        try:
-            found = search_spotify_tracks_query(access_token, f'artist:"{artist_name}"', limit=10)
-        except SpotifyRateLimitedError:
-            if candidates:
-                break
-            raise
-        for tr in found:
-            uri = tr.get("spotify_uri")
-            if not uri or uri in seen_uris:
-                continue
-            tr_artist_lower = (tr.get("artist") or "").strip().lower()
-            if tr_artist_lower not in seen_artists_lower:
-                continue
-            if tr_artist_lower in blocked_artists or (tr.get("title") or "").lower() in blocked_tracks:
-                continue
-            seen_uris.add(uri)
-            candidates.append(tr)
+    if access_token:
+        missing_artists = [
+            a for a in artist_names_ordered if a.lower() not in covered_artists and a.lower() not in blocked_artists
+        ]
+        if len(missing_artists) > MAX_GIG_PREP_SEARCHES:
+            # Keep the 3 soonest missing artists prioritised and rotate the rest for variety across spins
+            pinned = missing_artists[:3]
+            rotating = list(missing_artists[3:])
+            random.shuffle(rotating)
+            missing_artists = pinned + rotating
+        search_artists: list[str] = list(missing_artists[:MAX_GIG_PREP_SEARCHES])
+        if len(search_artists) < MAX_GIG_PREP_SEARCHES and len(candidates) < SINGLE_QUEUE_LIMIT:
+            already_queued = {a.lower() for a in search_artists}
+            local_counts: dict[str, int] = {}
+            for c in candidates:
+                ak = (c.get("artist") or "").strip().lower()
+                if ak:
+                    local_counts[ak] = local_counts.get(ak, 0) + 1
+            covered_ordered = sorted(
+                [
+                    a
+                    for a in artist_names_ordered
+                    if a.lower() not in already_queued and a.lower() not in blocked_artists
+                ],
+                key=lambda a: (local_counts.get(a.lower(), 0), random.random()),
+            )
+            remaining_slots = MAX_GIG_PREP_SEARCHES - len(search_artists)
+            search_artists.extend(covered_ordered[:remaining_slots])
+        for artist_name in search_artists:
+            try:
+                found = search_spotify_tracks_query(access_token, f'artist:"{artist_name}"', limit=20)
+            except SpotifyRateLimitedError:
+                if candidates:
+                    break
+                raise
+            random.shuffle(found)
+            for tr in found:
+                uri = tr.get("spotify_uri")
+                if not uri or uri in seen_uris:
+                    continue
+                tr_artist_lower = (tr.get("artist") or "").strip().lower()
+                if tr_artist_lower not in seen_artists_lower:
+                    continue
+                if tr_artist_lower in blocked_artists or (tr.get("title") or "").lower() in blocked_tracks:
+                    continue
+                seen_uris.add(uri)
+                candidates.append(tr)
 
     if not candidates:
+        if return_pool:
+            return []
         raise SpotifyPlaybackError(404, "Could not find playable Spotify tracks for your upcoming gig artists.")
 
     if target_genres:
         _enrich_track_metadata_and_genres(db, user.id, candidates, need_metadata=False, need_genres=True)
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="Gig Prep tracks")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="Gig Prep tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="Gig Prep tracks")
     candidates = _apply_single_mode(candidates, mode)
-    ordered = _order_single_candidates(candidates, queue_order)
-    return _build_single_queue_result(ordered)
+    if return_pool:
+        return candidates
+    ordered = _order_single_candidates(candidates, queue_order, user_id=user.id)
+    return _build_single_queue_result(
+        ordered, preserve_first=(queue_order in ("most_played", "least_played", "newest"))
+    )
 
 
 def _pick_from_bbc_6music(
     db: Session,
     user: User,
-    access_token: str,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
     play_stats = _load_track_play_stats(db, user.id)
     rows = (
         db.query(ListeningEvent)
@@ -1511,7 +1939,7 @@ def _pick_from_bbc_6music(
             not_blocked_clause(user.id),
         )
         .order_by(ListeningEvent.played_at.desc())
-        .limit(600)
+        .limit(1000)
         .all()
     )
 
@@ -1555,7 +1983,7 @@ def _pick_from_bbc_6music(
             }
         )
 
-    if not candidates:
+    if not candidates and not return_pool:
         try:
             now_utc = utc_now().replace(tzinfo=timezone.utc)
             window_end_local = now_utc.astimezone(LONDON_TZ)
@@ -1617,7 +2045,7 @@ def _pick_from_bbc_6music(
                 ListeningEvent.source.in_(["spotify", "spotify_realtime"]),
             )
             .order_by(ListeningEvent.played_at.desc())
-            .limit(2000)
+            .limit(4000)
             .all()
         )
         for t_name, a_name, t_id, raw_meta in local_events:
@@ -1642,55 +2070,63 @@ def _pick_from_bbc_6music(
                     if c.get("release_year") is None and yr is not None:
                         c["release_year"] = yr
 
-    if target_decades or target_genres or queue_order == "newest":
+    if target_decades or target_years or target_genres or queue_order == "newest":
         _enrich_track_metadata_and_genres(
             db,
             user.id,
             candidates,
-            need_metadata=bool(target_decades or target_genres or queue_order == "newest"),
+            need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
             need_genres=bool(target_genres),
         )
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="BBC 6 Music tracks")
+    candidates = _filter_by_years(candidates, target_years, empty_noun="BBC 6 Music tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="BBC 6 Music tracks")
     candidates = _apply_single_mode(candidates, mode)
-    ordered = _order_single_candidates(candidates, queue_order)
-    _resolve_missing_track_uris(access_token, ordered, max_searches=10)
+    if return_pool:
+        return candidates
+    ordered = _order_single_candidates(candidates, queue_order, user_id=user.id)
+    if access_token:
+        _resolve_missing_track_uris(access_token, ordered, max_searches=10)
     playable = [c for c in ordered if c.get("spotify_uri")]
     if playable:
-        return _build_single_queue_result(playable)
+        return _build_single_queue_result(
+            playable, preserve_first=(queue_order in ("most_played", "least_played", "newest"))
+        )
     return ordered[0]
 
 
 def _pick_from_friends_recs(
     db: Session,
     user: User,
-    access_token: str,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
-) -> dict[str, Any]:
-    recs = (
+    target_years: set[int] | None = None,
+    return_pool: bool = False,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    pending_recs = (
         db.query(MusicRecommendation)
         .filter(MusicRecommendation.receiver_id == user.id, MusicRecommendation.status == "pending")
         .order_by(MusicRecommendation.created_at.desc())
         .all()
     )
-    if not recs:
-        recs = (
-            db.query(MusicRecommendation)
-            .filter(MusicRecommendation.receiver_id == user.id, MusicRecommendation.status != "dismissed")
-            .order_by(MusicRecommendation.created_at.desc())
-            .all()
+    other_recs = (
+        db.query(MusicRecommendation)
+        .filter(
+            MusicRecommendation.receiver_id == user.id,
+            MusicRecommendation.status.notin_(["pending", "dismissed"]),
         )
+        .order_by(MusicRecommendation.created_at.desc())
+        .all()
+    )
+    recs = pending_recs + other_recs
     if not recs:
         raise SpotifyPlaybackError(404, "No friends' music recommendations found yet.")
 
-    blocked_rows = db.query(BlockedItem).filter(BlockedItem.user_id == user.id).all()
-    blocked_artists = {b.name.lower() for b in blocked_rows if b.entity_type == "artist"}
-    blocked_albums = {b.name.lower() for b in blocked_rows if b.entity_type == "album"}
-    blocked_tracks = {b.name.lower() for b in blocked_rows if b.entity_type == "track"}
+    blocked_artists, blocked_albums, blocked_tracks = _load_blocked_sets(db, user.id)
 
     play_stats = _load_track_play_stats(db, user.id)
     seed_candidates: list[dict[str, Any]] = []
@@ -1720,6 +2156,7 @@ def _pick_from_friends_recs(
                 "decade": None,
                 "release_year": None,
                 "artist_id": None,
+                "is_pending_rec": rec.status == "pending",
                 "play_count": stats.get("play_count", 0),
                 "recent_play_count": stats.get("recent_play_count", 0),
                 "last_played_at": stats.get("last_played_at") or rec.created_at,
@@ -1736,18 +2173,29 @@ def _pick_from_friends_recs(
         db,
         user.id,
         seed_candidates,
-        need_metadata=bool(target_decades or target_genres or queue_order == "newest"),
+        need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
         need_genres=True,
     )
     if target_decades:
         seed_candidates = _filter_by_decades(seed_candidates, target_decades, empty_noun="friends' recommendations")
+    if target_years:
+        seed_candidates = _filter_by_years(seed_candidates, target_years, empty_noun="friends' recommendations")
     if target_genres:
         seed_candidates = _filter_by_genres(seed_candidates, target_genres, empty_noun="friends' recommendations")
     if mode != "any":
         seed_candidates = _apply_single_mode(seed_candidates, mode)
 
-    ordered_seeds = _order_single_candidates(seed_candidates, queue_order)
-    _resolve_missing_track_uris(access_token, ordered_seeds, max_searches=10)
+    if return_pool:
+        return seed_candidates
+
+    # Keep pending recommendations ahead of previously accepted recommendations
+    pending_seeds = [c for c in seed_candidates if c.get("is_pending_rec")]
+    older_seeds = [c for c in seed_candidates if not c.get("is_pending_rec")]
+    ordered_seeds = _order_single_candidates(pending_seeds, queue_order, user_id=user.id) + _order_single_candidates(
+        older_seeds, queue_order, user_id=user.id
+    )
+    if access_token:
+        _resolve_missing_track_uris(access_token, ordered_seeds, max_searches=10)
     playable_seeds = [c for c in ordered_seeds if c.get("spotify_uri")]
     if not playable_seeds:
         return ordered_seeds[0]
@@ -1796,17 +2244,25 @@ def _pick_from_friends_recs(
 
         if target_decades:
             padding_pool = [p for p in padding_pool if p.get("decade") in target_decades]
+        if target_years:
+            padding_pool = [p for p in padding_pool if p.get("release_year") in target_years]
         if target_genres:
             _enrich_track_metadata_and_genres(db, user.id, padding_pool, need_metadata=False, need_genres=True)
             padding_pool = [p for p in padding_pool if _item_matches_genres(p.get("genres"), target_genres)]
+        if mode != "any" and padding_pool:
+            try:
+                padding_pool = _apply_single_mode(padding_pool, mode)
+            except SpotifyPlaybackError:
+                padding_pool = []
 
         # 3. Capped Spotify Search fallback for fresh similar tracks
-        if len(seed_uris) + len(padding_pool) < SINGLE_QUEUE_LIMIT:
+        if access_token and len(seed_uris) + len(padding_pool) < SINGLE_QUEUE_LIMIT:
             search_queries: list[str] = []
             for g in seed_genres[:2]:
                 search_queries.append(f'genre:"{g}"')
             for a_name in seed_artists_display[:2]:
                 search_queries.append(f'artist:"{a_name}"')
+            spotify_found: list[dict[str, Any]] = []
             for q in search_queries[:3]:
                 try:
                     found = search_spotify_tracks_query(access_token, q, limit=20)
@@ -1822,10 +2278,22 @@ def _pick_from_friends_recs(
                         continue
                     if target_decades and tr.get("decade") not in target_decades:
                         continue
-                    padding_pool.append(tr)
+                    if target_years and tr.get("release_year") not in target_years:
+                        continue
+                    spotify_found.append(tr)
+            if target_genres and spotify_found:
+                _enrich_track_metadata_and_genres(db, user.id, spotify_found, need_metadata=False, need_genres=True)
+                spotify_found = [
+                    tr
+                    for tr in spotify_found
+                    if _item_matches_genres(tr.get("genres"), target_genres)
+                    or (not tr.get("genres") and (tr.get("artist") or "").strip().lower() in seed_artists_lower)
+                ]
+            padding_pool.extend(spotify_found)
 
-        ordered_padding = _order_single_candidates(padding_pool, queue_order)
-        for tr in ordered_padding:
+        ordered_padding = _order_single_candidates(padding_pool, queue_order, user_id=user.id)
+        spaced_padding = _interleave_by_artist(_dedupe_single_candidates(ordered_padding), limit=SINGLE_QUEUE_LIMIT)
+        for tr in spaced_padding:
             uri = tr.get("spotify_uri")
             if uri and uri not in seen_uris:
                 seen_uris.add(uri)
@@ -1874,6 +2342,244 @@ def get_car_menu(db: Session, user: User, forgotten_limit: int = 15) -> dict[str
     }
 
 
+def _build_catalog_items_for_1001(
+    db: Session,
+    user_id: int,
+    catalog: dict[str, Any],
+) -> list[dict[str, Any]]:
+    albums = catalog.get("albums", [])
+    needs_counts = any("play_count" not in a for a in albums)
+    exact_counts, norm_counts = _load_album_play_counts(db, user_id) if needs_counts else ({}, {})
+    blocked_artists, blocked_albums, _ = _load_blocked_sets(db, user_id)
+    items: list[dict[str, Any]] = []
+    for a in albums:
+        if _is_blocked_entry(a.get("artist_name"), a.get("album_name"), None, blocked_artists, blocked_albums, set()):
+            continue
+        if "play_count" in a:
+            plays = a.get("play_count", 0)
+        else:
+            alb = (a.get("album_name") or "").strip().lower()
+            art = (a.get("artist_name") or "").strip().lower()
+            plays = exact_counts.get((alb, art))
+            if plays is None:
+                plays = norm_counts.get((normalize_match_str(alb), normalize_match_str(art)), 0)
+        items.append(
+            {
+                "kind": "album",
+                "album_id": a.get("id"),
+                "title": a["album_name"],
+                "album": a["album_name"],
+                "artist": a["artist_name"],
+                "artwork_url": a.get("artwork_url"),
+                "decade": _extract_item_decade(a.get("decade"), a.get("release_year")),
+                "release_year": a.get("release_year"),
+                "genres": list(a.get("genres") or []),
+                "play_count": plays,
+                "is_completed": a.get("is_completed", False),
+            }
+        )
+    return items
+
+
+def _build_catalog_items_for_rough_trade(
+    db: Session,
+    user_id: int,
+    catalog: dict[str, Any],
+) -> list[dict[str, Any]]:
+    albums = catalog.get("albums", [])
+    needs_counts = any("play_count" not in a for a in albums)
+    exact_counts, norm_counts = _load_album_play_counts(db, user_id) if needs_counts else ({}, {})
+    blocked_artists, blocked_albums, _ = _load_blocked_sets(db, user_id)
+    items: list[dict[str, Any]] = []
+    for a in albums:
+        if _is_blocked_entry(a.get("artist_name"), a.get("album_name"), None, blocked_artists, blocked_albums, set()):
+            continue
+        if "play_count" in a:
+            plays = a.get("play_count", 0)
+        else:
+            alb = (a.get("album_name") or "").strip().lower()
+            art = (a.get("artist_name") or "").strip().lower()
+            plays = exact_counts.get((alb, art))
+            if plays is None:
+                plays = norm_counts.get((normalize_match_str(alb), normalize_match_str(art)), 0)
+        items.append(
+            {
+                "kind": "album",
+                "album_id": a.get("id"),
+                "title": a["album_name"],
+                "album": a["album_name"],
+                "artist": a["artist_name"],
+                "artwork_url": a.get("artwork_url"),
+                "decade": _extract_item_decade(None, a.get("year")),
+                "release_year": a.get("year") or a.get("release_year"),
+                "genres": list(a.get("genres") or []),
+                "play_count": plays,
+                "is_completed": a.get("is_completed", False),
+            }
+        )
+    return items
+
+
+def preview_jukebox_selection(
+    db: Session,
+    user: User,
+    source: str | None = None,
+    mode: str = "any",
+    queue_order: str = "random",
+    decade: int | str | None = None,
+    decades: list[int | str] | int | str | None = None,
+    year: int | str | None = None,
+    years: list[int | str] | int | str | None = None,
+    genre: str | None = None,
+    genres: list[str] | str | None = None,
+) -> dict[str, Any]:
+    """Dry-run Jukebox match count and sample without triggering Spotify playback or search."""
+    effective_source = source or "library"
+    target_decades = normalize_decades(decades, decade=decade)
+    target_years = normalize_years(years, year=year)
+    target_genres = normalize_genres(genres, genre=genre)
+    if (target_decades or target_genres or target_years) and effective_source == "daily":
+        raise SpotifyPlaybackError(400, "Decade and genre filtering are not supported for 'daily' mode.")
+
+    kind = "album" if effective_source in ("library", "1001", "rough_trade", "daily") else "track"
+    try:
+        if effective_source == "daily":
+            daily = get_daily_album_pick(db, user.id)
+            pool: list[dict[str, Any]] = [daily] if daily is not None else []
+        elif effective_source == "song":
+            pool = _pick_from_song(
+                db,
+                user,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "history":
+            pool = _pick_from_history(
+                db,
+                user,
+                access_token=None,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "forgotten":
+            pool = _pick_from_forgotten(
+                db,
+                user,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "on_this_day":
+            pool = _pick_from_on_this_day(
+                db,
+                user,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "gig_prep":
+            pool = _pick_from_gig_prep(
+                db,
+                user,
+                access_token=None,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "bbc_6music":
+            pool = _pick_from_bbc_6music(
+                db,
+                user,
+                access_token=None,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "friends_recs":
+            pool = _pick_from_friends_recs(
+                db,
+                user,
+                access_token=None,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "1001":
+            catalog = get_user_1001_catalog(db, user.id)
+            raw_items = _build_catalog_items_for_1001(db, user.id, catalog)
+            raw_items = _filter_by_decades(raw_items, target_decades)
+            raw_items = _filter_by_years(raw_items, target_years)
+            raw_items = _filter_by_genres(raw_items, target_genres)
+            if mode == "unplayed":
+                unplayed = [x for x in raw_items if (x.get("play_count") or 0) == 0 and not x.get("is_completed")]
+                pool = unplayed if unplayed else raw_items
+            else:
+                pool = raw_items
+        elif effective_source == "rough_trade":
+            catalog = get_user_rough_trade_catalog(db, user.id)
+            raw_items = _build_catalog_items_for_rough_trade(db, user.id, catalog)
+            raw_items = _filter_by_decades(raw_items, target_decades)
+            raw_items = _filter_by_years(raw_items, target_years)
+            raw_items = _filter_by_genres(raw_items, target_genres)
+            if mode == "unplayed":
+                unplayed = [x for x in raw_items if (x.get("play_count") or 0) == 0 and not x.get("is_completed")]
+                pool = unplayed if unplayed else raw_items
+            else:
+                pool = raw_items
+        else:
+            pool = _pick_from_library(
+                db,
+                user,
+                mode,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+            )  # type: ignore[assignment]
+    except SpotifyPlaybackError as exc:
+        if exc.status_code == 404:
+            return {"source": effective_source, "kind": kind, "match_count": 0, "sample": []}
+        raise
+
+    sample = [
+        {
+            "title": str(item.get("title") or ""),
+            "artist": str(item.get("artist") or ""),
+            "year": item.get("release_year") or item.get("decade"),
+        }
+        for item in pool[:5]
+    ]
+    return {
+        "source": effective_source,
+        "kind": kind,
+        "match_count": len(pool),
+        "sample": sample,
+    }
+
+
 def roll_and_play(
     db: Session,
     user: User,
@@ -1882,6 +2588,8 @@ def roll_and_play(
     queue_order: str = "random",
     decade: int | str | None = None,
     decades: list[int | str] | int | str | None = None,
+    year: int | str | None = None,
+    years: list[int | str] | int | str | None = None,
     genre: str | None = None,
     genres: list[str] | str | None = None,
     device_id: str | None = None,
@@ -1892,8 +2600,9 @@ def roll_and_play(
 ) -> dict[str, Any]:
     effective_source = source or "library"
     target_decades = normalize_decades(decades, decade=decade) if not spotify_uri else None
+    target_years = normalize_years(years, year=year) if not spotify_uri else None
     target_genres = normalize_genres(genres, genre=genre) if not spotify_uri else None
-    if (target_decades or target_genres) and effective_source == "daily":
+    if (target_decades or target_genres or target_years) and effective_source == "daily":
         raise SpotifyPlaybackError(400, "Decade and genre filtering are not supported for 'daily' mode.")
 
     if not user.refresh_token_cipher:
@@ -1913,7 +2622,7 @@ def roll_and_play(
         raise SpotifyPlaybackError(401, "Could not refresh Spotify session. Please re-connect Spotify.") from exc
 
     if spotify_uri:
-        chosen = {
+        chosen: dict[str, Any] = {
             "kind": "track" if spotify_uri.startswith("spotify:track:") else "album",
             "title": title or "Selected item",
             "album": title,
@@ -1940,16 +2649,19 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "history":
         chosen = _pick_from_history(
             db,
             user,
+            access_token=access_token,
             mode=mode,
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "daily":
         chosen = _pick_from_daily(db, user)
     elif effective_source == "forgotten":
@@ -1960,7 +2672,8 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "on_this_day":
         chosen = _pick_from_on_this_day(
             db,
@@ -1969,7 +2682,8 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "gig_prep":
         chosen = _pick_from_gig_prep(
             db,
@@ -1979,7 +2693,8 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "bbc_6music":
         chosen = _pick_from_bbc_6music(
             db,
@@ -1989,7 +2704,8 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "friends_recs":
         chosen = _pick_from_friends_recs(
             db,
@@ -1999,47 +2715,22 @@ def roll_and_play(
             queue_order=queue_order,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
     elif effective_source == "1001":
         catalog = get_user_1001_catalog(db, user.id)
-        raw_items = [
-            {
-                "kind": "album",
-                "album_id": a.get("id"),
-                "title": a["album_name"],
-                "album": a["album_name"],
-                "artist": a["artist_name"],
-                "artwork_url": a.get("artwork_url"),
-                "decade": _extract_item_decade(a.get("decade"), a.get("release_year")),
-                "genres": list(a.get("genres") or []),
-                "play_count": a.get("play_count", 0),
-                "is_completed": a.get("is_completed", False),
-            }
-            for a in catalog.get("albums", [])
-        ]
+        raw_items = _build_catalog_items_for_1001(db, user.id, catalog)
         raw_items = _filter_by_decades(raw_items, target_decades)
+        raw_items = _filter_by_years(raw_items, target_years)
         raw_items = _filter_by_genres(raw_items, target_genres)
-        chosen = _select_by_mode(raw_items, mode)
+        chosen = _select_by_mode(raw_items, mode, user_id=user.id)
     elif effective_source == "rough_trade":
         catalog = get_user_rough_trade_catalog(db, user.id)
-        raw_items = [
-            {
-                "kind": "album",
-                "album_id": a.get("id"),
-                "title": a["album_name"],
-                "album": a["album_name"],
-                "artist": a["artist_name"],
-                "artwork_url": a.get("artwork_url"),
-                "decade": _extract_item_decade(None, a.get("year")),
-                "genres": list(a.get("genres") or []),
-                "play_count": a.get("play_count", 0),
-                "is_completed": a.get("is_completed", False),
-            }
-            for a in catalog.get("albums", [])
-        ]
+        raw_items = _build_catalog_items_for_rough_trade(db, user.id, catalog)
         raw_items = _filter_by_decades(raw_items, target_decades)
+        raw_items = _filter_by_years(raw_items, target_years)
         raw_items = _filter_by_genres(raw_items, target_genres)
-        chosen = _select_by_mode(raw_items, mode)
+        chosen = _select_by_mode(raw_items, mode, user_id=user.id)
     else:
         chosen = _pick_from_library(
             db,
@@ -2047,7 +2738,8 @@ def roll_and_play(
             mode,
             target_decades=target_decades,
             target_genres=target_genres,
-        )
+            target_years=target_years,
+        )  # type: ignore[assignment]
 
     resolved_uri = chosen.get("spotify_uri")
     resolved_url = chosen.get("spotify_url")
@@ -2099,6 +2791,11 @@ def roll_and_play(
                 "Open Spotify on your phone or car and try again.",
             ) from exc
         raise
+
+    if chosen.get("kind") == "album":
+        _record_recent_album_spin(user.id, _album_spin_key(chosen))
+    else:
+        _record_recent_track_spins(user.id, chosen.get("queue_uris") or [resolved_uri])
 
     saved_album_obj = chosen.get("saved_album_obj")
     if isinstance(saved_album_obj, SavedAlbum):

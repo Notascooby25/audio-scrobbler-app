@@ -337,6 +337,7 @@ class MainActivity : AppCompatActivity() {
             emptyView = binding.txtCustomEmpty,
             presets = visible,
             isStandard = false,
+            inHiddenSection = false,
         )
     }
 
@@ -347,6 +348,7 @@ class MainActivity : AppCompatActivity() {
             emptyView = binding.txtStandardEmpty,
             presets = visible,
             isStandard = true,
+            inHiddenSection = false,
         )
     }
 
@@ -363,9 +365,16 @@ class MainActivity : AppCompatActivity() {
         binding.txtHiddenSectionTitle.text = getString(R.string.hidden_section_title, hiddenItems.size)
         setHiddenExpanded(hiddenExpanded)
 
-        hiddenItems.forEach { (preset, isStandard) ->
+        hiddenItems.forEachIndexed { idx, (preset, isStandard) ->
             binding.containerHiddenPresets.addView(
-                inflatePresetCard(preset, isStandard, binding.containerHiddenPresets)
+                inflatePresetCard(
+                    preset = preset,
+                    isStandard = isStandard,
+                    parentContainer = binding.containerHiddenPresets,
+                    visibleIndex = idx,
+                    visibleCount = hiddenItems.size,
+                    inHiddenSection = true,
+                )
             )
         }
     }
@@ -375,12 +384,22 @@ class MainActivity : AppCompatActivity() {
         emptyView: TextView,
         presets: List<CustomPreset>,
         isStandard: Boolean,
+        inHiddenSection: Boolean,
     ) {
         container.removeAllViews()
         emptyView.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
 
-        presets.forEach { preset ->
-            container.addView(inflatePresetCard(preset, isStandard, container))
+        presets.forEachIndexed { idx, preset ->
+            container.addView(
+                inflatePresetCard(
+                    preset = preset,
+                    isStandard = isStandard,
+                    parentContainer = container,
+                    visibleIndex = idx,
+                    visibleCount = presets.size,
+                    inHiddenSection = inHiddenSection,
+                )
+            )
         }
     }
 
@@ -388,6 +407,9 @@ class MainActivity : AppCompatActivity() {
         preset: CustomPreset,
         isStandard: Boolean,
         parentContainer: LinearLayout,
+        visibleIndex: Int,
+        visibleCount: Int,
+        inHiddenSection: Boolean,
     ): View {
         val card = layoutInflater.inflate(R.layout.item_custom_preset, parentContainer, false)
         card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
@@ -402,6 +424,33 @@ class MainActivity : AppCompatActivity() {
             if (config != null) {
                 runSpin(config, preset.toRollRequest(), preset.title)
             }
+        }
+
+        val btnMoveUp = card.findViewById<MaterialButton>(R.id.btnPresetMoveUp)
+        val btnMoveDown = card.findViewById<MaterialButton>(R.id.btnPresetMoveDown)
+        if (inHiddenSection || visibleCount <= 1) {
+            btnMoveUp.visibility = View.GONE
+            btnMoveDown.visibility = View.GONE
+        } else {
+            btnMoveUp.visibility = View.VISIBLE
+            btnMoveDown.visibility = View.VISIBLE
+            btnMoveUp.isEnabled = !isBusy && visibleIndex > 0
+            btnMoveDown.isEnabled = !isBusy && visibleIndex < visibleCount - 1
+            btnMoveUp.contentDescription = getString(R.string.cd_move_up_preset, preset.title)
+            btnMoveDown.contentDescription = getString(R.string.cd_move_down_preset, preset.title)
+            btnMoveUp.setOnClickListener {
+                moveVisiblePreset(preset, isStandard = isStandard, direction = -1)
+            }
+            btnMoveDown.setOnClickListener {
+                moveVisiblePreset(preset, isStandard = isStandard, direction = 1)
+            }
+        }
+
+        val btnDuplicate = card.findViewById<MaterialButton>(R.id.btnPresetDuplicate)
+        btnDuplicate.isEnabled = !isBusy
+        btnDuplicate.contentDescription = getString(R.string.cd_duplicate_preset, preset.title)
+        btnDuplicate.setOnClickListener {
+            duplicatePreset(preset)
         }
 
         val btnHide = card.findViewById<MaterialButton>(R.id.btnPresetToggleHide)
@@ -431,6 +480,38 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
+    private fun moveVisiblePreset(preset: CustomPreset, isStandard: Boolean, direction: Int) {
+        val targetList = if (isStandard) standardPresets else customPresets
+        val visibleIndices = targetList.indices.filter { !targetList[it].hidden }
+        val posInVisible = visibleIndices.indexOfFirst { targetList[it].id == preset.id }
+        if (posInVisible < 0) return
+        val nextPosInVisible = posInVisible + direction
+        if (nextPosInVisible !in visibleIndices.indices) return
+        val idxA = visibleIndices[posInVisible]
+        val idxB = visibleIndices[nextPosInVisible]
+        val tmp = targetList[idxA]
+        targetList[idxA] = targetList[idxB]
+        targetList[idxB] = tmp
+        if (isStandard) {
+            prefs.saveStandardPresets(standardPresets)
+        } else {
+            prefs.saveCustomPresets(customPresets)
+        }
+        renderAllPresets()
+    }
+
+    private fun duplicatePreset(sourcePreset: CustomPreset) {
+        val copy = sourcePreset.copy(
+            id = UUID.randomUUID().toString(),
+            title = "${sourcePreset.title} (Copy)",
+            hidden = false,
+        )
+        customPresets.add(copy)
+        prefs.saveCustomPresets(customPresets)
+        renderAllPresets()
+        showStatus("Copied \"${sourcePreset.title}\" to My Custom Jukeboxes.", showSnackbar = true)
+    }
+
     private fun togglePresetHidden(preset: CustomPreset, isStandard: Boolean) {
         val targetList = if (isStandard) standardPresets else customPresets
         val idx = targetList.indexOfFirst { it.id == preset.id }
@@ -456,6 +537,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Delete") { _, _ ->
                 if (isStandard) {
                     standardPresets.removeAll { it.id == preset.id }
+                    prefs.markStandardPresetDeleted(preset.id)
                     prefs.saveStandardPresets(standardPresets)
                 } else {
                     customPresets.removeAll { it.id == preset.id }
@@ -562,19 +644,23 @@ class MainActivity : AppCompatActivity() {
 
         fun updateSectionVisibility() {
             val isDaily = selectedSource == "daily"
+            val isRoughTrade = selectedSource == "rough_trade"
             val isSingles = selectedMediaType == CustomPreset.MEDIA_SINGLES
             dialogBinding.layoutModeSection.visibility = if (isDaily) View.GONE else View.VISIBLE
             dialogBinding.layoutQueueOrderSection.visibility = if (!isDaily && isSingles) View.VISIBLE else View.GONE
             dialogBinding.layoutFiltersSection.visibility = if (isDaily) View.GONE else View.VISIBLE
+            dialogBinding.layoutDecadesSection.visibility = if (!isDaily && !isRoughTrade) View.VISIBLE else View.GONE
+            dialogBinding.layoutYearsSection.visibility = if (!isDaily && isRoughTrade) View.VISIBLE else View.GONE
         }
 
-        fun populateModeChips(mediaType: String, currentMode: String) {
+        fun clearPreviewResult() {
+            dialogBinding.txtPreviewResult.visibility = View.GONE
+            dialogBinding.txtPreviewResult.text = ""
+        }
+
+        fun populateModeChips(mediaType: String, source: String, currentMode: String) {
             dialogBinding.chipGroupMode.removeAllViews()
-            val modeOptions = if (mediaType == CustomPreset.MEDIA_SINGLES) {
-                CustomPreset.SINGLE_MODES
-            } else {
-                CustomPreset.ALBUM_MODES
-            }
+            val modeOptions = CustomPreset.modesFor(mediaType, source)
             val effectiveMode = if (modeOptions.any { it.first == currentMode }) currentMode else "any"
             selectedMode = effectiveMode
             modeOptions.forEach { (key, label) ->
@@ -582,6 +668,7 @@ class MainActivity : AppCompatActivity() {
                 chip.setOnCheckedChangeListener { button, isChecked ->
                     if (isChecked) {
                         selectedMode = button.tag as String
+                        clearPreviewResult()
                     }
                 }
                 dialogBinding.chipGroupMode.addView(chip)
@@ -612,7 +699,17 @@ class MainActivity : AppCompatActivity() {
             CustomPreset.decadesForSource(source).forEach { decade ->
                 val shortLabel = "${(decade % 100).toString().padStart(2, '0')}s"
                 val chip = createFilterChip(dialogBinding.chipGroupDecades, shortLabel, decade, decade in preselected)
+                chip.setOnCheckedChangeListener { _, _ -> clearPreviewResult() }
                 dialogBinding.chipGroupDecades.addView(chip)
+            }
+        }
+
+        fun populateYearChips(source: String, preselected: Set<Int>) {
+            dialogBinding.chipGroupYears.removeAllViews()
+            CustomPreset.yearsForSource(source).forEach { yr ->
+                val chip = createFilterChip(dialogBinding.chipGroupYears, yr.toString(), yr, yr in preselected)
+                chip.setOnCheckedChangeListener { _, _ -> clearPreviewResult() }
+                dialogBinding.chipGroupYears.addView(chip)
             }
         }
 
@@ -620,6 +717,17 @@ class MainActivity : AppCompatActivity() {
             val result = mutableSetOf<Int>()
             for (i in 0 until dialogBinding.chipGroupDecades.childCount) {
                 val chip = dialogBinding.chipGroupDecades.getChildAt(i) as? com.google.android.material.chip.Chip
+                if (chip?.isChecked == true) {
+                    (chip.tag as? Int)?.let { result.add(it) }
+                }
+            }
+            return result
+        }
+
+        fun selectedYearSet(): Set<Int> {
+            val result = mutableSetOf<Int>()
+            for (i in 0 until dialogBinding.chipGroupYears.childCount) {
+                val chip = dialogBinding.chipGroupYears.getChildAt(i) as? com.google.android.material.chip.Chip
                 if (chip?.isChecked == true) {
                     (chip.tag as? Int)?.let { result.add(it) }
                 }
@@ -644,8 +752,11 @@ class MainActivity : AppCompatActivity() {
                     if (isChecked) {
                         val nextSource = button.tag as String
                         selectedSource = nextSource
+                        populateModeChips(selectedMediaType, nextSource, selectedMode)
                         populateDecadeChips(nextSource, selectedDecadeSet())
+                        populateYearChips(nextSource, selectedYearSet())
                         updateSectionVisibility()
+                        clearPreviewResult()
                     }
                 }
                 dialogBinding.chipGroupSource.addView(chip)
@@ -661,9 +772,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         populateSourceChips(selectedMediaType, selectedSource)
-        populateModeChips(selectedMediaType, selectedMode)
+        populateModeChips(selectedMediaType, selectedSource, selectedMode)
         populateQueueOrderChips(selectedQueueOrder)
         populateDecadeChips(selectedSource, existing?.decades.orEmpty().toSet())
+        populateYearChips(selectedSource, existing?.years.orEmpty().toSet())
         updateSectionVisibility()
 
         dialogBinding.chipGroupMediaType.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -675,9 +787,11 @@ class MainActivity : AppCompatActivity() {
             if (nextType != selectedMediaType) {
                 selectedMediaType = nextType
                 populateSourceChips(nextType, selectedSource)
-                populateModeChips(nextType, selectedMode)
+                populateModeChips(nextType, selectedSource, selectedMode)
                 populateDecadeChips(selectedSource, selectedDecadeSet())
+                populateYearChips(selectedSource, selectedYearSet())
                 updateSectionVisibility()
+                clearPreviewResult()
             }
         }
 
@@ -685,7 +799,71 @@ class MainActivity : AppCompatActivity() {
         val preselectedGenres = existing?.genres.orEmpty().toSet()
         CustomPreset.AVAILABLE_GENRES.forEach { genre ->
             val chip = createFilterChip(dialogBinding.chipGroupGenres, genre, genre, genre in preselectedGenres)
+            chip.setOnCheckedChangeListener { _, _ -> clearPreviewResult() }
             dialogBinding.chipGroupGenres.addView(chip)
+        }
+
+        fun buildCurrentRollRequest(): RollRequest {
+            val isDaily = selectedSource == "daily"
+            val isRoughTrade = selectedSource == "rough_trade"
+            val chosenDecades = if (isDaily || isRoughTrade) emptyList() else collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
+            val chosenYears = if (isRoughTrade) collectCheckedTags<Int>(dialogBinding.chipGroupYears).sorted() else emptyList()
+            val chosenGenres = if (isDaily) emptyList() else collectCheckedTags<String>(dialogBinding.chipGroupGenres)
+            val effectiveMode = if (isDaily) "any" else selectedMode
+            val effectiveOrder = if (!isDaily && selectedMediaType == CustomPreset.MEDIA_SINGLES) {
+                selectedQueueOrder
+            } else {
+                CustomPreset.ORDER_RANDOM
+            }
+            return RollRequest(
+                source = selectedSource,
+                mode = effectiveMode,
+                queueOrder = effectiveOrder,
+                decades = chosenDecades,
+                years = chosenYears,
+                genres = chosenGenres,
+            )
+        }
+
+        dialogBinding.btnCheckMatches.setOnClickListener {
+            val config = prefs.loadConfig()
+            if (!config.isConfigured()) {
+                dialogBinding.txtPreviewResult.visibility = View.VISIBLE
+                dialogBinding.txtPreviewResult.text = "Save your Server URL and jbx_ token in Setup first."
+                return@setOnClickListener
+            }
+            val req = buildCurrentRollRequest()
+            dialogBinding.btnCheckMatches.isEnabled = false
+            dialogBinding.btnCheckMatches.text = getString(R.string.btn_checking_matches)
+            dialogBinding.txtPreviewResult.visibility = View.VISIBLE
+            dialogBinding.txtPreviewResult.text = "Checking your library…"
+            uiScope.launch {
+                try {
+                    val res = withContext(Dispatchers.IO) { apiClient.previewSelection(config, req) }
+                    val noun = if (res.kind == "album") {
+                        if (res.matchCount == 1) "album" else "albums"
+                    } else {
+                        if (res.matchCount == 1) "track" else "tracks"
+                    }
+                    if (res.matchCount == 0) {
+                        dialogBinding.txtPreviewResult.text = "0 matching $noun — try removing a filter."
+                    } else {
+                        val examples = res.sample.take(3).joinToString(", ") {
+                            if (it.artist.isNotBlank()) "${it.title} (${it.artist})" else it.title
+                        }
+                        dialogBinding.txtPreviewResult.text = if (examples.isNotBlank()) {
+                            "Matches ${res.matchCount} $noun (e.g. $examples)"
+                        } else {
+                            "Matches ${res.matchCount} $noun"
+                        }
+                    }
+                } catch (exc: Exception) {
+                    dialogBinding.txtPreviewResult.text = exc.message ?: "Could not check matches."
+                } finally {
+                    dialogBinding.btnCheckMatches.isEnabled = true
+                    dialogBinding.btnCheckMatches.text = getString(R.string.btn_check_matches)
+                }
+            }
         }
 
         val dialogTitleRes = when {
@@ -699,7 +877,9 @@ class MainActivity : AppCompatActivity() {
             .setView(dialogBinding.root)
             .setPositiveButton("Save") { _, _ ->
                 val isDaily = selectedSource == "daily"
-                val chosenDecades = if (isDaily) emptyList() else collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
+                val isRoughTrade = selectedSource == "rough_trade"
+                val chosenDecades = if (isDaily || isRoughTrade) emptyList() else collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
+                val chosenYears = if (isRoughTrade) collectCheckedTags<Int>(dialogBinding.chipGroupYears).sorted() else emptyList()
                 val chosenGenres = if (isDaily) emptyList() else collectCheckedTags<String>(dialogBinding.chipGroupGenres)
                 val effectiveMode = if (isDaily) "any" else selectedMode
                 val effectiveOrder = if (!isDaily && selectedMediaType == CustomPreset.MEDIA_SINGLES) {
@@ -715,6 +895,7 @@ class MainActivity : AppCompatActivity() {
                         mode = effectiveMode,
                         decades = chosenDecades,
                         genres = chosenGenres,
+                        years = chosenYears,
                     )
                 }
 
@@ -726,6 +907,7 @@ class MainActivity : AppCompatActivity() {
                     mode = effectiveMode,
                     queueOrder = effectiveOrder,
                     decades = chosenDecades,
+                    years = chosenYears,
                     genres = chosenGenres,
                     hidden = existing?.hidden ?: false,
                 )
@@ -1005,10 +1187,16 @@ class MainActivity : AppCompatActivity() {
             for (i in 0 until container.childCount) {
                 val card = container.getChildAt(i)
                 card.findViewById<MaterialButton?>(R.id.btnPresetPlay)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetMoveUp)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetMoveDown)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetDuplicate)?.isEnabled = !busy
                 card.findViewById<MaterialButton?>(R.id.btnPresetToggleHide)?.isEnabled = !busy
                 card.findViewById<MaterialButton?>(R.id.btnPresetEdit)?.isEnabled = !busy
                 card.findViewById<MaterialButton?>(R.id.btnPresetDelete)?.isEnabled = !busy
             }
+        }
+        if (!busy) {
+            renderAllPresets()
         }
     }
 

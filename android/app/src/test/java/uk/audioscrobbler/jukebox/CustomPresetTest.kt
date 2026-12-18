@@ -190,4 +190,52 @@ class CustomPresetTest {
         assertEquals(true, merged.first { it.id == "c1" }.hidden)
         assertEquals("Keep Me", merged.first { it.id == "c2" }.title)
     }
+
+    @Test
+    fun sourceAwareModesYearsAndAlbumTitleModePreservation() {
+        val historyModes = CustomPreset.modesFor(CustomPreset.MEDIA_SINGLES, "history").map { it.first }
+        assertTrue("unplayed" !in historyModes)
+        assertTrue("heavy" in historyModes)
+
+        val forgottenModes = CustomPreset.modesFor(CustomPreset.MEDIA_SINGLES, "forgotten").map { it.first }
+        assertTrue("unplayed" !in forgottenModes)
+        assertTrue("recent" !in forgottenModes)
+        assertTrue("hidden_gems" in forgottenModes)
+
+        assertEquals(listOf(2020), CustomPreset.decadesForSource("rough_trade"))
+        assertEquals(listOf(2026, 2025, 2024, 2023, 2022, 2021, 2020), CustomPreset.yearsForSource("rough_trade"))
+
+        assertEquals(
+            "80s Pop Unplayed Albums",
+            CustomPreset.suggestedTitle(
+                mediaType = CustomPreset.MEDIA_ALBUMS,
+                source = "library",
+                mode = "unplayed",
+                decades = listOf(1980),
+                genres = listOf("Pop"),
+            ),
+        )
+        assertEquals(
+            "2024 Rough Trade",
+            CustomPreset.suggestedTitle(
+                mediaType = CustomPreset.MEDIA_ALBUMS,
+                source = "rough_trade",
+                mode = "any",
+                decades = emptyList(),
+                genres = emptyList(),
+                years = listOf(2024),
+            ),
+        )
+
+        val rtPreset = CustomPreset(
+            id = "rt1",
+            title = "2024 Rough Trade",
+            mediaType = CustomPreset.MEDIA_ALBUMS,
+            source = "rough_trade",
+            years = listOf(2024, 2025),
+        )
+        assertEquals(listOf(2024, 2025), rtPreset.toRollRequest().years)
+        val roundTripped = CustomPreset.listFromJson(CustomPreset.listToJson(listOf(rtPreset)))
+        assertEquals(listOf(rtPreset), roundTripped)
+    }
 }

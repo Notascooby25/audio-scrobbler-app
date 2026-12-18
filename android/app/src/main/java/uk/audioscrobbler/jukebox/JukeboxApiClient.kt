@@ -14,11 +14,25 @@ data class RollRequest(
     val mode: String = "any",
     val queueOrder: String = "random",
     val decades: List<Int> = emptyList(),
+    val years: List<Int> = emptyList(),
     val genres: List<String> = emptyList(),
     val spotifyUri: String? = null,
     val title: String? = null,
     val artist: String? = null,
     val artworkUrl: String? = null,
+)
+
+data class PreviewSampleItem(
+    val title: String,
+    val artist: String,
+    val year: Int?,
+)
+
+data class PreviewResult(
+    val source: String,
+    val kind: String,
+    val matchCount: Int,
+    val sample: List<PreviewSampleItem>,
 )
 
 data class RollResult(
@@ -106,35 +120,43 @@ class JukeboxApiClient(
         return CarMenuResult(dailyPick = dailyPick, forgottenFavorites = forgotten)
     }
 
+    fun previewSelection(config: JukeboxConfig, rollRequest: RollRequest): PreviewResult {
+        val baseUrl = requireBaseUrl(config)
+        val token = requireToken(config)
+        val payload = buildRollPayload(rollRequest)
+        val requestBody = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
+        val request = buildBaseRequest("$baseUrl/jukebox/preview", token, config)
+            .post(requestBody)
+            .build()
+
+        val bodyText = executeRequest(request)
+        val json = parseJsonObject(bodyText)
+        val sampleArray = json.optJSONArray("sample") ?: JSONArray()
+        val sample = mutableListOf<PreviewSampleItem>()
+        for (i in 0 until sampleArray.length()) {
+            val item = sampleArray.optJSONObject(i) ?: continue
+            val yr = if (item.has("year") && !item.isNull("year")) item.optInt("year", 0) else 0
+            sample.add(
+                PreviewSampleItem(
+                    title = item.optString("title", ""),
+                    artist = item.optString("artist", ""),
+                    year = if (yr > 0) yr else null,
+                )
+            )
+        }
+        return PreviewResult(
+            source = json.optString("source", rollRequest.source),
+            kind = json.optString("kind", "album"),
+            matchCount = json.optInt("match_count", 0),
+            sample = sample,
+        )
+    }
+
     fun rollAndPlay(config: JukeboxConfig, rollRequest: RollRequest): RollResult {
         val baseUrl = requireBaseUrl(config)
         val token = requireToken(config)
 
-        val payload = JSONObject().apply {
-            put("source", rollRequest.source)
-            put("mode", rollRequest.mode)
-            if (rollRequest.queueOrder.isNotBlank() && rollRequest.queueOrder != "random") {
-                put("queue_order", rollRequest.queueOrder)
-            }
-            if (rollRequest.decades.isNotEmpty()) {
-                put("decades", JSONArray(rollRequest.decades))
-            }
-            if (rollRequest.genres.isNotEmpty()) {
-                put("genres", JSONArray(rollRequest.genres))
-            }
-            if (!rollRequest.spotifyUri.isNullOrBlank()) {
-                put("spotify_uri", rollRequest.spotifyUri)
-            }
-            if (!rollRequest.title.isNullOrBlank()) {
-                put("title", rollRequest.title)
-            }
-            if (!rollRequest.artist.isNullOrBlank()) {
-                put("artist", rollRequest.artist)
-            }
-            if (!rollRequest.artworkUrl.isNullOrBlank()) {
-                put("artwork_url", rollRequest.artworkUrl)
-            }
-        }
+        val payload = buildRollPayload(rollRequest)
 
         val requestBody = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
         val request = buildBaseRequest("$baseUrl/jukebox/roll-and-play", token, config)
@@ -154,6 +176,37 @@ class JukeboxApiClient(
             artworkUrl = json.optString("artwork_url", "").ifBlank { null },
             spotifyUri = json.optString("spotify_uri", ""),
         )
+    }
+
+    private fun buildRollPayload(rollRequest: RollRequest): JSONObject {
+        return JSONObject().apply {
+            put("source", rollRequest.source)
+            put("mode", rollRequest.mode)
+            if (rollRequest.queueOrder.isNotBlank() && rollRequest.queueOrder != "random") {
+                put("queue_order", rollRequest.queueOrder)
+            }
+            if (rollRequest.decades.isNotEmpty()) {
+                put("decades", JSONArray(rollRequest.decades))
+            }
+            if (rollRequest.years.isNotEmpty()) {
+                put("years", JSONArray(rollRequest.years))
+            }
+            if (rollRequest.genres.isNotEmpty()) {
+                put("genres", JSONArray(rollRequest.genres))
+            }
+            if (!rollRequest.spotifyUri.isNullOrBlank()) {
+                put("spotify_uri", rollRequest.spotifyUri)
+            }
+            if (!rollRequest.title.isNullOrBlank()) {
+                put("title", rollRequest.title)
+            }
+            if (!rollRequest.artist.isNullOrBlank()) {
+                put("artist", rollRequest.artist)
+            }
+            if (!rollRequest.artworkUrl.isNullOrBlank()) {
+                put("artwork_url", rollRequest.artworkUrl)
+            }
+        }
     }
 
     private fun requireBaseUrl(config: JukeboxConfig): String {

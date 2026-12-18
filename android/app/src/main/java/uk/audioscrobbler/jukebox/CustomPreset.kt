@@ -12,17 +12,20 @@ data class CustomPreset(
     val mode: String = "any",
     val queueOrder: String = ORDER_RANDOM,
     val decades: List<Int> = emptyList(),
+    val years: List<Int> = emptyList(),
     val genres: List<String> = emptyList(),
     val hidden: Boolean = false,
 ) {
     fun toRollRequest(): RollRequest {
         val effectiveMode = if (source == "daily") "any" else mode
         val effectiveOrder = if (mediaType == MEDIA_SINGLES && source != "daily") queueOrder else ORDER_RANDOM
+        val effectiveYears = if (source == "rough_trade") years.sorted() else emptyList()
         return RollRequest(
             source = source,
             mode = effectiveMode,
             queueOrder = effectiveOrder,
             decades = decades.sorted(),
+            years = effectiveYears,
             genres = genres,
         )
     }
@@ -37,7 +40,9 @@ data class CustomPreset(
         if (mediaType == MEDIA_SINGLES && source != "daily" && queueOrder != ORDER_RANDOM) {
             parts.add(queueOrderLabel(queueOrder))
         }
-        if (decades.isNotEmpty()) {
+        if (source == "rough_trade" && years.isNotEmpty()) {
+            parts.add(years.sortedDescending().joinToString(", "))
+        } else if (decades.isNotEmpty()) {
             parts.add(decades.sortedDescending().joinToString(", ") { "${it}s" })
         }
         if (genres.isNotEmpty()) {
@@ -55,6 +60,9 @@ data class CustomPreset(
             put("mode", mode)
             put("queueOrder", queueOrder)
             put("decades", JSONArray(decades.sorted()))
+            if (years.isNotEmpty()) {
+                put("years", JSONArray(years.sorted()))
+            }
             put("genres", JSONArray(genres))
             put("hidden", hidden)
         }
@@ -67,9 +75,18 @@ data class CustomPreset(
 
         val AVAILABLE_DECADES = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950)
         val AVAILABLE_DECADES_1001 = listOf(2000, 1990, 1980, 1970, 1960, 1950)
+        val AVAILABLE_DECADES_ROUGH_TRADE = listOf(2020)
+        val AVAILABLE_YEARS_ROUGH_TRADE = listOf(2026, 2025, 2024, 2023, 2022, 2021, 2020)
 
-        fun decadesForSource(source: String): List<Int> =
-            if (source == "1001") AVAILABLE_DECADES_1001 else AVAILABLE_DECADES
+        fun decadesForSource(source: String): List<Int> = when (source) {
+            "1001" -> AVAILABLE_DECADES_1001
+            "rough_trade" -> AVAILABLE_DECADES_ROUGH_TRADE
+            else -> AVAILABLE_DECADES
+        }
+
+        fun yearsForSource(source: String): List<Int> =
+            if (source == "rough_trade") AVAILABLE_YEARS_ROUGH_TRADE else emptyList()
+
         val AVAILABLE_GENRES = listOf(
             "Rock",
             "Pop",
@@ -114,6 +131,16 @@ data class CustomPreset(
             "unplayed" to "Unplayed",
             "least" to "Least Played",
         )
+
+        fun modesFor(mediaType: String, source: String): List<Pair<String, String>> {
+            if (source == "daily") return emptyList()
+            if (mediaType != MEDIA_SINGLES) return ALBUM_MODES
+            return when (source) {
+                "history", "on_this_day" -> SINGLE_MODES.filter { it.first != "unplayed" }
+                "forgotten" -> SINGLE_MODES.filter { it.first != "unplayed" && it.first != "recent" }
+                else -> SINGLE_MODES
+            }
+        }
 
         val QUEUE_ORDERS = listOf(
             "random" to "Random",
@@ -289,12 +316,15 @@ data class CustomPreset(
             mode: String,
             decades: List<Int>,
             genres: List<String>,
+            years: List<Int> = emptyList(),
         ): String {
             if (source == "daily") {
                 return "Today's Daily Pick"
             }
             val parts = mutableListOf<String>()
-            if (decades.isNotEmpty()) {
+            if (source == "rough_trade" && years.isNotEmpty()) {
+                parts.add(years.sortedDescending().joinToString(" & "))
+            } else if (decades.isNotEmpty()) {
                 parts.add(decades.sorted().joinToString(" & ") { "${(it % 100).toString().padStart(2, '0')}s" })
             }
             if (genres.isNotEmpty()) {
@@ -316,7 +346,7 @@ data class CustomPreset(
                     )
                 }
             } else {
-                if (mode != "any" && parts.isEmpty()) {
+                if (mode != "any") {
                     parts.add(modeLabel(mode))
                 }
                 parts.add(if (source == "library") "Albums" else sourceLabel(source))
@@ -353,6 +383,17 @@ data class CustomPreset(
                 }
             }
 
+            val yearsArr = obj.optJSONArray("years") ?: JSONArray()
+            val years = mutableListOf<Int>()
+            if (source == "rough_trade") {
+                for (i in 0 until yearsArr.length()) {
+                    val yr = yearsArr.optInt(i, -1)
+                    if (yr in 1900..2099 && yr !in years) {
+                        years.add(yr)
+                    }
+                }
+            }
+
             val genresArr = obj.optJSONArray("genres") ?: JSONArray()
             val genres = mutableListOf<String>()
             if (source != "daily") {
@@ -372,6 +413,7 @@ data class CustomPreset(
                 mode = mode,
                 queueOrder = queueOrder,
                 decades = decades.sorted(),
+                years = years.sorted(),
                 genres = genres,
                 hidden = obj.optBoolean("hidden", false),
             )

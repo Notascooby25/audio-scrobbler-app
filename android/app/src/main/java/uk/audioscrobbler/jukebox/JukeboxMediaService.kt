@@ -290,7 +290,8 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
 
         override fun onPlayFromSearch(query: String?, extras: Bundle?) {
             val customPresets = prefs.loadCustomPresets()
-            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets))
+            val standardPresets = prefs.loadStandardPresets()
+            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets, standardPresets))
         }
 
         override fun onCustomAction(action: String?, extras: Bundle?) {
