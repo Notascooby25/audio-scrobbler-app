@@ -238,4 +238,43 @@ class CustomPresetTest {
         val roundTripped = CustomPreset.listFromJson(CustomPreset.listToJson(listOf(rtPreset)))
         assertEquals(listOf(rtPreset), roundTripped)
     }
+
+    @Test
+    fun reconcileStandardPresetsDoesNotReaddDeletedOrCustomDuplicatedDefaults() {
+        val existingStandard = listOf(
+            CustomPreset(id = "std_library_any", title = "Spin Library (Any)", mediaType = CustomPreset.MEDIA_SINGLES, source = "history"),
+            CustomPreset(id = "std_library_any", title = "Spin Library (Any) dup", mediaType = CustomPreset.MEDIA_SINGLES, source = "history"),
+        )
+        val existingCustom = listOf(
+            CustomPreset(id = "c_gig", title = "My Gig Prep", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep"),
+        )
+
+        // Legacy upgrade (knownDefaultIds == null): preserve saved list (deduped) without injecting old defaults
+        val (legacyResult, legacyKnown) = CustomPreset.reconcileStandardPresets(
+            saved = existingStandard,
+            customPresets = existingCustom,
+            initialized = true,
+            knownDefaultIds = null,
+            deletedIds = emptySet(),
+        )
+        assertEquals(listOf("std_library_any"), legacyResult.map { it.id })
+        assertTrue("std_gig_prep" in legacyKnown)
+
+        // Future release adds two brand-new defaults: one duplicates existingCustom by signature, one is truly new
+        val futureDefaults = CustomPreset.defaultStandardPresets() + listOf(
+            CustomPreset(id = "std_future_gig_dup", title = "Future Gig", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep"),
+            CustomPreset(id = "std_future_new", title = "Future 2024 Rough Trade", mediaType = CustomPreset.MEDIA_ALBUMS, source = "rough_trade", years = listOf(2024)),
+        )
+        val (futureResult, futureKnown) = CustomPreset.reconcileStandardPresets(
+            saved = legacyResult,
+            customPresets = existingCustom,
+            initialized = true,
+            knownDefaultIds = legacyKnown,
+            deletedIds = emptySet(),
+            defaults = futureDefaults,
+        )
+        assertEquals(listOf("std_library_any", "std_future_new"), futureResult.map { it.id })
+        assertTrue("std_future_gig_dup" in futureKnown)
+        assertTrue("std_future_new" in futureKnown)
+    }
 }
