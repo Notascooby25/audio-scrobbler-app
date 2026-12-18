@@ -1288,6 +1288,87 @@ def test_gig_prep_ignores_interested_and_past_gigs_when_no_upcoming_going(db_ses
         app.dependency_overrides.clear()
 
 
+def test_gig_prep_spotify_fallback_ignores_non_matching_artists(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add(
+            AttendedConcert(
+                user_id=active_user.id,
+                setlist_id="sl-upcoming-pulp",
+                artist_name="Pulp",
+                venue_name="O2",
+                city="London",
+                country="UK",
+                event_date=now + timedelta(days=10),
+            )
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, headers=None, params=None, json=None, timeout=10):
+            put_bodies.append(json or {})
+            return MagicMock(status_code=204)
+
+        def fake_search(access_token, query, limit=20):
+            return [
+                {
+                    "kind": "track",
+                    "title": "Common People",
+                    "album": "Different Class",
+                    "artist": "Pulp",
+                    "artist_id": "sp_pulp",
+                    "artwork_url": None,
+                    "decade": 1990,
+                    "release_year": 1995,
+                    "spotify_uri": "spotify:track:pulp_exact_01",
+                    "spotify_url": "https://open.spotify.com/track/pulp_exact_01",
+                    "play_count": 0,
+                    "recent_play_count": 0,
+                    "last_played_at": None,
+                },
+                {
+                    "kind": "track",
+                    "title": "Misirlou",
+                    "album": "Pulp Fiction Soundtrack",
+                    "artist": "Dick Dale",
+                    "artist_id": "sp_dick_dale",
+                    "artwork_url": None,
+                    "decade": 1990,
+                    "release_year": 1994,
+                    "spotify_uri": "spotify:track:unrelated_artist_01",
+                    "spotify_url": "https://open.spotify.com/track/unrelated_artist_01",
+                    "play_count": 0,
+                    "recent_play_count": 0,
+                    "last_played_at": None,
+                },
+            ]
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch(
+                "backend.app.services.jukebox_playback_service.search_spotify_tracks_query",
+                side_effect=fake_search,
+            ),
+            patch(
+                "backend.app.services.jukebox_playback_service.requests.put",
+                side_effect=fake_put,
+            ),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "gig_prep"}, headers=jwt_headers)
+            assert res.status_code == 200
+            queued_uris = set(put_bodies[-1]["uris"])
+            assert "spotify:track:pulp_exact_01" in queued_uris
+            assert "spotify:track:unrelated_artist_01" not in queued_uris
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_roll_and_play_friends_recs_pads_queue_with_similar_tracks(db_session, active_user) -> None:
     app.dependency_overrides[get_db] = lambda: db_session
     jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
