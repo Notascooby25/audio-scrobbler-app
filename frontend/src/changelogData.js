@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.68.3",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API & Android Help: increased single-track Jukebox playback queues from 75 to up to 125 tracks across standard and custom profiles, and widened Gig Prep Spotify searches to pull tracks for more upcoming Going gig artists.",
+    ],
+  },
+  {
     version: "0.68.2",
     date: "2026-12-18",
     changes: [
