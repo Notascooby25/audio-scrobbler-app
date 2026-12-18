@@ -77,9 +77,21 @@ class JukeboxMenuTreeTest {
         )
 
         val spinItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_SPIN_ID, true, menu)
-        val dailyItem = spinItems.first { it.mediaId == "spin:daily:any" }
+        val dailyItem = spinItems.first { it.mediaId == "std:std_daily_any" }
         assertEquals("Dummy — Portishead", dailyItem.subtitle)
-        assertEquals(RollRequest(source = "daily", mode = "any"), JukeboxMenuTree.resolveMediaId("spin:daily:any", menu))
+        assertEquals(RollRequest(source = "daily", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_daily_any", menu))
+        assertEquals(RollRequest(source = "song", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_library_any", menu))
+        assertEquals(RollRequest(source = "song", mode = "any"), JukeboxMenuTree.resolveMediaId("spin:library:any", menu))
+
+        val emptyStandard = JukeboxMenuTree.getChildren(
+            JukeboxMenuTree.TAB_SPIN_ID,
+            true,
+            menu,
+            standardPresets = emptyList(),
+        )
+        assertEquals(1, emptyStandard.size)
+        assertEquals(JukeboxMenuTree.STANDARD_EMPTY_ID, emptyStandard[0].mediaId)
+        assertNull(JukeboxMenuTree.resolveMediaId(JukeboxMenuTree.STANDARD_EMPTY_ID, menu))
 
         val forgottenItems = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_FORGOTTEN_ID, true, menu)
         assertEquals(2, forgottenItems.size)

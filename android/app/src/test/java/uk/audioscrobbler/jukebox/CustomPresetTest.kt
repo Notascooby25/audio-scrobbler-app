@@ -98,4 +98,58 @@ class CustomPresetTest {
             ),
         )
     }
+
+    @Test
+    fun defaultStandardPresetsSpinLibraryPlaysRandomSongs() {
+        val defaults = CustomPreset.defaultStandardPresets()
+        val spinAny = defaults.first { it.id == "std_library_any" }
+        assertEquals(CustomPreset.MEDIA_SINGLES, spinAny.mediaType)
+        assertEquals("song", spinAny.source)
+        assertEquals("any", spinAny.mode)
+
+        val unplayed = defaults.first { it.id == "std_library_unplayed" }
+        assertEquals(CustomPreset.MEDIA_ALBUMS, unplayed.mediaType)
+        assertEquals("library", unplayed.source)
+        assertEquals("unplayed", unplayed.mode)
+    }
+
+    @Test
+    fun backupExportImportAndMergeRoundTrip() {
+        val custom = listOf(
+            CustomPreset(
+                id = "c1",
+                title = "90s Rock Forgotten",
+                mediaType = CustomPreset.MEDIA_SINGLES,
+                source = "forgotten",
+                decades = listOf(1990),
+                genres = listOf("Rock"),
+            )
+        )
+        val standard = listOf(
+            CustomPreset(
+                id = "std_library_any",
+                title = "Spin Library (Any)",
+                mediaType = CustomPreset.MEDIA_SINGLES,
+                source = "song",
+            )
+        )
+
+        val json = CustomPreset.exportBackupJson(custom, standard)
+        val parsed = CustomPreset.parseBackupJson(json)
+        assertTrue(parsed.hasCustomSection)
+        assertTrue(parsed.hasStandardSection)
+        assertEquals(custom, parsed.customPresets)
+        assertEquals(standard, parsed.standardPresets)
+
+        val merged = CustomPreset.mergePresets(
+            existing = listOf(
+                CustomPreset(id = "c1", title = "Old Title", mediaType = CustomPreset.MEDIA_ALBUMS, source = "library"),
+                CustomPreset(id = "c2", title = "Keep Me", mediaType = CustomPreset.MEDIA_ALBUMS, source = "1001"),
+            ),
+            incoming = custom,
+        )
+        assertEquals(2, merged.size)
+        assertEquals("90s Rock Forgotten", merged.first { it.id == "c1" }.title)
+        assertEquals("Keep Me", merged.first { it.id == "c2" }.title)
+    }
 }

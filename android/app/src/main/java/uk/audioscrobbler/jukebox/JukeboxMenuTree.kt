@@ -26,6 +26,7 @@ object JukeboxMenuTree {
     const val DECADES_LIBRARY_ID = "__DECADES_LIBRARY__"
     const val SETUP_REQUIRED_ID = "__SETUP_REQUIRED__"
     const val CUSTOM_EMPTY_ID = "__CUSTOM_EMPTY__"
+    const val STANDARD_EMPTY_ID = "__STANDARD_EMPTY__"
 
     private val DECADES_1001 = listOf(1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020)
     private val DECADES_LIBRARY = listOf(1960, 1970, 1980, 1990, 2000, 2010, 2020)
@@ -35,6 +36,7 @@ object JukeboxMenuTree {
         isConfigured: Boolean,
         carMenu: CarMenuResult?,
         customPresets: List<CustomPreset> = emptyList(),
+        standardPresets: List<CustomPreset> = CustomPreset.defaultStandardPresets(),
     ): List<MenuEntry> {
         if (!isConfigured && parentId == ROOT_ID) {
             return listOf(
@@ -113,21 +115,40 @@ object JukeboxMenuTree {
             }
 
             TAB_SPIN_ID -> {
-                val dailySubtitle = carMenu?.dailyPick?.let {
-                    if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
-                } ?: "Play today's album pick"
-
-                listOf(
-                    MenuEntry("spin:library:any", "Spin Library", "Random album from your library", false, MenuIconKind.DISC),
-                    MenuEntry("spin:library:unplayed", "Library: Unplayed", "Unplayed album from your library", false, MenuIconKind.DISC),
-                    MenuEntry("spin:library:least", "Library: Least Played", "Least-played album from your library", false, MenuIconKind.DISC),
-                    MenuEntry("spin:1001:any", "1001 Albums (Any)", "Random album from 1001 Albums", false, MenuIconKind.DISC),
-                    MenuEntry("spin:1001:unplayed", "1001 Albums (Unplayed)", "Unheard pick from 1001 Albums", false, MenuIconKind.DISC),
-                    MenuEntry("spin:rough_trade:any", "Rough Trade Top 100", "Random pick from Rough Trade", false, MenuIconKind.DISC),
-                    MenuEntry("spin:song:any", "Random Liked Song", "Single track from your library", false, MenuIconKind.SONG),
-                    MenuEntry("spin:forgotten:any", "Forgotten Favourite", "Random track you haven't played lately", false, MenuIconKind.FORGOTTEN),
-                    MenuEntry("spin:daily:any", "Today's Daily Pick", dailySubtitle, false, MenuIconKind.DAILY),
-                )
+                if (standardPresets.isEmpty()) {
+                    listOf(
+                        MenuEntry(
+                            mediaId = STANDARD_EMPTY_ID,
+                            title = "No standard jukeboxes",
+                            subtitle = "Open Scrobbler Jukebox on your phone to restore defaults",
+                            browsable = false,
+                            icon = MenuIconKind.DISC,
+                        )
+                    )
+                } else {
+                    standardPresets.map { preset ->
+                        val subtitle = if (preset.source == "daily") {
+                            carMenu?.dailyPick?.let {
+                                if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
+                            } ?: "Play today's album pick"
+                        } else {
+                            preset.summaryLabel()
+                        }
+                        val icon = when {
+                            preset.source == "daily" -> MenuIconKind.DAILY
+                            preset.source == "forgotten" -> MenuIconKind.FORGOTTEN
+                            preset.mediaType == CustomPreset.MEDIA_SINGLES -> MenuIconKind.SONG
+                            else -> MenuIconKind.DISC
+                        }
+                        MenuEntry(
+                            mediaId = "std:${preset.id}",
+                            title = preset.title,
+                            subtitle = subtitle,
+                            browsable = false,
+                            icon = icon,
+                        )
+                    }
+                }
             }
 
             TAB_DECADES_ID -> listOf(
@@ -207,18 +228,27 @@ object JukeboxMenuTree {
         mediaId: String,
         carMenu: CarMenuResult?,
         customPresets: List<CustomPreset> = emptyList(),
+        standardPresets: List<CustomPreset> = CustomPreset.defaultStandardPresets(),
     ): RollRequest? {
-        if (mediaId == SETUP_REQUIRED_ID || mediaId == CUSTOM_EMPTY_ID) return null
+        if (mediaId == SETUP_REQUIRED_ID || mediaId == CUSTOM_EMPTY_ID || mediaId == STANDARD_EMPTY_ID) return null
         if (mediaId.startsWith("custom:")) {
             val id = mediaId.removePrefix("custom:")
             return customPresets.firstOrNull { it.id == id }?.toRollRequest()
+        }
+        if (mediaId.startsWith("std:")) {
+            val id = mediaId.removePrefix("std:")
+            return standardPresets.firstOrNull { it.id == id }?.toRollRequest()
         }
         val parts = mediaId.split(":")
         return when (parts.firstOrNull()) {
             "spin" -> {
                 val source = parts.getOrNull(1) ?: "library"
                 val mode = parts.getOrNull(2) ?: "any"
-                RollRequest(source = source, mode = mode)
+                if (source == "library" && mode == "any") {
+                    RollRequest(source = "song", mode = "any")
+                } else {
+                    RollRequest(source = source, mode = mode)
+                }
             }
             "spin_decade" -> {
                 val source = parts.getOrNull(1) ?: "library"

@@ -26,6 +26,7 @@
 
     <string name="customizer_title_new">New Custom Jukebox</string>
     <string name="customizer_title_edit">Edit Custom Jukebox</string>
+    <string name="customizer_title_edit_standard">Edit Standard Jukebox</string>
     <string name="label_preset_title">Title (optional — auto-named if blank)</string>
     <string name="hint_preset_title">e.g. 80s &amp; 90s Pop</string>
     <string name="label_media_type">What to play</string>
@@ -35,8 +36,12 @@
     <string name="label_genres_optional">Genres (optional — leave blank for any)</string>
 
     <string name="standard_section_title">Standard Jukeboxes</string>
-    <string name="btn_test_spin">Spin Selected</string>
-    <string name="label_test_spin_mode">Standard option</string>
+    <string name="btn_reset_standard">Reset defaults</string>
+    <string name="standard_empty_hint">All standard jukeboxes are hidden. Tap Reset defaults to restore them.</string>
+    <string name="btn_export_profiles">Export</string>
+    <string name="btn_import_profiles">Import</string>
+    <string name="backup_section_title">Backup Profiles</string>
+    <string name="backup_section_hint">Save or restore your custom and standard jukebox profiles as a JSON file.</string>
     <string name="aa_checklist_title">Android Auto Setup Checklist</string>
     <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
 

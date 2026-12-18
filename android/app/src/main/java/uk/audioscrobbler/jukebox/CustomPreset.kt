@@ -93,6 +93,7 @@ data class CustomPreset(
             "rough_trade" -> "Rough Trade"
             "song" -> "Liked Songs"
             "forgotten" -> "Forgotten Favourites"
+            "daily" -> "Today's Daily Pick"
             else -> source
         }
 
@@ -103,6 +104,72 @@ data class CustomPreset(
             else -> "Any"
         }
 
+        fun defaultStandardPresets(): List<CustomPreset> = listOf(
+            CustomPreset(
+                id = "std_library_any",
+                title = "Spin Library (Any)",
+                mediaType = MEDIA_SINGLES,
+                source = "song",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_library_unplayed",
+                title = "Library: Unplayed",
+                mediaType = MEDIA_ALBUMS,
+                source = "library",
+                mode = "unplayed",
+            ),
+            CustomPreset(
+                id = "std_library_least",
+                title = "Library: Least Played",
+                mediaType = MEDIA_ALBUMS,
+                source = "library",
+                mode = "least",
+            ),
+            CustomPreset(
+                id = "std_1001_any",
+                title = "1001 Albums (Any)",
+                mediaType = MEDIA_ALBUMS,
+                source = "1001",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_1001_unplayed",
+                title = "1001 Albums (Unplayed)",
+                mediaType = MEDIA_ALBUMS,
+                source = "1001",
+                mode = "unplayed",
+            ),
+            CustomPreset(
+                id = "std_rough_trade_any",
+                title = "Rough Trade Top 100",
+                mediaType = MEDIA_ALBUMS,
+                source = "rough_trade",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_song_any",
+                title = "Random Liked Song",
+                mediaType = MEDIA_SINGLES,
+                source = "song",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_forgotten_any",
+                title = "Forgotten Favourite",
+                mediaType = MEDIA_SINGLES,
+                source = "forgotten",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_daily_any",
+                title = "Today's Daily Pick",
+                mediaType = MEDIA_ALBUMS,
+                source = "daily",
+                mode = "any",
+            ),
+        )
+
         fun suggestedTitle(
             mediaType: String,
             source: String,
@@ -110,6 +177,9 @@ data class CustomPreset(
             decades: List<Int>,
             genres: List<String>,
         ): String {
+            if (source == "daily") {
+                return "Today's Daily Pick"
+            }
             val parts = mutableListOf<String>()
             if (decades.isNotEmpty()) {
                 parts.add(decades.sorted().joinToString(" & ") { "${(it % 100).toString().padStart(2, '0')}s" })
@@ -140,11 +210,11 @@ data class CustomPreset(
             val allowedSources = if (mediaType == MEDIA_SINGLES) {
                 setOf("song", "forgotten")
             } else {
-                setOf("library", "1001", "rough_trade")
+                setOf("library", "1001", "rough_trade", "daily")
             }
             val source = if (rawSource in allowedSources) rawSource else defaultSource
             val rawMode = obj.optString("mode", "any")
-            val mode = if (mediaType == MEDIA_ALBUMS && rawMode in setOf("any", "unplayed", "least", "most")) {
+            val mode = if (mediaType == MEDIA_ALBUMS && source != "daily" && rawMode in setOf("any", "unplayed", "least", "most")) {
                 rawMode
             } else {
                 "any"
@@ -152,19 +222,23 @@ data class CustomPreset(
 
             val decadesArr = obj.optJSONArray("decades") ?: JSONArray()
             val decades = mutableListOf<Int>()
-            for (i in 0 until decadesArr.length()) {
-                val dec = decadesArr.optInt(i, -1)
-                if (dec in 1900..2099 && dec !in decades) {
-                    decades.add(dec)
+            if (source != "daily") {
+                for (i in 0 until decadesArr.length()) {
+                    val dec = decadesArr.optInt(i, -1)
+                    if (dec in 1900..2099 && dec !in decades) {
+                        decades.add(dec)
+                    }
                 }
             }
 
             val genresArr = obj.optJSONArray("genres") ?: JSONArray()
             val genres = mutableListOf<String>()
-            for (i in 0 until genresArr.length()) {
-                val g = genresArr.optString(i, "").trim()
-                if (g.isNotEmpty() && g !in genres) {
-                    genres.add(g)
+            if (source != "daily") {
+                for (i in 0 until genresArr.length()) {
+                    val g = genresArr.optString(i, "").trim()
+                    if (g.isNotEmpty() && g !in genres) {
+                        genres.add(g)
+                    }
                 }
             }
 
@@ -189,15 +263,68 @@ data class CustomPreset(
             if (raw.isNullOrBlank()) return emptyList()
             return try {
                 val arr = JSONArray(raw)
-                val out = mutableListOf<CustomPreset>()
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    fromJson(obj)?.let { out.add(it) }
-                }
-                out
+                parsePresetArray(arr)
             } catch (_: Exception) {
                 emptyList()
             }
         }
+
+        private fun parsePresetArray(arr: JSONArray): List<CustomPreset> {
+            val out = mutableListOf<CustomPreset>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                fromJson(obj)?.let { out.add(it) }
+            }
+            return out
+        }
+
+        fun mergePresets(existing: List<CustomPreset>, incoming: List<CustomPreset>): List<CustomPreset> {
+            val merged = existing.toMutableList()
+            incoming.forEach { item ->
+                val idx = merged.indexOfFirst { it.id == item.id }
+                if (idx >= 0) {
+                    merged[idx] = item
+                } else {
+                    merged.add(item)
+                }
+            }
+            return merged
+        }
+
+        fun exportBackupJson(customPresets: List<CustomPreset>, standardPresets: List<CustomPreset>): String {
+            val customArr = JSONArray().apply { customPresets.forEach { put(it.toJson()) } }
+            val standardArr = JSONArray().apply { standardPresets.forEach { put(it.toJson()) } }
+            return JSONObject().apply {
+                put("version", 1)
+                put("customPresets", customArr)
+                put("standardPresets", standardArr)
+            }.toString(2)
+        }
+
+        fun parseBackupJson(raw: String): ProfileBackup {
+            val obj = try {
+                JSONObject(raw)
+            } catch (exc: Exception) {
+                throw IllegalArgumentException("Invalid profile backup file.", exc)
+            }
+            val customArr = obj.optJSONArray("customPresets")
+            val standardArr = obj.optJSONArray("standardPresets")
+            if (customArr == null && standardArr == null) {
+                throw IllegalArgumentException("Backup file does not contain any jukebox profiles.")
+            }
+            return ProfileBackup(
+                customPresets = if (customArr != null) parsePresetArray(customArr) else emptyList(),
+                standardPresets = if (standardArr != null) parsePresetArray(standardArr) else emptyList(),
+                hasCustomSection = customArr != null,
+                hasStandardSection = standardArr != null,
+            )
+        }
     }
 }
+
+data class ProfileBackup(
+    val customPresets: List<CustomPreset>,
+    val standardPresets: List<CustomPreset>,
+    val hasCustomSection: Boolean,
+    val hasStandardSection: Boolean,
+)
