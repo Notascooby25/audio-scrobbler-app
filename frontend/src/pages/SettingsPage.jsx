@@ -614,10 +614,10 @@ export default function SettingsPage() {
             {status === "saved" && <p role="status">Saved</p>}
 
             <hr style={{ margin: "1.25rem 0", borderColor: "var(--color-border)" }} />
-            <h3>Voice &amp; Phone Shortcut (Android Auto / Driving)</h3>
+            <h3>Android Auto &amp; Driving (Scrobbler Jukebox)</h3>
             <p>
-              Generate a personal shortcut token to spin the Jukebox hands-free from your phone
-              (e.g. Android HTTP Shortcuts or Google Assistant) and start playback on Spotify
+              Generate a personal token to spin the Jukebox from the{" "}
+              <strong>Scrobbler Jukebox</strong> Android Auto app and start playback on Spotify
               Connect.
             </p>
             <div
@@ -747,7 +747,7 @@ export default function SettingsPage() {
                   <code>/jukebox/roll-and-play</code>)
                 </p>
                 <p style={{ margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
-                  <strong>HTTP / Apple Shortcuts POST URL:</strong>{" "}
+                  <strong>Direct API POST URL:</strong>{" "}
                   <code>{`${window.location.origin}${API_BASE_URL}/jukebox/roll-and-play`}</code>
                 </p>
                 <p style={{ margin: "0.25rem 0", fontSize: "0.9rem" }}>
@@ -764,11 +764,9 @@ export default function SettingsPage() {
                   For the <strong>Scrobbler Jukebox</strong> Android Auto APK, also tick{" "}
                   <strong>Unknown sources</strong> in Android Auto{" "}
                   <strong>Developer settings</strong> so it appears in{" "}
-                  <strong>Customise launcher</strong>. In Android HTTP Shortcuts, use a{" "}
-                  <strong>Regular Shortcut</strong> (Response: <strong>Toast</strong>). If your
-                  server uses Cloudflare Access, add <code>CF-Access-Client-Id</code> and{" "}
-                  <code>CF-Access-Client-Secret</code> and tap <strong>Reconnect Spotify</strong>{" "}
-                  under <strong>Settings → Scrobble</strong>.
+                  <strong>Customise launcher</strong>. If your server uses Cloudflare Access, add{" "}
+                  <code>CF-Access-Client-Id</code> and <code>CF-Access-Client-Secret</code> and tap{" "}
+                  <strong>Reconnect Spotify</strong> under <strong>Settings → Scrobble</strong>.
                 </p>
               </div>
             )}

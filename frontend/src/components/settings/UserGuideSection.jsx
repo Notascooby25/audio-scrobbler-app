@@ -335,14 +335,14 @@ export default function UserGuideSection() {
             pick in Spotify. Lucky Dip gives you up to three rolls (Re-roll shows how many are
             left), and the button at the bottom of the Jukebox switches between the Flat and Arcade
             views. In the Flat view, you can also tap <strong>Play on Spotify</strong> to start
-            playback on your active Spotify Connect device, or generate a personal shortcut token in{" "}
-            <em>Settings → General → Album Jukebox</em> to spin hands-free while driving (either via
-            phone shortcuts or the Android Auto companion app—including standard and customisable
-            profiles clearly labelled as <em>(Album)</em> or <em>(Singles)</em> for Library, 1001,
-            Rough Trade, Listening History, Time Capsule, Gig Prep, BBC 6 Music Finds, Friends&apos;
-            Recommendations, Singles count modes, Queue Order, Decades, Genres, Daily Pick, and
-            Forgotten Favourites, Hide/Unhide profile management, an in-app Help &amp; Guide, plus
-            automatic GitHub update alerts inside the phone app).
+            playback on your active Spotify Connect device, or generate a personal token in{" "}
+            <em>Settings → General → Album Jukebox</em> for the <strong>Scrobbler Jukebox</strong>{" "}
+            Android Auto companion app—including standard and customisable profiles clearly labelled
+            as <em>(Album)</em> or <em>(Singles)</em> for Library, 1001, Rough Trade, Listening
+            History, Time Capsule, Gig Prep, BBC 6 Music Finds, Friends&apos; Recommendations,
+            Singles count modes, Queue Order, Decades, Genres, Daily Pick, and Forgotten Favourites,
+            Hide/Unhide profile management, an in-app Help &amp; Guide, plus automatic GitHub update
+            alerts inside the phone app.
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can
