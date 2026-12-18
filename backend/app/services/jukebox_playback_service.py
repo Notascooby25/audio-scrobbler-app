@@ -1594,9 +1594,205 @@ def _pick_from_daily(db: Session, user: User) -> dict[str, Any]:
     return daily
 
 
+def _extract_raw_track_spotify_uri(raw_metadata: Any) -> str | None:
+    if not isinstance(raw_metadata, dict):
+        return None
+    raw_candidates: list[Any] = [
+        raw_metadata.get("spotify_track_uri"),
+        raw_metadata.get("trackUri"),
+        raw_metadata.get("spotify_uri"),
+    ]
+    for container_key in ("track", "item"):
+        container = raw_metadata.get(container_key)
+        if isinstance(container, dict):
+            raw_candidates.append(container.get("uri"))
+            raw_candidates.append(container.get("id"))
+    for raw_val in raw_candidates:
+        if isinstance(raw_val, str):
+            norm = normalize_spotify_uri(raw_val)
+            if norm:
+                return norm
+    return None
+
+
+def _fill_missing_local_spotify_uris(
+    db: Session,
+    user_id: int,
+    candidates: list[dict[str, Any]],
+) -> None:
+    missing = [c for c in candidates if not c.get("spotify_uri") and c.get("title") and c.get("artist")]
+    if not missing:
+        return
+
+    missing_exact_keys: set[tuple[str, str]] = set()
+    missing_cleaned_keys: set[tuple[str, str]] = set()
+    missing_titles_lower: set[str] = set()
+    missing_artists_lower: set[str] = set()
+
+    for c in missing:
+        title_l = (c.get("title") or "").strip().lower()
+        artist_l = (c.get("artist") or "").strip().lower()
+        if not title_l or not artist_l:
+            continue
+        missing_exact_keys.add((title_l, artist_l))
+        missing_titles_lower.add(title_l)
+        missing_artists_lower.add(artist_l)
+        cleaned_l = (clean_title(c.get("title") or "") or "").strip().lower()
+        if cleaned_l:
+            missing_cleaned_keys.add((cleaned_l, artist_l))
+
+    if not missing_exact_keys:
+        return
+
+    exact_map: dict[tuple[str, str], tuple[str, str | None, int | None, int | None]] = {}
+    cleaned_map: dict[tuple[str, str], tuple[str, str | None, int | None, int | None]] = {}
+
+    def _record_match(
+        track_name: str | None,
+        artist_name: str | None,
+        uri: str | None,
+        aid: str | None,
+        dec: int | None,
+        yr: int | None,
+    ) -> None:
+        if not uri:
+            return
+        t_l = (track_name or "").strip().lower()
+        a_l = (artist_name or "").strip().lower()
+        if not t_l or not a_l:
+            return
+        k = (t_l, a_l)
+        if k in missing_exact_keys and k not in exact_map:
+            exact_map[k] = (uri, aid, dec, yr)
+        ck_t = (clean_title(track_name or "") or "").strip().lower()
+        if ck_t:
+            ck = (ck_t, a_l)
+            if ck in missing_cleaned_keys and ck not in cleaned_map:
+                cleaned_map[ck] = (uri, aid, dec, yr)
+
+    artists_list = sorted(missing_artists_lower)
+    for offset in range(0, len(artists_list), 500):
+        artist_chunk = artists_list[offset : offset + 500]
+        liked_rows = (
+            db.query(
+                LikedTrack.track_name,
+                LikedTrack.artist_name,
+                LikedTrack.spotify_track_id,
+                LikedTrack.raw_metadata,
+            )
+            .filter(
+                LikedTrack.user_id == user_id,
+                LikedTrack.spotify_track_id.isnot(None),
+                func.lower(LikedTrack.artist_name).in_(artist_chunk),
+            )
+            .all()
+        )
+        for t_name, a_name, sp_id, raw_meta in liked_rows:
+            cleaned_sp = (sp_id or "").strip()
+            uri = normalize_spotify_uri(cleaned_sp)
+            if (
+                not uri
+                and cleaned_sp
+                and ":" not in cleaned_sp
+                and " " not in cleaned_sp
+                and not cleaned_sp.startswith("local-")
+            ):
+                uri = f"spotify:track:{cleaned_sp}"
+            if not uri:
+                uri = _extract_raw_track_spotify_uri(raw_meta)
+            if not uri:
+                continue
+            aid, dec, yr = _extract_raw_track_details(raw_meta)
+            _record_match(t_name, a_name, uri, aid, dec, yr)
+
+    unresolved_exact = missing_exact_keys - set(exact_map)
+    if unresolved_exact:
+        titles_list = sorted({k[0] for k in unresolved_exact})
+        for t_offset in range(0, len(titles_list), 500):
+            title_chunk = titles_list[t_offset : t_offset + 500]
+            for a_offset in range(0, len(artists_list), 500):
+                artist_chunk = artists_list[a_offset : a_offset + 500]
+                ev_rows = (
+                    db.query(
+                        ListeningEvent.track_name,
+                        ListeningEvent.artist_name,
+                        ListeningEvent.track_id,
+                        ListeningEvent.raw_metadata,
+                    )
+                    .filter(
+                        ListeningEvent.user_id == user_id,
+                        func.lower(ListeningEvent.track_name).in_(title_chunk),
+                        func.lower(ListeningEvent.artist_name).in_(artist_chunk),
+                    )
+                    .order_by(ListeningEvent.played_at.desc())
+                    .all()
+                )
+                for t_name, a_name, t_id, raw_meta in ev_rows:
+                    uri = normalize_spotify_uri(t_id or "") or _extract_raw_track_spotify_uri(raw_meta)
+                    if not uri:
+                        continue
+                    aid, dec, yr = _extract_raw_track_details(raw_meta)
+                    _record_match(t_name, a_name, uri, aid, dec, yr)
+
+    still_missing_artists = sorted(
+        {
+            (c.get("artist") or "").strip().lower()
+            for c in missing
+            if ((c.get("title") or "").strip().lower(), (c.get("artist") or "").strip().lower()) not in exact_map
+            and ((clean_title(c.get("title") or "") or "").strip().lower(), (c.get("artist") or "").strip().lower())
+            not in cleaned_map
+        }
+    )
+    if still_missing_artists:
+        for a_offset in range(0, len(still_missing_artists), 500):
+            artist_chunk = still_missing_artists[a_offset : a_offset + 500]
+            ev_rows = (
+                db.query(
+                    ListeningEvent.track_name,
+                    ListeningEvent.artist_name,
+                    ListeningEvent.track_id,
+                    ListeningEvent.raw_metadata,
+                )
+                .filter(
+                    ListeningEvent.user_id == user_id,
+                    func.lower(ListeningEvent.artist_name).in_(artist_chunk),
+                )
+                .order_by(ListeningEvent.played_at.desc())
+                .limit(8000)
+                .all()
+            )
+            for t_name, a_name, t_id, raw_meta in ev_rows:
+                uri = normalize_spotify_uri(t_id or "") or _extract_raw_track_spotify_uri(raw_meta)
+                if not uri:
+                    continue
+                aid, dec, yr = _extract_raw_track_details(raw_meta)
+                _record_match(t_name, a_name, uri, aid, dec, yr)
+
+    for c in missing:
+        title_l = (c.get("title") or "").strip().lower()
+        artist_l = (c.get("artist") or "").strip().lower()
+        matched = exact_map.get((title_l, artist_l))
+        if matched is None:
+            cleaned_l = (clean_title(c.get("title") or "") or "").strip().lower()
+            if cleaned_l:
+                matched = cleaned_map.get((cleaned_l, artist_l))
+        if matched is None:
+            continue
+        uri, aid, dec, yr = matched
+        c["spotify_uri"] = uri
+        c["spotify_url"] = f"https://open.spotify.com/track/{uri.rsplit(':', 1)[-1]}"
+        if not c.get("artist_id") and aid:
+            c["artist_id"] = aid
+        if c.get("decade") is None and dec is not None:
+            c["decade"] = dec
+        if c.get("release_year") is None and yr is not None:
+            c["release_year"] = yr
+
+
 def _pick_from_forgotten(
     db: Session,
     user: User,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
@@ -1631,6 +1827,8 @@ def _pick_from_forgotten(
             }
         )
 
+    _fill_missing_local_spotify_uris(db, user.id, candidates)
+
     _enrich_track_metadata_and_genres(
         db,
         user.id,
@@ -1645,6 +1843,15 @@ def _pick_from_forgotten(
     candidates = _apply_single_mode(candidates, mode)
     if return_pool:
         return candidates
+    if access_token:
+        playable_count = sum(1 for item in candidates if item.get("spotify_uri"))
+        if playable_count < 25:
+            missing_ordered = _order_single_candidates(
+                [item for item in candidates if not item.get("spotify_uri")],
+                queue_order,
+                user_id=user.id,
+            )
+            _resolve_missing_track_uris(access_token, missing_ordered, max_searches=15)
     spotify_candidates = [item for item in candidates if item.get("spotify_uri")]
     if spotify_candidates:
         ordered = _order_single_candidates(spotify_candidates, queue_order, user_id=user.id)
@@ -1658,6 +1865,7 @@ def _pick_from_forgotten(
 def _pick_from_on_this_day(
     db: Session,
     user: User,
+    access_token: str | None = None,
     mode: str = "any",
     queue_order: str = "random",
     target_decades: set[int] | None = None,
@@ -1666,54 +1874,115 @@ def _pick_from_on_this_day(
     return_pool: bool = False,
 ) -> dict[str, Any] | list[dict[str, Any]]:
     fetch_limit = 1000 if (target_decades or target_genres or target_years or mode != "any") else 300
-    rows = get_on_this_day_tracks(db, user.id, limit=fetch_limit)
-    if not rows:
+    play_stats = _load_track_play_stats(db, user.id)
+
+    def _build_candidates(rows: list[dict[str, Any]], *, is_exact_week: bool) -> list[dict[str, Any]]:
+        built: list[dict[str, Any]] = []
+        for row in rows:
+            norm_uri = normalize_spotify_uri(row.get("track_id") or "")
+            track_id_part = norm_uri.rsplit(":", 1)[-1] if norm_uri else ""
+            stats = play_stats.get(((row["track_name"] or "").lower(), (row["artist_name"] or "").lower()), {})
+            built.append(
+                {
+                    "kind": "track",
+                    "title": row["track_name"],
+                    "album": row.get("album_name") or row["track_name"],
+                    "artist": row["artist_name"],
+                    "artwork_url": row.get("artwork_url"),
+                    "decade": None,
+                    "release_year": None,
+                    "artist_id": None,
+                    "play_count": stats.get("play_count", row.get("play_count", 0)),
+                    "recent_play_count": stats.get("recent_play_count", 0),
+                    "last_played_at": stats.get("last_played_at") or row.get("last_played_at"),
+                    "spotify_uri": norm_uri,
+                    "spotify_url": f"https://open.spotify.com/track/{track_id_part}" if track_id_part else None,
+                    "_is_exact_week": is_exact_week,
+                }
+            )
+        _fill_missing_local_spotify_uris(db, user.id, built)
+        _enrich_track_metadata_and_genres(
+            db,
+            user.id,
+            built,
+            need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
+            need_genres=bool(target_genres),
+        )
+        return built
+
+    def _filter_candidates(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        filtered = _filter_by_decades(items, target_decades, empty_noun="Time Capsule tracks")
+        filtered = _filter_by_years(filtered, target_years, empty_noun="Time Capsule tracks")
+        filtered = _filter_by_genres(filtered, target_genres, empty_noun="Time Capsule tracks")
+        return _apply_single_mode(filtered, mode)
+
+    exact_rows = get_on_this_day_tracks(db, user.id, limit=fetch_limit, window_days=7)
+    exact_filtered: list[dict[str, Any]] = []
+    filter_error: SpotifyPlaybackError | None = None
+    if exact_rows:
+        exact_built = _build_candidates(exact_rows, is_exact_week=True)
+        try:
+            exact_filtered = _filter_candidates(exact_built)
+        except SpotifyPlaybackError as exc:
+            if exc.status_code != 404:
+                raise
+            filter_error = exc
+
+    candidates: list[dict[str, Any]] = list(exact_filtered)
+    if len(candidates) < 15:
+        wide_rows = get_on_this_day_tracks(db, user.id, limit=fetch_limit, window_days=30)
+        seen_keys = {((r.get("track_name") or "").lower(), (r.get("artist_name") or "").lower()) for r in exact_rows}
+        extra_rows = [
+            r
+            for r in wide_rows
+            if ((r.get("track_name") or "").lower(), (r.get("artist_name") or "").lower()) not in seen_keys
+        ]
+        if extra_rows:
+            extra_built = _build_candidates(extra_rows, is_exact_week=False)
+            try:
+                extra_filtered = _filter_candidates(extra_built)
+                candidates.extend(extra_filtered)
+            except SpotifyPlaybackError as exc:
+                if exc.status_code != 404:
+                    raise
+                if filter_error is None:
+                    filter_error = exc
+
+    if not candidates:
+        if filter_error is not None:
+            raise filter_error
         raise SpotifyPlaybackError(404, "No Time Capsule tracks found for this week in previous years.")
 
-    play_stats = _load_track_play_stats(db, user.id)
-    candidates: list[dict[str, Any]] = []
-    for row in rows:
-        norm_uri = normalize_spotify_uri(row.get("track_id") or "")
-        track_id_part = norm_uri.rsplit(":", 1)[-1] if norm_uri else ""
-        stats = play_stats.get(((row["track_name"] or "").lower(), (row["artist_name"] or "").lower()), {})
-        candidates.append(
-            {
-                "kind": "track",
-                "title": row["track_name"],
-                "album": row.get("album_name") or row["track_name"],
-                "artist": row["artist_name"],
-                "artwork_url": row.get("artwork_url"),
-                "decade": None,
-                "release_year": None,
-                "artist_id": None,
-                "play_count": stats.get("play_count", row.get("play_count", 0)),
-                "recent_play_count": stats.get("recent_play_count", 0),
-                "last_played_at": stats.get("last_played_at") or row.get("last_played_at"),
-                "spotify_uri": norm_uri,
-                "spotify_url": f"https://open.spotify.com/track/{track_id_part}" if track_id_part else None,
-            }
-        )
-
-    _enrich_track_metadata_and_genres(
-        db,
-        user.id,
-        candidates,
-        need_metadata=bool(target_decades or target_years or target_genres or queue_order == "newest"),
-        need_genres=bool(target_genres),
-    )
-
-    candidates = _filter_by_decades(candidates, target_decades, empty_noun="Time Capsule tracks")
-    candidates = _filter_by_years(candidates, target_years, empty_noun="Time Capsule tracks")
-    candidates = _filter_by_genres(candidates, target_genres, empty_noun="Time Capsule tracks")
-    candidates = _apply_single_mode(candidates, mode)
     if return_pool:
         return candidates
+
+    if access_token:
+        playable_count = sum(1 for item in candidates if item.get("spotify_uri"))
+        if playable_count < 25:
+            exact_missing = _order_single_candidates(
+                [item for item in candidates if not item.get("spotify_uri") and item.get("_is_exact_week")],
+                queue_order,
+                user_id=user.id,
+            )
+            wide_missing = _order_single_candidates(
+                [item for item in candidates if not item.get("spotify_uri") and not item.get("_is_exact_week")],
+                queue_order,
+                user_id=user.id,
+            )
+            _resolve_missing_track_uris(access_token, exact_missing + wide_missing, max_searches=15)
+
     spotify_candidates = [item for item in candidates if item.get("spotify_uri")]
     if spotify_candidates:
-        ordered = _order_single_candidates(spotify_candidates, queue_order, user_id=user.id)
+        exact_playable = [item for item in spotify_candidates if item.get("_is_exact_week")]
+        wide_playable = [item for item in spotify_candidates if not item.get("_is_exact_week")]
+        ordered = _order_single_candidates(exact_playable, queue_order, user_id=user.id) + _order_single_candidates(
+            wide_playable, queue_order, user_id=user.id
+        )
         return _build_single_queue_result(
             ordered,
-            preserve_first=(queue_order in ("most_played", "least_played", "newest")),
+            preserve_first=(
+                queue_order in ("most_played", "least_played", "newest") or bool(exact_playable and wide_playable)
+            ),
         )
     return random.choice(candidates)
 
@@ -2473,6 +2742,7 @@ def preview_jukebox_selection(
             pool = _pick_from_forgotten(
                 db,
                 user,
+                access_token=None,
                 mode=mode,
                 queue_order=queue_order,
                 target_decades=target_decades,
@@ -2484,6 +2754,7 @@ def preview_jukebox_selection(
             pool = _pick_from_on_this_day(
                 db,
                 user,
+                access_token=None,
                 mode=mode,
                 queue_order=queue_order,
                 target_decades=target_decades,
@@ -2668,6 +2939,7 @@ def roll_and_play(
         chosen = _pick_from_forgotten(
             db,
             user,
+            access_token=access_token,
             mode=mode,
             queue_order=queue_order,
             target_decades=target_decades,
@@ -2678,6 +2950,7 @@ def roll_and_play(
         chosen = _pick_from_on_this_day(
             db,
             user,
+            access_token=access_token,
             mode=mode,
             queue_order=queue_order,
             target_decades=target_decades,

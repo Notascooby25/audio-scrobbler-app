@@ -1981,3 +1981,297 @@ def test_friends_recs_includes_accepted_and_applies_mode_to_padding(db_session, 
         assert "spotify:track:pad_played" not in uris
     finally:
         app.dependency_overrides.clear()
+
+
+def test_on_this_day_queues_imported_raw_metadata_local_matches_and_spotify_search(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add_all(
+            [
+                # 1. Live Spotify scrobble from 1 year ago
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:otd_live_1",
+                    track_name="Live Capsule Track",
+                    artist_name="Artist One",
+                    album_name="Album One",
+                    played_at=now - timedelta(days=365),
+                    source="spotify",
+                    play_id="otd_live_1",
+                ),
+                # 2. Unified-import Spotify row (UUID track_id, URI in raw_metadata.spotify_track_uri)
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="11111111-1111-5111-8111-111111111111",
+                    track_name="Extended Export Song",
+                    artist_name="Artist Two",
+                    album_name="Album Two",
+                    played_at=now - timedelta(days=730),
+                    source="spotify",
+                    play_id="otd_raw_1",
+                    raw_metadata={"spotify_track_uri": "spotify:track:otd_raw_1"},
+                ),
+                # 3. Unified-import row (UUID track_id, URI in raw_metadata.trackUri)
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="22222222-2222-5222-8222-222222222222",
+                    track_name="Legacy Export Song",
+                    artist_name="Artist Three",
+                    album_name="Album Three",
+                    played_at=now - timedelta(days=731),
+                    source="spotify",
+                    play_id="otd_raw_2",
+                    raw_metadata={"trackUri": "spotify:track:otd_raw_2"},
+                ),
+                # 4. Unlinked local- placeholder matched against LikedTrack
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:local-deadbeef1234",
+                    track_name="Local Liked Match",
+                    artist_name="Artist Four",
+                    album_name="Album Four",
+                    played_at=now - timedelta(days=366),
+                    source="spotify",
+                    play_id="otd_local_1",
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="otd_liked_1",
+                    track_name="Local Liked Match",
+                    artist_name="Artist Four",
+                    album_name="Album Four",
+                    added_at=now,
+                ),
+                # 5. Apple Music import matched against a later live Spotify scrobble
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="33333333-3333-5333-8333-333333333333",
+                    track_name="Apple Then Spotify",
+                    artist_name="Artist Five",
+                    album_name="Album Five",
+                    played_at=now - timedelta(days=364),
+                    source="apple",
+                    play_id="otd_apple_1",
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:otd_hist_1",
+                    track_name="Apple Then Spotify",
+                    artist_name="Artist Five",
+                    album_name="Album Five",
+                    played_at=now - timedelta(days=20),
+                    source="spotify",
+                    play_id="recent_spotify_match",
+                ),
+                # 6. Apple Music import resolved via Spotify Search fallback
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="44444444-4444-5444-8444-444444444444",
+                    track_name="Needs Spotify Search",
+                    artist_name="Artist Six",
+                    album_name="Album Six",
+                    played_at=now - timedelta(days=363),
+                    source="apple",
+                    play_id="otd_apple_2",
+                ),
+            ]
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        mock_search_resp = MagicMock(
+            ok=True,
+            json=lambda: {
+                "tracks": {
+                    "items": [
+                        {
+                            "uri": "spotify:track:otd_searched_1",
+                            "external_urls": {"spotify": "https://open.spotify.com/track/otd_searched_1"},
+                        }
+                    ]
+                }
+            },
+        )
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "on_this_day"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        uris = put_bodies[-1]["uris"]
+        assert set(uris) == {
+            "spotify:track:otd_live_1",
+            "spotify:track:otd_raw_1",
+            "spotify:track:otd_raw_2",
+            "spotify:track:otd_liked_1",
+            "spotify:track:otd_hist_1",
+            "spotify:track:otd_searched_1",
+        }
+        assert "spotify:track:local-deadbeef1234" not in uris
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_on_this_day_widens_sparse_week_and_prioritises_exact_week(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add_all(
+            [
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:exact_week_1",
+                    track_name="Exact Week Song",
+                    artist_name="Exact Artist",
+                    played_at=now - timedelta(days=365),
+                    source="spotify",
+                    play_id="exact_1",
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:nearby_1",
+                    track_name="Nearby Week Song 1",
+                    artist_name="Nearby Artist 1",
+                    played_at=now - timedelta(days=385),
+                    source="spotify",
+                    play_id="nearby_1",
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:nearby_2",
+                    track_name="Nearby Week Song 2",
+                    artist_name="Nearby Artist 2",
+                    played_at=now - timedelta(days=345),
+                    source="spotify",
+                    play_id="nearby_2",
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:nearby_3",
+                    track_name="Nearby Week Song 3",
+                    artist_name="Nearby Artist 3",
+                    played_at=now - timedelta(days=750),
+                    source="spotify",
+                    play_id="nearby_3",
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:midyear_ignore",
+                    track_name="Mid Year Song",
+                    artist_name="Mid Artist",
+                    played_at=now - timedelta(days=180),
+                    source="spotify",
+                    play_id="mid_1",
+                ),
+            ]
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "on_this_day"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        uris = put_bodies[-1]["uris"]
+        assert uris[0] == "spotify:track:exact_week_1"
+        assert set(uris) == {
+            "spotify:track:exact_week_1",
+            "spotify:track:nearby_1",
+            "spotify:track:nearby_2",
+            "spotify:track:nearby_3",
+        }
+        assert "spotify:track:midyear_ignore" not in uris
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_forgotten_queues_imported_raw_metadata_and_local_matches(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        old_dt = datetime.now(timezone.utc) - timedelta(days=150)
+        for i in range(4):
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="55555555-5555-5555-8555-555555555555",
+                    track_name="Forgotten Raw Import",
+                    artist_name="Import Band",
+                    album_name="Old LP",
+                    played_at=old_dt - timedelta(minutes=i * 5),
+                    source="spotify",
+                    play_id=f"forg_raw_{i}",
+                    raw_metadata={"spotify_track_uri": "spotify:track:forg_raw_1"},
+                )
+            )
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="66666666-6666-5666-8666-666666666666",
+                    track_name="Forgotten Liked Match",
+                    artist_name="Liked Band",
+                    album_name="Liked LP",
+                    played_at=old_dt - timedelta(minutes=i * 5 + 30),
+                    source="apple",
+                    play_id=f"forg_liked_{i}",
+                )
+            )
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="forg_liked_1",
+                track_name="Forgotten Liked Match",
+                artist_name="Liked Band",
+                album_name="Liked LP",
+                added_at=datetime.now(timezone.utc),
+            )
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "forgotten"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        assert set(put_bodies[-1]["uris"]) == {
+            "spotify:track:forg_raw_1",
+            "spotify:track:forg_liked_1",
+        }
+    finally:
+        app.dependency_overrides.clear()
