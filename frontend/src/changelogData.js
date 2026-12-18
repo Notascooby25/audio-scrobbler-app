@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.68.5",
+    date: "2026-12-18",
+    changes: [
+      "Scrobbler Jukebox Android app: stopped app updates from re-adding older or previously deleted standard profiles into Standard Jukeboxes alongside matching custom mixes, and deduplicated stored profile IDs.",
+    ],
+  },
+  {
     version: "0.68.4",
     date: "2026-12-18",
     changes: [

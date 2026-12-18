@@ -445,7 +445,7 @@ data class CustomPreset(
         }
 
         fun mergePresets(existing: List<CustomPreset>, incoming: List<CustomPreset>): List<CustomPreset> {
-            val merged = existing.toMutableList()
+            val merged = deduplicateById(existing).toMutableList()
             incoming.forEach { item ->
                 val idx = merged.indexOfFirst { it.id == item.id }
                 if (idx >= 0) {
@@ -455,6 +455,62 @@ data class CustomPreset(
                 }
             }
             return merged
+        }
+
+        fun deduplicateById(presets: List<CustomPreset>): List<CustomPreset> {
+            val seen = mutableSetOf<String>()
+            return presets.filter { seen.add(it.id) }
+        }
+
+        fun signatureKey(preset: CustomPreset): String {
+            val sortedDecades = preset.decades.sorted().joinToString(",")
+            val sortedYears = if (preset.source == "rough_trade") preset.years.sorted().joinToString(",") else ""
+            val sortedGenres = preset.genres.map { it.trim().lowercase() }.sorted().joinToString(",")
+            val effectiveOrder = if (preset.mediaType == MEDIA_SINGLES && preset.source != "daily") {
+                preset.queueOrder
+            } else {
+                ORDER_RANDOM
+            }
+            val effectiveMode = if (preset.source == "daily") "any" else preset.mode
+            return listOf(
+                preset.mediaType,
+                preset.source,
+                effectiveMode,
+                effectiveOrder,
+                sortedDecades,
+                sortedYears,
+                sortedGenres,
+            ).joinToString("|")
+        }
+
+        fun reconcileStandardPresets(
+            saved: List<CustomPreset>,
+            customPresets: List<CustomPreset>,
+            initialized: Boolean,
+            knownDefaultIds: Set<String>?,
+            deletedIds: Set<String>,
+            defaults: List<CustomPreset> = defaultStandardPresets(),
+        ): Pair<List<CustomPreset>, Set<String>> {
+            val currentDefaultIds = defaults.map { it.id }.toSet()
+            if (!initialized) {
+                return deduplicateById(defaults) to currentDefaultIds
+            }
+            val dedupedSaved = deduplicateById(saved)
+            if (knownDefaultIds == null) {
+                return dedupedSaved to currentDefaultIds
+            }
+            val savedIds = dedupedSaved.map { it.id }.toSet()
+            val existingSignatures = (dedupedSaved + deduplicateById(customPresets))
+                .map { signatureKey(it) }
+                .toSet()
+            val missingNewDefaults = defaults.filter { item ->
+                item.id !in knownDefaultIds &&
+                    item.id !in savedIds &&
+                    item.id !in deletedIds &&
+                    signatureKey(item) !in existingSignatures
+            }
+            val updatedKnownIds = knownDefaultIds + currentDefaultIds
+            return (if (missingNewDefaults.isEmpty()) dedupedSaved else dedupedSaved + missingNewDefaults) to updatedKnownIds
         }
 
         fun exportBackupJson(customPresets: List<CustomPreset>, standardPresets: List<CustomPreset>): String {
