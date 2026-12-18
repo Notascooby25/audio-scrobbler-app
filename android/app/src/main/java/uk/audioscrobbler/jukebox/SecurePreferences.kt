@@ -42,6 +42,26 @@ class SecurePreferences(context: Context) {
         return CustomPreset.listFromJson(prefs.getString(KEY_CUSTOM_PRESETS, null))
     }
 
+    fun saveStandardPresets(presets: List<CustomPreset>) {
+        prefs.edit()
+            .putString(KEY_STANDARD_PRESETS, CustomPreset.listToJson(presets))
+            .putBoolean(KEY_STANDARD_PRESETS_INITIALIZED, true)
+            .apply()
+    }
+
+    fun loadStandardPresets(): List<CustomPreset> {
+        if (!prefs.getBoolean(KEY_STANDARD_PRESETS_INITIALIZED, false)) {
+            return CustomPreset.defaultStandardPresets()
+        }
+        return CustomPreset.listFromJson(prefs.getString(KEY_STANDARD_PRESETS, null))
+    }
+
+    fun resetStandardPresets(): List<CustomPreset> {
+        val defaults = CustomPreset.defaultStandardPresets()
+        saveStandardPresets(defaults)
+        return defaults
+    }
+
     fun getDismissedUpdateVersionCode(): Int {
         return prefs.getInt(KEY_DISMISSED_UPDATE_VERSION_CODE, 0)
     }
@@ -109,6 +129,8 @@ class SecurePreferences(context: Context) {
         private const val KEY_CF_CLIENT_ID = "cf_client_id"
         private const val KEY_CF_CLIENT_SECRET_ENC = "cf_client_secret_enc"
         private const val KEY_CUSTOM_PRESETS = "custom_jukebox_presets"
+        private const val KEY_STANDARD_PRESETS = "standard_jukebox_presets"
+        private const val KEY_STANDARD_PRESETS_INITIALIZED = "standard_jukebox_presets_initialized"
         private const val KEY_DISMISSED_UPDATE_VERSION_CODE = "dismissed_update_version_code"
     }
 }

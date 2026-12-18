@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -41,6 +40,7 @@ class MainActivity : AppCompatActivity() {
 
     private var setupExpanded = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
+    private var standardPresets: MutableList<CustomPreset> = mutableListOf()
     private var pendingUpdate: AppUpdateInfo? = null
     private var pendingInstallApkFile: File? = null
     private var downloadingApk = false
@@ -57,17 +57,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val spinOptions = listOf(
-        "Spin Library (Any)" to RollRequest(source = "library", mode = "any"),
-        "Library: Unplayed" to RollRequest(source = "library", mode = "unplayed"),
-        "Library: Least Played" to RollRequest(source = "library", mode = "least"),
-        "1001 Albums (Any)" to RollRequest(source = "1001", mode = "any"),
-        "1001 Albums (Unplayed)" to RollRequest(source = "1001", mode = "unplayed"),
-        "Rough Trade Top 100" to RollRequest(source = "rough_trade", mode = "any"),
-        "Random Liked Song" to RollRequest(source = "song", mode = "any"),
-        "Forgotten Favourite" to RollRequest(source = "forgotten", mode = "any"),
-        "Today's Daily Pick" to RollRequest(source = "daily", mode = "any"),
-    )
+    private val exportProfilesLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            handleExportUri(uri)
+        }
+    }
+
+    private val importProfilesLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            handleImportUri(uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -82,21 +86,19 @@ class MainActivity : AppCompatActivity() {
         prefs = SecurePreferences(applicationContext)
         loadSavedSettings()
         customPresets = prefs.loadCustomPresets().toMutableList()
+        standardPresets = prefs.loadStandardPresets().toMutableList()
 
         val initialConfig = prefs.loadConfig()
         setSetupExpanded(!initialConfig.isConfigured())
         updateConnectionSummary(initialConfig)
         renderCustomPresets()
+        renderStandardPresets()
 
         binding.txtAppVersion.text = getString(
             R.string.footer_app_version,
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE,
         )
-
-        val labels = spinOptions.map { it.first }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        binding.spinnerSpinSource.adapter = adapter
 
         binding.btnToggleSetup.setOnClickListener {
             setSetupExpanded(!setupExpanded)
@@ -133,13 +135,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnNewPreset.setOnClickListener {
-            openCustomizerDialog(existing = null)
+            openCustomizerDialog(existing = null, isStandard = false)
         }
 
-        binding.btnTestSpin.setOnClickListener {
-            val config = requireConfiguredOrOpenSetup() ?: return@setOnClickListener
-            val index = binding.spinnerSpinSource.selectedItemPosition.coerceIn(0, spinOptions.lastIndex)
-            runSpin(config, spinOptions[index].second, spinOptions[index].first)
+        binding.btnResetStandard.setOnClickListener {
+            confirmResetStandardPresets()
+        }
+
+        binding.btnExportProfiles.setOnClickListener {
+            exportProfilesLauncher.launch("scrobbler-jukebox-profiles.json")
+        }
+
+        binding.btnImportProfiles.setOnClickListener {
+            importProfilesLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
         }
 
         runUpdateCheck(manual = false)
@@ -243,11 +251,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderCustomPresets() {
-        val container = binding.containerCustomPresets
-        container.removeAllViews()
-        binding.txtCustomEmpty.visibility = if (customPresets.isEmpty()) View.VISIBLE else View.GONE
+        renderPresetList(
+            container = binding.containerCustomPresets,
+            emptyView = binding.txtCustomEmpty,
+            presets = customPresets,
+            isStandard = false,
+        )
+    }
 
-        customPresets.forEach { preset ->
+    private fun renderStandardPresets() {
+        renderPresetList(
+            container = binding.containerStandardPresets,
+            emptyView = binding.txtStandardEmpty,
+            presets = standardPresets,
+            isStandard = true,
+        )
+    }
+
+    private fun renderPresetList(
+        container: android.widget.LinearLayout,
+        emptyView: TextView,
+        presets: List<CustomPreset>,
+        isStandard: Boolean,
+    ) {
+        container.removeAllViews()
+        emptyView.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
+
+        presets.forEach { preset ->
             val card = layoutInflater.inflate(R.layout.item_custom_preset, container, false)
             card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
             card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
@@ -262,27 +292,110 @@ class MainActivity : AppCompatActivity() {
             card.setOnClickListener { triggerPlay() }
             card.findViewById<MaterialButton>(R.id.btnPresetPlay).setOnClickListener { triggerPlay() }
             card.findViewById<MaterialButton>(R.id.btnPresetEdit).setOnClickListener {
-                openCustomizerDialog(existing = preset)
+                openCustomizerDialog(existing = preset, isStandard = isStandard)
             }
             card.findViewById<MaterialButton>(R.id.btnPresetDelete).setOnClickListener {
-                confirmDeletePreset(preset)
+                confirmDeletePreset(preset, isStandard = isStandard)
             }
             container.addView(card)
         }
     }
 
-    private fun confirmDeletePreset(preset: CustomPreset) {
+    private fun confirmDeletePreset(preset: CustomPreset, isStandard: Boolean) {
+        val kindLabel = if (isStandard) "standard jukebox" else "custom jukebox"
+        val extraHint = if (isStandard) " You can restore it anytime with Reset defaults." else ""
         MaterialAlertDialogBuilder(this)
             .setTitle("Delete \"${preset.title}\"?")
-            .setMessage("This removes the custom jukebox from your phone and Android Auto.")
+            .setMessage("This removes the $kindLabel from your phone and Android Auto.$extraHint")
             .setPositiveButton("Delete") { _, _ ->
-                customPresets.removeAll { it.id == preset.id }
-                prefs.saveCustomPresets(customPresets)
-                renderCustomPresets()
+                if (isStandard) {
+                    standardPresets.removeAll { it.id == preset.id }
+                    prefs.saveStandardPresets(standardPresets)
+                    renderStandardPresets()
+                } else {
+                    customPresets.removeAll { it.id == preset.id }
+                    prefs.saveCustomPresets(customPresets)
+                    renderCustomPresets()
+                }
                 showStatus("Deleted \"${preset.title}\".")
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun confirmResetStandardPresets() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Reset standard jukeboxes?")
+            .setMessage("This restores the default standard jukeboxes on your phone and Android Auto.")
+            .setPositiveButton("Reset") { _, _ ->
+                standardPresets = prefs.resetStandardPresets().toMutableList()
+                renderStandardPresets()
+                showStatus("Restored default standard jukeboxes.")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun handleExportUri(uri: Uri) {
+        try {
+            val json = CustomPreset.exportBackupJson(customPresets, standardPresets)
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            } ?: throw IllegalStateException("Could not open file for writing.")
+            showStatus("Exported ${customPresets.size} custom and ${standardPresets.size} standard profile(s).")
+        } catch (exc: Exception) {
+            showStatus(exc.message ?: "Failed to export profiles.")
+        }
+    }
+
+    private fun handleImportUri(uri: Uri) {
+        try {
+            val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: throw IllegalStateException("Could not read selected file.")
+            val backup = CustomPreset.parseBackupJson(raw)
+            val totalCount = backup.customPresets.size + backup.standardPresets.size
+            if (totalCount == 0) {
+                showStatus("The selected backup file had no valid profiles.")
+                return
+            }
+
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Import profiles?")
+                .setMessage(
+                    "Found ${backup.customPresets.size} custom and ${backup.standardPresets.size} standard profile(s). " +
+                        "Merge with your current profiles or replace them?"
+                )
+                .setPositiveButton("Merge") { _, _ ->
+                    if (backup.hasCustomSection) {
+                        customPresets = CustomPreset.mergePresets(customPresets, backup.customPresets).toMutableList()
+                        prefs.saveCustomPresets(customPresets)
+                        renderCustomPresets()
+                    }
+                    if (backup.hasStandardSection) {
+                        standardPresets = CustomPreset.mergePresets(standardPresets, backup.standardPresets).toMutableList()
+                        prefs.saveStandardPresets(standardPresets)
+                        renderStandardPresets()
+                    }
+                    showStatus("Merged ${backup.customPresets.size} custom and ${backup.standardPresets.size} standard profile(s).")
+                }
+                .setNeutralButton("Replace") { _, _ ->
+                    if (backup.hasCustomSection) {
+                        customPresets = backup.customPresets.toMutableList()
+                        prefs.saveCustomPresets(customPresets)
+                        renderCustomPresets()
+                    }
+                    if (backup.hasStandardSection) {
+                        standardPresets = backup.standardPresets.toMutableList()
+                        prefs.saveStandardPresets(standardPresets)
+                        renderStandardPresets()
+                    }
+                    showStatus("Restored ${backup.customPresets.size} custom and ${backup.standardPresets.size} standard profile(s).")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } catch (exc: Exception) {
+            showStatus(exc.message ?: "Failed to import profiles.")
+        }
     }
 
     private fun createFilterChip(group: ChipGroup, label: String, tagValue: Any, checked: Boolean): Chip {
@@ -295,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         return chip
     }
 
-    private fun openCustomizerDialog(existing: CustomPreset?) {
+    private fun openCustomizerDialog(existing: CustomPreset?, isStandard: Boolean = false) {
         val dialogBinding = DialogJukeboxCustomizerBinding.inflate(layoutInflater)
         dialogBinding.inputPresetTitle.setText(existing?.title.orEmpty())
 
@@ -307,6 +420,8 @@ class MainActivity : AppCompatActivity() {
             dialogBinding.chipGroupSource.removeAllViews()
             val options = if (mediaType == CustomPreset.MEDIA_SINGLES) {
                 CustomPreset.SINGLE_SOURCES
+            } else if (existing?.source == "daily" || isStandard) {
+                CustomPreset.ALBUM_SOURCES + ("daily" to "Today's Daily Pick")
             } else {
                 CustomPreset.ALBUM_SOURCES
             }
@@ -377,12 +492,19 @@ class MainActivity : AppCompatActivity() {
             dialogBinding.chipGroupGenres.addView(chip)
         }
 
+        val dialogTitleRes = when {
+            existing == null -> R.string.customizer_title_new
+            isStandard -> R.string.customizer_title_edit_standard
+            else -> R.string.customizer_title_edit
+        }
+
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) R.string.customizer_title_new else R.string.customizer_title_edit)
+            .setTitle(dialogTitleRes)
             .setView(dialogBinding.root)
             .setPositiveButton("Save") { _, _ ->
-                val chosenDecades = collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
-                val chosenGenres = collectCheckedTags<String>(dialogBinding.chipGroupGenres)
+                val isDaily = selectedSource == "daily"
+                val chosenDecades = if (isDaily) emptyList() else collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
+                val chosenGenres = if (isDaily) emptyList() else collectCheckedTags<String>(dialogBinding.chipGroupGenres)
                 val typedTitle = dialogBinding.inputPresetTitle.text?.toString().orEmpty().trim()
                 val finalTitle = typedTitle.ifEmpty {
                     CustomPreset.suggestedTitle(
@@ -397,25 +519,31 @@ class MainActivity : AppCompatActivity() {
                 val savedPreset = CustomPreset(
                     id = existing?.id ?: UUID.randomUUID().toString(),
                     title = finalTitle,
-                    mediaType = selectedMediaType,
+                    mediaType = if (isDaily) CustomPreset.MEDIA_ALBUMS else selectedMediaType,
                     source = selectedSource,
-                    mode = if (selectedMediaType == CustomPreset.MEDIA_ALBUMS) selectedMode else "any",
+                    mode = if (!isDaily && selectedMediaType == CustomPreset.MEDIA_ALBUMS) selectedMode else "any",
                     decades = chosenDecades,
                     genres = chosenGenres,
                 )
 
+                val targetList = if (isStandard) standardPresets else customPresets
                 if (existing == null) {
-                    customPresets.add(savedPreset)
+                    targetList.add(savedPreset)
                 } else {
-                    val idx = customPresets.indexOfFirst { it.id == existing.id }
+                    val idx = targetList.indexOfFirst { it.id == existing.id }
                     if (idx >= 0) {
-                        customPresets[idx] = savedPreset
+                        targetList[idx] = savedPreset
                     } else {
-                        customPresets.add(savedPreset)
+                        targetList.add(savedPreset)
                     }
                 }
-                prefs.saveCustomPresets(customPresets)
-                renderCustomPresets()
+                if (isStandard) {
+                    prefs.saveStandardPresets(standardPresets)
+                    renderStandardPresets()
+                } else {
+                    prefs.saveCustomPresets(customPresets)
+                    renderCustomPresets()
+                }
                 showStatus("Saved \"${savedPreset.title}\".")
             }
             .setNegativeButton("Cancel", null)
@@ -657,7 +785,9 @@ class MainActivity : AppCompatActivity() {
     private fun setBusy(busy: Boolean) {
         binding.btnSave.isEnabled = !busy
         binding.btnTestConnection.isEnabled = !busy
-        binding.btnTestSpin.isEnabled = !busy
         binding.btnNewPreset.isEnabled = !busy
+        binding.btnResetStandard.isEnabled = !busy
+        binding.btnExportProfiles.isEnabled = !busy
+        binding.btnImportProfiles.isEnabled = !busy
     }
 }

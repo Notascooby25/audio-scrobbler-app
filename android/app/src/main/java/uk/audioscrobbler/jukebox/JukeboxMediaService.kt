@@ -78,13 +78,14 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
     ) {
         val config = prefs.loadConfig()
         val customPresets = prefs.loadCustomPresets()
+        val standardPresets = prefs.loadStandardPresets()
         val needsRemoteRefresh =
             config.isConfigured() &&
                 (parentId == JukeboxMenuTree.TAB_SPIN_ID || parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID) &&
                 (cachedMenu == null || System.currentTimeMillis() - cachedAtMs > CACHE_TTL_MS)
 
         if (!needsRemoteRefresh) {
-            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets))
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets, standardPresets))
             return
         }
 
@@ -101,7 +102,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                 cachedMenu = freshMenu
                 cachedAtMs = System.currentTimeMillis()
             }
-            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets))
+            result.sendResult(buildMediaItems(parentId, config.isConfigured(), cachedMenu, customPresets, standardPresets))
         }
     }
 
@@ -110,8 +111,9 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         isConfigured: Boolean,
         carMenu: CarMenuResult?,
         customPresets: List<CustomPreset>,
+        standardPresets: List<CustomPreset>,
     ): MutableList<MediaBrowserCompat.MediaItem> {
-        return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu, customPresets)
+        return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu, customPresets, standardPresets)
             .map { entry -> toMediaItem(entry) }
             .toMutableList()
     }
@@ -249,8 +251,16 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                 )
                 return
             }
+            if (id == JukeboxMenuTree.STANDARD_EMPTY_ID) {
+                setErrorState(
+                    PlaybackStateCompat.ERROR_CODE_APP_ERROR,
+                    "Open Scrobbler Jukebox on your phone to restore standard profiles."
+                )
+                return
+            }
             val customPresets = prefs.loadCustomPresets()
-            val request = JukeboxMenuTree.resolveMediaId(id, cachedMenu, customPresets)
+            val standardPresets = prefs.loadStandardPresets()
+            val request = JukeboxMenuTree.resolveMediaId(id, cachedMenu, customPresets, standardPresets)
             if (request == null) {
                 setErrorState(PlaybackStateCompat.ERROR_CODE_APP_ERROR, "Selected item is no longer available.")
                 return
