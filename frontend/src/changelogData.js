@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.67.0",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: when spinning Singles (custom jukebox mixes or standard single-track spins), Spotify playback now queues up to 75 shuffled songs matching your selected source, decades, and genres instead of stopping after a single track.",
+      "Scrobbler Jukebox Android app: updated \"Spin Library (Any)\" to play a shuffled list of random songs from your library instead of one album, made Standard Jukeboxes editable and deletable (with a Reset defaults option) on both your phone and Android Auto, and added JSON profile Export & Import (Merge or Replace) so you can back up and restore all custom and standard profiles.",
+    ],
+  },
+  {
     version: "0.66.3",
     date: "2026-12-17",
     changes: [

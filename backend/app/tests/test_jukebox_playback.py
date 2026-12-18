@@ -848,7 +848,9 @@ def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, activ
                     track_name=f"90s Rock Track {i}",
                     artist_name="Pearl Jam",
                     album_name="Ten",
-                    raw_metadata={"track": {"artists": [{"id": "artist-90s-rock"}], "album": {"release_date": "1991-08-27"}}},
+                    raw_metadata={
+                        "track": {"artists": [{"id": "artist-90s-rock"}], "album": {"release_date": "1991-08-27"}}
+                    },
                     added_at=datetime.now(timezone.utc),
                 )
             )
@@ -859,7 +861,9 @@ def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, activ
                 track_name="Wannabe",
                 artist_name="Spice Girls",
                 album_name="Spice",
-                raw_metadata={"track": {"artists": [{"id": "artist-90s-pop"}], "album": {"release_date": "1996-11-04"}}},
+                raw_metadata={
+                    "track": {"artists": [{"id": "artist-90s-pop"}], "album": {"release_date": "1996-11-04"}}
+                },
                 added_at=datetime.now(timezone.utc),
             )
         )
@@ -963,4 +967,3 @@ def test_roll_and_play_forgotten_queues_matching_tracks(db_session, active_user)
         }
     finally:
         app.dependency_overrides.clear()
-
