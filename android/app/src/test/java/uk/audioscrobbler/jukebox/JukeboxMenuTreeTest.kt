@@ -137,4 +137,54 @@ class JukeboxMenuTreeTest {
             JukeboxMenuTree.resolveVoiceQuery("2000s library")
         )
     }
+
+    @Test
+    fun decadesAreLatestToOldestAnd1001Excludes2010And2020() {
+        val root = JukeboxMenuTree.getChildren(JukeboxMenuTree.ROOT_ID, true, null)
+        assertEquals("Jukeboxes", root.first { it.mediaId == JukeboxMenuTree.TAB_CUSTOM_ID }.title)
+
+        val items1001 = JukeboxMenuTree.getChildren(JukeboxMenuTree.DECADES_1001_ID, true, null)
+        assertEquals(
+            listOf(
+                "spin_decade:1001:unplayed:2000",
+                "spin_decade:1001:unplayed:1990",
+                "spin_decade:1001:unplayed:1980",
+                "spin_decade:1001:unplayed:1970",
+                "spin_decade:1001:unplayed:1960",
+                "spin_decade:1001:unplayed:1950",
+            ),
+            items1001.map { it.mediaId }
+        )
+
+        val itemsLib = JukeboxMenuTree.getChildren(JukeboxMenuTree.DECADES_LIBRARY_ID, true, null)
+        assertEquals(
+            listOf(
+                "spin_decade:library:any:2020",
+                "spin_decade:library:any:2010",
+                "spin_decade:library:any:2000",
+                "spin_decade:library:any:1990",
+                "spin_decade:library:any:1980",
+                "spin_decade:library:any:1970",
+                "spin_decade:library:any:1960",
+            ),
+            itemsLib.map { it.mediaId }
+        )
+
+        assertEquals(listOf(2000, 1990, 1980, 1970, 1960, 1950), CustomPreset.decadesForSource("1001"))
+        assertEquals(listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950), CustomPreset.decadesForSource("library"))
+
+        val gigPreset = CustomPreset(id = "g1", title = "Gig Prep", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep")
+        val radioPreset = CustomPreset(id = "r1", title = "BBC 6", mediaType = CustomPreset.MEDIA_SINGLES, source = "bbc_6music")
+        val friendsPreset = CustomPreset(id = "f1", title = "Friends", mediaType = CustomPreset.MEDIA_SINGLES, source = "friends_recs")
+        val customEntries = JukeboxMenuTree.getChildren(
+            JukeboxMenuTree.TAB_CUSTOM_ID,
+            true,
+            null,
+            customPresets = listOf(gigPreset, radioPreset, friendsPreset),
+        )
+        assertEquals(
+            listOf(MenuIconKind.ITEM_GIG, MenuIconKind.ITEM_RADIO, MenuIconKind.ITEM_FRIENDS),
+            customEntries.map { it.icon }
+        )
+    }
 }

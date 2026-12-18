@@ -38,7 +38,7 @@ data class CustomPreset(
             parts.add(queueOrderLabel(queueOrder))
         }
         if (decades.isNotEmpty()) {
-            parts.add(decades.sorted().joinToString(", ") { "${it}s" })
+            parts.add(decades.sortedDescending().joinToString(", ") { "${it}s" })
         }
         if (genres.isNotEmpty()) {
             parts.add(genres.joinToString(", "))
@@ -65,7 +65,11 @@ data class CustomPreset(
         const val MEDIA_SINGLES = "singles"
         const val ORDER_RANDOM = "random"
 
-        val AVAILABLE_DECADES = listOf(1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020)
+        val AVAILABLE_DECADES = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950)
+        val AVAILABLE_DECADES_1001 = listOf(2000, 1990, 1980, 1970, 1960, 1950)
+
+        fun decadesForSource(source: String): List<Int> =
+            if (source == "1001") AVAILABLE_DECADES_1001 else AVAILABLE_DECADES
         val AVAILABLE_GENRES = listOf(
             "Rock",
             "Pop",
