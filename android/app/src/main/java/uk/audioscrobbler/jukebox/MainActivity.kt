@@ -607,6 +607,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        fun populateDecadeChips(source: String, preselected: Set<Int>) {
+            dialogBinding.chipGroupDecades.removeAllViews()
+            CustomPreset.decadesForSource(source).forEach { decade ->
+                val shortLabel = "${(decade % 100).toString().padStart(2, '0')}s"
+                val chip = createFilterChip(dialogBinding.chipGroupDecades, shortLabel, decade, decade in preselected)
+                dialogBinding.chipGroupDecades.addView(chip)
+            }
+        }
+
+        fun selectedDecadeSet(): Set<Int> {
+            val result = mutableSetOf<Int>()
+            for (i in 0 until dialogBinding.chipGroupDecades.childCount) {
+                val chip = dialogBinding.chipGroupDecades.getChildAt(i) as? com.google.android.material.chip.Chip
+                if (chip?.isChecked == true) {
+                    (chip.tag as? Int)?.let { result.add(it) }
+                }
+            }
+            return result
+        }
+
         fun populateSourceChips(mediaType: String, currentSource: String) {
             dialogBinding.chipGroupSource.removeAllViews()
             val options = if (mediaType == CustomPreset.MEDIA_SINGLES) {
@@ -622,7 +642,9 @@ class MainActivity : AppCompatActivity() {
                 val chip = createFilterChip(dialogBinding.chipGroupSource, label, key, key == effectiveSource)
                 chip.setOnCheckedChangeListener { button, isChecked ->
                     if (isChecked) {
-                        selectedSource = button.tag as String
+                        val nextSource = button.tag as String
+                        selectedSource = nextSource
+                        populateDecadeChips(nextSource, selectedDecadeSet())
                         updateSectionVisibility()
                     }
                 }
@@ -641,6 +663,7 @@ class MainActivity : AppCompatActivity() {
         populateSourceChips(selectedMediaType, selectedSource)
         populateModeChips(selectedMediaType, selectedMode)
         populateQueueOrderChips(selectedQueueOrder)
+        populateDecadeChips(selectedSource, existing?.decades.orEmpty().toSet())
         updateSectionVisibility()
 
         dialogBinding.chipGroupMediaType.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -653,16 +676,9 @@ class MainActivity : AppCompatActivity() {
                 selectedMediaType = nextType
                 populateSourceChips(nextType, selectedSource)
                 populateModeChips(nextType, selectedMode)
+                populateDecadeChips(selectedSource, selectedDecadeSet())
                 updateSectionVisibility()
             }
-        }
-
-        // Decades multi-select chips
-        val preselectedDecades = existing?.decades.orEmpty().toSet()
-        CustomPreset.AVAILABLE_DECADES.forEach { decade ->
-            val shortLabel = "${(decade % 100).toString().padStart(2, '0')}s"
-            val chip = createFilterChip(dialogBinding.chipGroupDecades, shortLabel, decade, decade in preselectedDecades)
-            dialogBinding.chipGroupDecades.addView(chip)
         }
 
         // Genres multi-select chips

@@ -21,8 +21,8 @@ export default function Albums1001ChecklistModal({
         set.add(Math.floor(year / 10) * 10);
       }
     });
-    const sorted = Array.from(set).sort((a, b) => a - b);
-    return sorted.length > 0 ? sorted : [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+    const sorted = Array.from(set).sort((a, b) => b - a);
+    return sorted.length > 0 ? sorted : [2000, 1990, 1980, 1970, 1960, 1950];
   }, [albums]);
 
   // Set default selected decade

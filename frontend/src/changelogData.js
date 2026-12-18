@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.68.2",
+    date: "2026-12-18",
+    changes: [
+      "1001 Albums & Decade Ordering: removed empty 2010s and 2020s options from 1001 Albums decade selections and sorted all decade lists from latest to oldest across the web app, API, and Android app.",
+      "Scrobbler Jukebox Android Auto: shortened the Jukeboxes tab label so it no longer truncates, replaced plain white list icons with distinct colour-coded badge icons per source, and added an Open Spotify button to the Now Playing screen.",
+    ],
+  },
+  {
     version: "0.68.1",
     date: "2026-12-18",
     changes: [

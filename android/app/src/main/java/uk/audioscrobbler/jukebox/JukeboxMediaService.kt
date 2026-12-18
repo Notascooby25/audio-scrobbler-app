@@ -1,6 +1,7 @@
 package uk.audioscrobbler.jukebox
 
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.support.v4.media.MediaBrowserCompat
@@ -125,6 +126,14 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             MenuIconKind.FORGOTTEN -> R.drawable.ic_forgotten
             MenuIconKind.DAILY -> R.drawable.ic_daily
             MenuIconKind.SONG -> R.drawable.ic_song
+            MenuIconKind.ITEM_DISC -> R.drawable.ic_item_disc
+            MenuIconKind.ITEM_DECADE -> R.drawable.ic_item_decade
+            MenuIconKind.ITEM_FORGOTTEN -> R.drawable.ic_item_forgotten
+            MenuIconKind.ITEM_DAILY -> R.drawable.ic_item_daily
+            MenuIconKind.ITEM_SONG -> R.drawable.ic_item_song
+            MenuIconKind.ITEM_GIG -> R.drawable.ic_item_gig
+            MenuIconKind.ITEM_RADIO -> R.drawable.ic_item_radio
+            MenuIconKind.ITEM_FRIENDS -> R.drawable.ic_item_friends
         }
         val iconUri = Uri.Builder()
             .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
@@ -146,6 +155,14 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
         }
         return MediaBrowserCompat.MediaItem(desc, flags)
+    }
+
+    private fun openSpotifyCustomAction(): PlaybackStateCompat.CustomAction {
+        return PlaybackStateCompat.CustomAction.Builder(
+            ACTION_OPEN_SPOTIFY,
+            "Open Spotify",
+            R.drawable.ic_open_spotify,
+        ).build()
     }
 
     private fun triggerRoll(rollRequest: RollRequest) {
@@ -195,6 +212,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                             PlaybackStateCompat.ACTION_PLAY or
                                 PlaybackStateCompat.ACTION_SKIP_TO_NEXT
                         )
+                        .addCustomAction(openSpotifyCustomAction())
                         .setState(PlaybackStateCompat.STATE_PAUSED, 0L, 1f)
                         .build()
                 )
@@ -274,10 +292,27 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             val customPresets = prefs.loadCustomPresets()
             triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets))
         }
+
+        override fun onCustomAction(action: String?, extras: Bundle?) {
+            if (action == ACTION_OPEN_SPOTIFY) {
+                try {
+                    val launchIntent = packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
+                        ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    if (launchIntent != null) {
+                        startActivity(launchIntent)
+                    }
+                } catch (_: Exception) {
+                    // Android Auto may restrict background activity launches while driving;
+                    // Spotify's bottom-bar mini-player remains one tap away.
+                }
+            }
+        }
     }
 
     companion object {
         private const val CACHE_TTL_MS = 2 * 60 * 1000L
+        private const val ACTION_OPEN_SPOTIFY = "uk.audioscrobbler.jukebox.ACTION_OPEN_SPOTIFY"
+        private const val SPOTIFY_PACKAGE = "com.spotify.music"
         private const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
         private const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
         private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"

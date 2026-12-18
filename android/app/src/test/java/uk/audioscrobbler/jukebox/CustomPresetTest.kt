@@ -24,7 +24,7 @@ class CustomPresetTest {
         assertEquals(listOf(1980, 1990), req.decades)
         assertEquals(listOf("Pop"), req.genres)
 
-        assertEquals("Albums · My Library · Unplayed · 1980s, 1990s · Pop", preset.summaryLabel())
+        assertEquals("Albums · My Library · Unplayed · 1990s, 1980s · Pop", preset.summaryLabel())
     }
 
     @Test

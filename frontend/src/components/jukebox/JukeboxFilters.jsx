@@ -27,9 +27,9 @@ export default function JukeboxFilters({
         set.add(Math.floor(year / 10) * 10);
       }
     });
-    // In 1001 mode, guarantee decades from 1950 to 2020 if none or few present
+    // In 1001 mode, guarantee decades from 2000 back to 1950 if none or few present
     if (sourceMode === "1001" && set.size === 0) {
-      [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].forEach((d) => set.add(d));
+      [2000, 1990, 1980, 1970, 1960, 1950].forEach((d) => set.add(d));
     }
     return Array.from(set).sort((a, b) => b - a);
   }, [albums, sourceMode]);

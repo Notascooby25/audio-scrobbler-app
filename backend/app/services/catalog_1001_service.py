@@ -121,7 +121,7 @@ def get_user_1001_catalog(db: Session, user_id: int) -> dict[str, Any]:
         db.commit()
 
     # Calculate decade stats
-    decades = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]
+    decades = [2000, 1990, 1980, 1970, 1960, 1950]
     decade_stats: dict[str, dict[str, Any]] = {}
     for dec in decades:
         dec_albums = [a for a in albums if a.get("decade") == dec]

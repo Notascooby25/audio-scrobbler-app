@@ -6,6 +6,14 @@ enum class MenuIconKind {
     FORGOTTEN,
     DAILY,
     SONG,
+    ITEM_DISC,
+    ITEM_DECADE,
+    ITEM_FORGOTTEN,
+    ITEM_DAILY,
+    ITEM_SONG,
+    ITEM_GIG,
+    ITEM_RADIO,
+    ITEM_FRIENDS,
 }
 
 data class MenuEntry(
@@ -28,8 +36,18 @@ object JukeboxMenuTree {
     const val CUSTOM_EMPTY_ID = "__CUSTOM_EMPTY__"
     const val STANDARD_EMPTY_ID = "__STANDARD_EMPTY__"
 
-    private val DECADES_1001 = listOf(1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020)
-    private val DECADES_LIBRARY = listOf(1960, 1970, 1980, 1990, 2000, 2010, 2020)
+    val DECADES_1001 = CustomPreset.AVAILABLE_DECADES_1001
+    val DECADES_LIBRARY = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
+
+    private fun presetIconKind(preset: CustomPreset): MenuIconKind = when {
+        preset.source == "daily" -> MenuIconKind.ITEM_DAILY
+        preset.source == "forgotten" -> MenuIconKind.ITEM_FORGOTTEN
+        preset.source == "gig_prep" -> MenuIconKind.ITEM_GIG
+        preset.source == "bbc_6music" -> MenuIconKind.ITEM_RADIO
+        preset.source == "friends_recs" -> MenuIconKind.ITEM_FRIENDS
+        preset.mediaType == CustomPreset.MEDIA_SINGLES -> MenuIconKind.ITEM_SONG
+        else -> MenuIconKind.ITEM_DISC
+    }
 
     fun getChildren(
         parentId: String,
@@ -45,7 +63,7 @@ object JukeboxMenuTree {
                     title = "Open Scrobbler Jukebox on phone",
                     subtitle = "Tap Setup on your phone to unlock Android Auto spins",
                     browsable = false,
-                    icon = MenuIconKind.DISC,
+                    icon = MenuIconKind.ITEM_DISC,
                 )
             )
         }
@@ -56,7 +74,7 @@ object JukeboxMenuTree {
                 listOf(
                     MenuEntry(
                         mediaId = TAB_CUSTOM_ID,
-                        title = "My Jukeboxes",
+                        title = "Jukeboxes",
                         subtitle = if (visibleCustom.isNotEmpty()) {
                             "${visibleCustom.size} custom mix${if (visibleCustom.size == 1) "" else "es"}"
                         } else {
@@ -70,7 +88,7 @@ object JukeboxMenuTree {
                         title = "Spin",
                         subtitle = "Library, 1001, Rough Trade & mixes",
                         browsable = true,
-                        icon = MenuIconKind.DISC,
+                        icon = MenuIconKind.DAILY,
                     ),
                     MenuEntry(
                         mediaId = TAB_DECADES_ID,
@@ -98,7 +116,7 @@ object JukeboxMenuTree {
                             title = if (customPresets.isEmpty()) "No custom jukeboxes yet" else "All custom jukeboxes are hidden",
                             subtitle = "Open Scrobbler Jukebox on your phone to create or unhide",
                             browsable = false,
-                            icon = MenuIconKind.DISC,
+                            icon = MenuIconKind.ITEM_DISC,
                         )
                     )
                 } else {
@@ -108,11 +126,7 @@ object JukeboxMenuTree {
                             title = preset.title,
                             subtitle = preset.summaryLabel(),
                             browsable = false,
-                            icon = if (preset.mediaType == CustomPreset.MEDIA_SINGLES) {
-                                MenuIconKind.SONG
-                            } else {
-                                MenuIconKind.DISC
-                            },
+                            icon = presetIconKind(preset),
                         )
                     }
                 }
@@ -127,7 +141,7 @@ object JukeboxMenuTree {
                             title = if (standardPresets.isEmpty()) "No standard jukeboxes" else "All standard jukeboxes are hidden",
                             subtitle = "Open Scrobbler Jukebox on your phone to unhide or restore defaults",
                             browsable = false,
-                            icon = MenuIconKind.DISC,
+                            icon = MenuIconKind.ITEM_DISC,
                         )
                     )
                 } else {
@@ -139,18 +153,12 @@ object JukeboxMenuTree {
                         } else {
                             preset.summaryLabel()
                         }
-                        val icon = when {
-                            preset.source == "daily" -> MenuIconKind.DAILY
-                            preset.source == "forgotten" -> MenuIconKind.FORGOTTEN
-                            preset.mediaType == CustomPreset.MEDIA_SINGLES -> MenuIconKind.SONG
-                            else -> MenuIconKind.DISC
-                        }
                         MenuEntry(
                             mediaId = "std:${preset.id}",
                             title = preset.title,
                             subtitle = subtitle,
                             browsable = false,
-                            icon = icon,
+                            icon = presetIconKind(preset),
                         )
                     }
                 }
@@ -160,16 +168,16 @@ object JukeboxMenuTree {
                 MenuEntry(
                     mediaId = DECADES_1001_ID,
                     title = "1001 Albums by Decade",
-                    subtitle = "Unplayed picks from 1950s to 2020s",
+                    subtitle = "Unplayed picks from 2000s back to 1950s",
                     browsable = true,
-                    icon = MenuIconKind.DECADE,
+                    icon = MenuIconKind.ITEM_DECADE,
                 ),
                 MenuEntry(
                     mediaId = DECADES_LIBRARY_ID,
                     title = "Library by Decade",
-                    subtitle = "Saved albums from 1960s to 2020s",
+                    subtitle = "Saved albums from 2020s back to 1960s",
                     browsable = true,
-                    icon = MenuIconKind.DECADE,
+                    icon = MenuIconKind.ITEM_DECADE,
                 ),
             )
 
@@ -179,7 +187,7 @@ object JukeboxMenuTree {
                     title = "${dec}s (1001 Unplayed)",
                     subtitle = "Spin an unplayed ${dec}s album from 1001",
                     browsable = false,
-                    icon = MenuIconKind.DECADE,
+                    icon = MenuIconKind.ITEM_DECADE,
                 )
             }
 
@@ -189,7 +197,7 @@ object JukeboxMenuTree {
                     title = "${dec}s (Library)",
                     subtitle = "Spin a ${dec}s album from your library",
                     browsable = false,
-                    icon = MenuIconKind.DECADE,
+                    icon = MenuIconKind.ITEM_DECADE,
                 )
             }
 
@@ -200,7 +208,7 @@ object JukeboxMenuTree {
                         title = "Shuffle Forgotten Favourites",
                         subtitle = "Pick a random forgotten favourite",
                         browsable = false,
-                        icon = MenuIconKind.FORGOTTEN,
+                        icon = MenuIconKind.ITEM_FORGOTTEN,
                     )
                 )
                 val tracks = carMenu?.forgottenFavorites.orEmpty()
@@ -218,7 +226,7 @@ object JukeboxMenuTree {
                             title = track.trackName,
                             subtitle = subtitle,
                             browsable = false,
-                            icon = MenuIconKind.SONG,
+                            icon = MenuIconKind.ITEM_SONG,
                         )
                     )
                 }
