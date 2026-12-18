@@ -27,6 +27,7 @@ from .spotify_playlist_service import normalize_spotify_uri
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 SHORTCUT_TOKEN_PREFIX = "jbx_"
+SINGLE_QUEUE_LIMIT = 75
 
 
 class SpotifyPlaybackError(Exception):
@@ -178,10 +179,23 @@ def _find_fallback_device_id(access_token: str) -> str | None:
     return str(usable[0]["id"])
 
 
-def start_spotify_playback(access_token: str, spotify_uri: str, device_id: str | None = None) -> None:
+def start_spotify_playback(
+    access_token: str,
+    spotify_uri: str,
+    device_id: str | None = None,
+    queue_uris: list[str] | None = None,
+) -> None:
     params = {"device_id": device_id} if device_id else None
     if spotify_uri.startswith("spotify:track:"):
-        body: dict[str, Any] = {"uris": [spotify_uri]}
+        uris: list[str] = [spotify_uri]
+        seen: set[str] = {spotify_uri}
+        for extra_uri in queue_uris or ():
+            if extra_uri and extra_uri.startswith("spotify:track:") and extra_uri not in seen:
+                seen.add(extra_uri)
+                uris.append(extra_uri)
+                if len(uris) >= SINGLE_QUEUE_LIMIT:
+                    break
+        body: dict[str, Any] = {"uris": uris}
     else:
         body = {"context_uri": spotify_uri}
 
@@ -734,7 +748,19 @@ def _pick_from_song(
 
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="tracks")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="tracks")
-    return random.choice(candidates)
+    random.shuffle(candidates)
+    chosen = dict(candidates[0])
+    queue_uris: list[str] = []
+    seen_uris: set[str] = set()
+    for item in candidates:
+        uri = item.get("spotify_uri")
+        if uri and uri not in seen_uris:
+            seen_uris.add(uri)
+            queue_uris.append(uri)
+            if len(queue_uris) >= SINGLE_QUEUE_LIMIT:
+                break
+    chosen["queue_uris"] = queue_uris
+    return chosen
 
 
 def _hash_daily_seed(seed_str: str) -> int:
@@ -816,7 +842,7 @@ def _pick_from_forgotten(
     target_decades: set[int] | None = None,
     target_genres: list[str] | None = None,
 ) -> dict[str, Any]:
-    fetch_limit = 250 if (target_decades or target_genres) else 50
+    fetch_limit = 250 if (target_decades or target_genres) else 150
     rows = get_forgotten_favorites(db, user.id, limit=fetch_limit)
     if not rows:
         raise SpotifyPlaybackError(404, "No forgotten favourites found in your listening history yet.")
@@ -880,7 +906,21 @@ def _pick_from_forgotten(
     candidates = _filter_by_decades(candidates, target_decades, empty_noun="forgotten favourites")
     candidates = _filter_by_genres(candidates, target_genres, empty_noun="forgotten favourites")
     spotify_candidates = [item for item in candidates if item.get("spotify_uri")]
-    return random.choice(spotify_candidates or candidates)
+    if spotify_candidates:
+        random.shuffle(spotify_candidates)
+        chosen = dict(spotify_candidates[0])
+        queue_uris: list[str] = []
+        seen_uris: set[str] = set()
+        for item in spotify_candidates:
+            uri = item.get("spotify_uri")
+            if uri and uri not in seen_uris:
+                seen_uris.add(uri)
+                queue_uris.append(uri)
+                if len(queue_uris) >= SINGLE_QUEUE_LIMIT:
+                    break
+        chosen["queue_uris"] = queue_uris
+        return chosen
+    return random.choice(candidates)
 
 
 def get_car_menu(db: Session, user: User, forgotten_limit: int = 15) -> dict[str, Any]:
@@ -1065,7 +1105,12 @@ def roll_and_play(
         )
 
     try:
-        start_spotify_playback(access_token, resolved_uri, device_id=device_id)
+        start_spotify_playback(
+            access_token,
+            resolved_uri,
+            device_id=device_id,
+            queue_uris=chosen.get("queue_uris"),
+        )
     except SpotifyRateLimitedError as exc:
         raise SpotifyPlaybackError(429, str(exc)) from exc
     except SpotifyPlaybackError as exc:

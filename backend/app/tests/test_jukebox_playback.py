@@ -820,3 +820,147 @@ def test_roll_and_play_genre_and_decade_across_albums_and_singles(db_session, ac
             assert "Metal" in res_miss.json()["detail"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        db_session.add(
+            GenreCache(
+                artist_spotify_id="artist-90s-rock",
+                genres=["grunge", "rock"],
+                cached_at=datetime.now(timezone.utc),
+            )
+        )
+        db_session.add(
+            GenreCache(
+                artist_spotify_id="artist-90s-pop",
+                genres=["pop"],
+                cached_at=datetime.now(timezone.utc),
+            )
+        )
+        for i in range(90):
+            db_session.add(
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id=f"rock90_{i}",
+                    track_name=f"90s Rock Track {i}",
+                    artist_name="Pearl Jam",
+                    album_name="Ten",
+                    raw_metadata={"track": {"artists": [{"id": "artist-90s-rock"}], "album": {"release_date": "1991-08-27"}}},
+                    added_at=datetime.now(timezone.utc),
+                )
+            )
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="pop90_0",
+                track_name="Wannabe",
+                artist_name="Spice Girls",
+                album_name="Spice",
+                raw_metadata={"track": {"artists": [{"id": "artist-90s-pop"}], "album": {"release_date": "1996-11-04"}}},
+                added_at=datetime.now(timezone.utc),
+            )
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "song", "decades": [1990], "genres": ["Rock"]},
+                headers=jwt_headers,
+            )
+
+        assert res.status_code == 200
+        body = res.json()
+        assert body["kind"] == "track"
+        assert len(put_bodies) == 1
+        uris = put_bodies[0]["uris"]
+        assert len(uris) == 75
+        assert uris[0] == body["spotify_uri"]
+        assert all(u.startswith("spotify:track:rock90_") for u in uris)
+        assert "spotify:track:pop90_0" not in uris
+        assert len(set(uris)) == 75
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_roll_and_play_forgotten_queues_matching_tracks(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        db_session.add(
+            GenreCache(
+                artist_spotify_id="artist-90s-rock-f",
+                genres=["grunge", "alternative rock"],
+                cached_at=datetime.now(timezone.utc),
+            )
+        )
+        old_base = datetime.now(timezone.utc) - timedelta(days=120)
+        for t_idx in range(3):
+            for play_idx in range(3):
+                db_session.add(
+                    ListeningEvent(
+                        user_id=active_user.id,
+                        track_id=f"spotify:track:forg90_{t_idx}",
+                        track_name=f"Forgotten 90s Rock {t_idx}",
+                        artist_name="Nirvana",
+                        album_name="Nevermind",
+                        played_at=old_base - timedelta(days=play_idx, minutes=t_idx),
+                        source="spotify",
+                        play_id=f"forg90_{t_idx}_{play_idx}",
+                        raw_metadata={
+                            "track": {
+                                "artists": [{"id": "artist-90s-rock-f"}],
+                                "album": {"release_date": "1991-09-24"},
+                            }
+                        },
+                    )
+                )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "forgotten", "decades": [1990], "genres": ["Rock"]},
+                headers=jwt_headers,
+            )
+
+        assert res.status_code == 200
+        body = res.json()
+        assert len(put_bodies) == 1
+        uris = put_bodies[0]["uris"]
+        assert uris[0] == body["spotify_uri"]
+        assert set(uris) == {
+            "spotify:track:forg90_0",
+            "spotify:track:forg90_1",
+            "spotify:track:forg90_2",
+        }
+    finally:
+        app.dependency_overrides.clear()
+
