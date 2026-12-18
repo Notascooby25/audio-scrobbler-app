@@ -1568,3 +1568,416 @@ def test_gig_prep_searches_up_to_12_artists_and_tops_up_when_under_limit(db_sess
         assert len(set(uris)) == 125
     finally:
         app.dependency_overrides.clear()
+
+
+def test_1001_and_rough_trade_use_scrobble_play_counts_and_years(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        # Heavy plays on a late-index 1001 album ("OK Computer" is near the end of 1001_albums.json)
+        for i in range(15):
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id=f"okc_{i}",
+                    track_name=f"OKC Track {i}",
+                    artist_name="Radiohead",
+                    album_name="OK Computer",
+                    played_at=now - timedelta(days=i + 1),
+                    source="spotify",
+                    play_id=f"okc_play_{i}",
+                )
+            )
+        # Heavy plays on a 2024 Rough Trade album
+        for i in range(10):
+            db_session.add(
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id=f"rt_play_{i}",
+                    track_name=f"RT Track {i}",
+                    artist_name="Fontaines D.C.",
+                    album_name="Romance",
+                    played_at=now - timedelta(days=i + 1),
+                    source="spotify",
+                    play_id=f"rt_play_{i}",
+                )
+            )
+        db_session.commit()
+
+        mock_search_resp = MagicMock(
+            ok=True,
+            json=lambda: {
+                "albums": {
+                    "items": [
+                        {
+                            "uri": "spotify:album:cat_ok",
+                            "external_urls": {"spotify": "https://open.spotify.com/album/cat_ok"},
+                        }
+                    ]
+                }
+            },
+        )
+        mock_put_ok = MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_search_resp),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            # 1001 most played should find OK Computer (not default id=1)
+            res_1001_most = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "1001", "mode": "most", "decades": [1990]},
+                headers=jwt_headers,
+            )
+            assert res_1001_most.status_code == 200
+            assert res_1001_most.json()["title"] == "OK Computer"
+
+            # Rough Trade filtered by year=2024 + mode=most
+            res_rt_year = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "rough_trade", "mode": "most", "years": [2024]},
+                headers=jwt_headers,
+            )
+            assert res_rt_year.status_code == 200
+            assert res_rt_year.json()["artist"] == "Fontaines D.C."
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_library_and_daily_exclude_blocked_items(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add_all(
+            [
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="blocked_alb_id",
+                    album_name="Blocked LP",
+                    artist_name="Blocked Artist",
+                    added_at=now,
+                ),
+                BlockedItem(user_id=active_user.id, entity_type="artist", name="blocked artist"),
+            ]
+        )
+        db_session.commit()
+
+        with patch(
+            "backend.app.services.jukebox_playback_service._refresh_access_token",
+            return_value="fake-access-token",
+        ):
+            res_lib = client.post("/jukebox/roll-and-play", json={"source": "library"}, headers=jwt_headers)
+            assert res_lib.status_code == 404
+
+            res_daily = client.post("/jukebox/roll-and-play", json={"source": "daily"}, headers=jwt_headers)
+            assert res_daily.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_history_hidden_gems_not_truncated_beyond_2000_tracks(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        bulk: list[ListeningEvent] = []
+        # 2005 distinct tracks each with 5 plays
+        for idx in range(2005):
+            for p in range(5):
+                bulk.append(
+                    ListeningEvent(
+                        user_id=active_user.id,
+                        track_id=f"spotify:track:top_{idx}",
+                        track_name=f"Top Track {idx}",
+                        artist_name=f"Artist {idx % 50}",
+                        album_name="Big Album",
+                        played_at=now - timedelta(minutes=idx * 5 + p),
+                        source="spotify",
+                        play_id=f"top_{idx}_{p}",
+                    )
+                )
+        # 1 true One-Hit Wonder (1 play)
+        bulk.append(
+            ListeningEvent(
+                user_id=active_user.id,
+                track_id="spotify:track:rare_gem_2006",
+                track_name="Rare One Hit",
+                artist_name="Obscure Band",
+                album_name="Single",
+                played_at=now - timedelta(days=300),
+                source="spotify",
+                play_id="rare_gem_play",
+            )
+        )
+        db_session.bulk_save_objects(bulk)
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "history", "mode": "hidden_gems"},
+                headers=jwt_headers,
+            )
+        assert res.status_code == 200
+        assert put_bodies[-1]["uris"] == ["spotify:track:rare_gem_2006"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_single_queue_interleaves_artists_and_dedupes_remasters(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        # 10 songs by Artist A + 1 song each by Artists B, C, D + 1 remastered duplicate of Artist A's track 0
+        for i in range(10):
+            db_session.add(
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id=f"artA_{i}",
+                    track_name=f"Anthem {i}",
+                    artist_name="Artist A",
+                    album_name="Album A",
+                    added_at=now,
+                )
+            )
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="artA_0_remaster",
+                track_name="Anthem 0 (2011 Remaster)",
+                artist_name="Artist A",
+                album_name="Album A Deluxe",
+                added_at=now,
+            )
+        )
+        for art in ("Artist B", "Artist C", "Artist D"):
+            slug = art.replace(" ", "_").lower()
+            db_session.add(
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id=f"{slug}_1",
+                    track_name=f"{art} Song",
+                    artist_name=art,
+                    album_name="Album",
+                    added_at=now,
+                )
+            )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "song"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        uris = put_bodies[-1]["uris"]
+        # Remastered duplicate of Anthem 0 should be deduplicated
+        assert not ("spotify:track:artA_0" in uris and "spotify:track:artA_0_remaster" in uris)
+        # First 4 tracks should spread across multiple artists instead of all Artist A
+        first_four_artists = [u.rsplit("_", 1)[0] for u in uris[:4]]
+        assert len(set(first_four_artists)) >= 3
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_album_cooldown_avoids_immediate_repeat(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add_all(
+            [
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="fresh_alb",
+                    album_name="Fresh Album",
+                    artist_name="Artist Fresh",
+                    added_at=now,
+                    last_picked_at=None,
+                ),
+                SavedAlbum(
+                    user_id=active_user.id,
+                    spotify_album_id="recent_alb",
+                    album_name="Recently Picked",
+                    artist_name="Artist Recent",
+                    added_at=now,
+                    last_picked_at=now - timedelta(hours=2),
+                ),
+            ]
+        )
+        db_session.commit()
+
+        mock_put_ok = MagicMock(status_code=204)
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", return_value=mock_put_ok),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "library"}, headers=jwt_headers)
+        assert res.status_code == 200
+        assert res.json()["spotify_uri"] == "spotify:album:fresh_alb"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_jukebox_preview_endpoint_counts_and_zero_matches(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="prev_1",
+                track_name="Preview Song",
+                artist_name="Preview Artist",
+                album_name="Preview Album",
+                raw_metadata={"track": {"album": {"release_date": "1995-05-01"}}},
+                added_at=now,
+            )
+        )
+        db_session.commit()
+
+        res_ok = client.post(
+            "/jukebox/preview",
+            json={"source": "song", "decades": [1990]},
+            headers=jwt_headers,
+        )
+        assert res_ok.status_code == 200
+        body_ok = res_ok.json()
+        assert body_ok["match_count"] == 1
+        assert body_ok["kind"] == "track"
+        assert body_ok["sample"][0]["title"] == "Preview Song"
+
+        res_zero = client.post(
+            "/jukebox/preview",
+            json={"source": "song", "decades": [1960]},
+            headers=jwt_headers,
+        )
+        assert res_zero.status_code == 200
+        assert res_zero.json()["match_count"] == 0
+        assert res_zero.json()["sample"] == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friends_recs_includes_accepted_and_applies_mode_to_padding(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        friend = User(
+            spotify_user_id="friend-sp-2",
+            username="friend2",
+            display_name="Friend Two",
+            refresh_token_cipher=encrypt_refresh_token("friend-tok-2"),
+            is_active=True,
+        )
+        db_session.add(friend)
+        db_session.flush()
+
+        db_session.add_all(
+            [
+                MusicRecommendation(
+                    sender_id=friend.id,
+                    receiver_id=active_user.id,
+                    item_type="track",
+                    title="Pending Seed",
+                    artist_name="Seed Band",
+                    spotify_uri="spotify:track:pending_seed_1",
+                    status="pending",
+                ),
+                MusicRecommendation(
+                    sender_id=friend.id,
+                    receiver_id=active_user.id,
+                    item_type="track",
+                    title="Accepted Seed",
+                    artist_name="Seed Band",
+                    spotify_uri="spotify:track:accepted_seed_2",
+                    status="accepted",
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="pad_unplayed",
+                    track_name="Fresh Pad Track",
+                    artist_name="Seed Band",
+                    added_at=now,
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="pad_played",
+                    track_name="Overplayed Pad Track",
+                    artist_name="Seed Band",
+                    added_at=now,
+                ),
+                ListeningEvent(
+                    user_id=active_user.id,
+                    track_id="spotify:track:pad_played",
+                    track_name="Overplayed Pad Track",
+                    artist_name="Seed Band",
+                    played_at=now - timedelta(days=1),
+                    source="spotify",
+                    play_id="overplayed_1",
+                ),
+            ]
+        )
+        db_session.commit()
+
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post(
+                "/jukebox/roll-and-play",
+                json={"source": "friends_recs", "mode": "unplayed"},
+                headers=jwt_headers,
+            )
+
+        assert res.status_code == 200
+        uris = put_bodies[-1]["uris"]
+        assert "spotify:track:pending_seed_1" in uris
+        assert "spotify:track:accepted_seed_2" in uris
+        assert "spotify:track:pad_unplayed" in uris
+        assert "spotify:track:pad_played" not in uris
+    finally:
+        app.dependency_overrides.clear()

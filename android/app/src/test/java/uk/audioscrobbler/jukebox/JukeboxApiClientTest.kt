@@ -163,4 +163,38 @@ class JukeboxApiClientTest {
         assertTrue(exc.message.contains("site root"))
         assertTrue(exc.message.contains("/jukebox/roll-and-play"))
     }
+
+    @Test
+    fun previewSelection_postsYearsAndParsesMatchCountAndSample() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "source": "rough_trade",
+                      "kind": "album",
+                      "match_count": 12,
+                      "sample": [
+                        {"title": "Romance", "artist": "Fontaines D.C.", "year": 2024}
+                      ]
+                    }
+                    """.trimIndent()
+                )
+        )
+
+        val preview = client.previewSelection(
+            testConfig(),
+            RollRequest(source = "rough_trade", mode = "any", years = listOf(2024)),
+        )
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("/jukebox/preview", recorded.path)
+        val body = org.json.JSONObject(recorded.body.readUtf8())
+        assertEquals(2024, body.getJSONArray("years").getInt(0))
+        assertEquals(12, preview.matchCount)
+        assertEquals("Romance", preview.sample.first().title)
+        assertEquals(2024, preview.sample.first().year)
+    }
 }

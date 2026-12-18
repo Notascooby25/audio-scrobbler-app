@@ -49,16 +49,34 @@ class SecurePreferences(context: Context) {
             .apply()
     }
 
+    fun markStandardPresetDeleted(presetId: String) {
+        val current = prefs.getStringSet(KEY_DELETED_STANDARD_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        current.add(presetId)
+        prefs.edit()
+            .putStringSet(KEY_DELETED_STANDARD_IDS, current)
+            .apply()
+    }
+
     fun loadStandardPresets(): List<CustomPreset> {
         if (!prefs.getBoolean(KEY_STANDARD_PRESETS_INITIALIZED, false)) {
             return CustomPreset.defaultStandardPresets()
         }
-        return CustomPreset.listFromJson(prefs.getString(KEY_STANDARD_PRESETS, null))
+        val saved = CustomPreset.listFromJson(prefs.getString(KEY_STANDARD_PRESETS, null))
+        val deletedIds = prefs.getStringSet(KEY_DELETED_STANDARD_IDS, emptySet()) ?: emptySet()
+        val savedIds = saved.map { it.id }.toSet()
+        val missingDefaults = CustomPreset.defaultStandardPresets().filter {
+            it.id !in savedIds && it.id !in deletedIds
+        }
+        return if (missingDefaults.isEmpty()) saved else saved + missingDefaults
     }
 
     fun resetStandardPresets(): List<CustomPreset> {
         val defaults = CustomPreset.defaultStandardPresets()
-        saveStandardPresets(defaults)
+        prefs.edit()
+            .remove(KEY_DELETED_STANDARD_IDS)
+            .putString(KEY_STANDARD_PRESETS, CustomPreset.listToJson(defaults))
+            .putBoolean(KEY_STANDARD_PRESETS_INITIALIZED, true)
+            .apply()
         return defaults
     }
 
@@ -131,6 +149,7 @@ class SecurePreferences(context: Context) {
         private const val KEY_CUSTOM_PRESETS = "custom_jukebox_presets"
         private const val KEY_STANDARD_PRESETS = "standard_jukebox_presets"
         private const val KEY_STANDARD_PRESETS_INITIALIZED = "standard_jukebox_presets_initialized"
+        private const val KEY_DELETED_STANDARD_IDS = "deleted_standard_preset_ids"
         private const val KEY_DISMISSED_UPDATE_VERSION_CODE = "dismissed_update_version_code"
     }
 }

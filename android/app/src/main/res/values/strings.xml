@@ -24,11 +24,17 @@
     <string name="custom_empty_hint">Tap + New to build your own Jukebox mix (for example, 80s &amp; 90s Pop Albums).</string>
     <string name="custom_all_hidden_hint">All custom jukeboxes are hidden. Expand Hidden Profiles below to restore them.</string>
     <string name="btn_play_preset">Play</string>
+    <string name="btn_move_up">↑</string>
+    <string name="btn_move_down">↓</string>
+    <string name="btn_duplicate_preset">Copy</string>
     <string name="btn_edit_preset">Edit</string>
     <string name="btn_hide_preset">Hide</string>
     <string name="btn_unhide_preset">Unhide</string>
     <string name="btn_delete_preset">Delete</string>
     <string name="cd_play_preset">Play %1$s</string>
+    <string name="cd_move_up_preset">Move %1$s up</string>
+    <string name="cd_move_down_preset">Move %1$s down</string>
+    <string name="cd_duplicate_preset">Duplicate %1$s</string>
     <string name="cd_hide_preset">Hide %1$s</string>
     <string name="cd_unhide_preset">Unhide %1$s</string>
     <string name="cd_edit_preset">Edit %1$s</string>
@@ -46,7 +52,10 @@
     <string name="label_album_mode">Pick from (Count mode)</string>
     <string name="label_queue_order">Queue order</string>
     <string name="label_decades_optional">Decades (optional — leave blank for any)</string>
+    <string name="label_years_optional">Years (optional — leave blank for any)</string>
     <string name="label_genres_optional">Genres (optional — leave blank for any)</string>
+    <string name="btn_check_matches">Check matches</string>
+    <string name="btn_checking_matches">Checking…</string>
 
     <string name="standard_section_title">Standard Jukeboxes</string>
     <string name="btn_reset_standard">Reset defaults</string>

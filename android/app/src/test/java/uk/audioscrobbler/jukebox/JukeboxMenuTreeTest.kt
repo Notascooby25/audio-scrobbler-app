@@ -187,4 +187,33 @@ class JukeboxMenuTreeTest {
             customEntries.map { it.icon }
         )
     }
+
+    @Test
+    fun decadesTabIncludesSinglesAndRoughTradeAndVoiceIgnoresHiddenAndSupportsMultiDecade() {
+        val decadeFolders = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_DECADES_ID, true, null)
+        assertTrue(decadeFolders.any { it.mediaId == JukeboxMenuTree.YEARS_ROUGH_TRADE_ID })
+        assertTrue(decadeFolders.any { it.mediaId == JukeboxMenuTree.DECADES_SINGLES_HISTORY_ID })
+        assertTrue(decadeFolders.any { it.mediaId == JukeboxMenuTree.DECADES_SINGLES_LIKED_ID })
+
+        val rtReq = JukeboxMenuTree.resolveMediaId("spin_year:rough_trade:any:2024", null)
+        assertEquals(RollRequest(source = "rough_trade", mode = "any", years = listOf(2024)), rtReq)
+
+        val hiddenCustom = listOf(
+            CustomPreset(
+                id = "hid1",
+                title = "Secret Mix",
+                mediaType = CustomPreset.MEDIA_SINGLES,
+                source = "song",
+                hidden = true,
+            )
+        )
+        val hiddenVoice = JukeboxMenuTree.resolveVoiceQuery("play secret mix", hiddenCustom, emptyList())
+        assertEquals("library", hiddenVoice.source)
+
+        val multiDecadeVoice = JukeboxMenuTree.resolveVoiceQuery("play unplayed 80s and 90s liked songs")
+        assertEquals(
+            RollRequest(source = "song", mode = "unplayed", decades = listOf(1980, 1990)),
+            multiDecadeVoice,
+        )
+    }
 }

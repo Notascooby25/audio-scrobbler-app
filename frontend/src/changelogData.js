@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.68.4",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: wired real scrobble play counts into 1001 Albums and Rough Trade rankings, added Rough Trade release-year filtering and a dry-run match preview endpoint, enforced blocked-item exclusions across Library and Daily Picks, raised History/Time Capsule scan caps so deep-cut gems are included, added spin cooldowns with weighted variety, interleaved single queues by artist while deduplicating remasters, and expanded Gig Prep artist rotation plus Friends' Recs queue generation.",
+      "Scrobbler Jukebox Android app & Auto: added Rough Trade by Year, History Singles by Decade, and Liked Songs by Decade browse folders, added Check matches previewing, source-aware mode filtering, Rough Trade year chips, and preset reorder/duplicate buttons in the Customiser, preserved custom edits when new standard presets arrive, and improved Android Auto voice query matching.",
+    ],
+  },
+  {
     version: "0.68.3",
     date: "2026-12-18",
     changes: [
