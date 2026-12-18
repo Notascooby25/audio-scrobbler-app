@@ -180,13 +180,15 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                 val res = withContext(Dispatchers.IO) {
                     apiClient.rollAndPlay(config, rollRequest)
                 }
-                mediaSession.setMetadata(
-                    MediaMetadataCompat.Builder()
-                        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, res.title)
-                        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, res.artist)
-                        .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, res.album ?: res.title)
-                        .build()
-                )
+                val metaBuilder = MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, res.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, res.artist)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, res.album ?: res.title)
+                if (!res.artworkUrl.isNullOrBlank()) {
+                    metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, res.artworkUrl)
+                    metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ART_URI, res.artworkUrl)
+                }
+                mediaSession.setMetadata(metaBuilder.build())
                 mediaSession.setPlaybackState(
                     PlaybackStateCompat.Builder()
                         .setActions(

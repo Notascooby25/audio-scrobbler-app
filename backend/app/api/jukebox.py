@@ -184,8 +184,24 @@ def get_daily_album(
 
 
 class RollAndPlayRequest(BaseModel):
-    source: Literal["library", "1001", "rough_trade", "song", "daily", "forgotten"] | None = None
-    mode: Literal["any", "unplayed", "least", "most"] = "any"
+    source: (
+        Literal[
+            "library",
+            "1001",
+            "rough_trade",
+            "song",
+            "history",
+            "daily",
+            "forgotten",
+            "on_this_day",
+            "gig_prep",
+            "bbc_6music",
+            "friends_recs",
+        ]
+        | None
+    ) = None
+    mode: Literal["any", "unplayed", "least", "most", "heavy", "hidden_gems", "recent"] = "any"
+    queue_order: Literal["random", "most_played", "least_played", "newest"] = "random"
     decade: int | str | None = None
     decades: list[int | str] | int | str | None = None
     genre: str | None = None
@@ -307,6 +323,7 @@ def roll_and_play_endpoint(
             current_user,
             source=req.source,
             mode=req.mode,
+            queue_order=req.queue_order,
             decade=req.decade,
             decades=req.decades,
             genre=req.genre,

@@ -10,14 +10,18 @@ data class CustomPreset(
     val mediaType: String = MEDIA_ALBUMS,
     val source: String = "library",
     val mode: String = "any",
+    val queueOrder: String = ORDER_RANDOM,
     val decades: List<Int> = emptyList(),
     val genres: List<String> = emptyList(),
+    val hidden: Boolean = false,
 ) {
     fun toRollRequest(): RollRequest {
-        val effectiveMode = if (mediaType == MEDIA_SINGLES) "any" else mode
+        val effectiveMode = if (source == "daily") "any" else mode
+        val effectiveOrder = if (mediaType == MEDIA_SINGLES && source != "daily") queueOrder else ORDER_RANDOM
         return RollRequest(
             source = source,
             mode = effectiveMode,
+            queueOrder = effectiveOrder,
             decades = decades.sorted(),
             genres = genres,
         )
@@ -27,8 +31,11 @@ data class CustomPreset(
         val parts = mutableListOf<String>()
         parts.add(if (mediaType == MEDIA_SINGLES) "Singles" else "Albums")
         parts.add(sourceLabel(source))
-        if (mediaType == MEDIA_ALBUMS && mode != "any") {
+        if (source != "daily" && mode != "any") {
             parts.add(modeLabel(mode))
+        }
+        if (mediaType == MEDIA_SINGLES && source != "daily" && queueOrder != ORDER_RANDOM) {
+            parts.add(queueOrderLabel(queueOrder))
         }
         if (decades.isNotEmpty()) {
             parts.add(decades.sorted().joinToString(", ") { "${it}s" })
@@ -46,14 +53,17 @@ data class CustomPreset(
             put("mediaType", mediaType)
             put("source", source)
             put("mode", mode)
+            put("queueOrder", queueOrder)
             put("decades", JSONArray(decades.sorted()))
             put("genres", JSONArray(genres))
+            put("hidden", hidden)
         }
     }
 
     companion object {
         const val MEDIA_ALBUMS = "albums"
         const val MEDIA_SINGLES = "singles"
+        const val ORDER_RANDOM = "random"
 
         val AVAILABLE_DECADES = listOf(1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020)
         val AVAILABLE_GENRES = listOf(
@@ -77,7 +87,12 @@ data class CustomPreset(
 
         val SINGLE_SOURCES = listOf(
             "song" to "Liked Songs",
+            "history" to "Listening History",
             "forgotten" to "Forgotten Favourites",
+            "on_this_day" to "Time Capsule",
+            "gig_prep" to "Gig Prep",
+            "bbc_6music" to "BBC 6 Music Finds",
+            "friends_recs" to "Friends' Recommendations",
         )
 
         val ALBUM_MODES = listOf(
@@ -87,12 +102,47 @@ data class CustomPreset(
             "most" to "Most Played",
         )
 
+        val SINGLE_MODES = listOf(
+            "any" to "Any",
+            "heavy" to "Heavy Rotation",
+            "hidden_gems" to "One-Hit Wonders",
+            "recent" to "Recent Obsessions",
+            "unplayed" to "Unplayed",
+            "least" to "Least Played",
+        )
+
+        val QUEUE_ORDERS = listOf(
+            "random" to "Random",
+            "most_played" to "Most Played First",
+            "least_played" to "Least Played First",
+            "newest" to "Newest First",
+        )
+
+        private val ALL_ALBUM_SOURCE_KEYS = setOf("library", "1001", "rough_trade", "daily")
+        private val ALL_SINGLE_SOURCE_KEYS = setOf(
+            "song",
+            "history",
+            "forgotten",
+            "on_this_day",
+            "gig_prep",
+            "bbc_6music",
+            "friends_recs",
+        )
+        private val ALL_ALBUM_MODE_KEYS = setOf("any", "unplayed", "least", "most")
+        private val ALL_SINGLE_MODE_KEYS = setOf("any", "heavy", "most", "hidden_gems", "recent", "unplayed", "least")
+        private val ALL_QUEUE_ORDER_KEYS = setOf("random", "most_played", "least_played", "newest")
+
         fun sourceLabel(source: String): String = when (source) {
             "library" -> "My Library"
             "1001" -> "1001 Albums"
             "rough_trade" -> "Rough Trade"
             "song" -> "Liked Songs"
+            "history" -> "Listening History"
             "forgotten" -> "Forgotten Favourites"
+            "on_this_day" -> "Time Capsule"
+            "gig_prep" -> "Gig Prep"
+            "bbc_6music" -> "BBC 6 Music Finds"
+            "friends_recs" -> "Friends' Recommendations"
             "daily" -> "Today's Daily Pick"
             else -> source
         }
@@ -101,71 +151,130 @@ data class CustomPreset(
             "unplayed" -> "Unplayed"
             "least" -> "Least Played"
             "most" -> "Most Played"
+            "heavy" -> "Heavy Rotation"
+            "hidden_gems" -> "One-Hit Wonders"
+            "recent" -> "Recent Obsessions"
             else -> "Any"
+        }
+
+        fun queueOrderLabel(order: String): String = when (order) {
+            "most_played" -> "Most Played First"
+            "least_played" -> "Least Played First"
+            "newest" -> "Newest First"
+            else -> "Random"
         }
 
         fun defaultStandardPresets(): List<CustomPreset> = listOf(
             CustomPreset(
                 id = "std_library_any",
-                title = "Spin Library (Any)",
+                title = "Spin Library (Any) - (Singles)",
                 mediaType = MEDIA_SINGLES,
-                source = "song",
+                source = "history",
                 mode = "any",
             ),
             CustomPreset(
                 id = "std_library_unplayed",
-                title = "Library: Unplayed",
+                title = "Library: Unplayed - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "library",
                 mode = "unplayed",
             ),
             CustomPreset(
                 id = "std_library_least",
-                title = "Library: Least Played",
+                title = "Library: Least Played - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "library",
                 mode = "least",
             ),
             CustomPreset(
                 id = "std_1001_any",
-                title = "1001 Albums (Any)",
+                title = "1001 Albums (Any) - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "1001",
                 mode = "any",
             ),
             CustomPreset(
                 id = "std_1001_unplayed",
-                title = "1001 Albums (Unplayed)",
+                title = "1001 Albums (Unplayed) - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "1001",
                 mode = "unplayed",
             ),
             CustomPreset(
                 id = "std_rough_trade_any",
-                title = "Rough Trade Top 100",
+                title = "Rough Trade Top 100 - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "rough_trade",
                 mode = "any",
             ),
             CustomPreset(
                 id = "std_song_any",
-                title = "Random Liked Song",
+                title = "Random Liked Song - (Singles)",
                 mediaType = MEDIA_SINGLES,
                 source = "song",
                 mode = "any",
             ),
             CustomPreset(
                 id = "std_forgotten_any",
-                title = "Forgotten Favourite",
+                title = "Forgotten Favourite - (Singles)",
                 mediaType = MEDIA_SINGLES,
                 source = "forgotten",
                 mode = "any",
             ),
             CustomPreset(
                 id = "std_daily_any",
-                title = "Today's Daily Pick",
+                title = "Today's Daily Pick - (Album)",
                 mediaType = MEDIA_ALBUMS,
                 source = "daily",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_heavy_rotation",
+                title = "Heavy Rotation - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "history",
+                mode = "heavy",
+            ),
+            CustomPreset(
+                id = "std_one_hit_wonders",
+                title = "One-Hit Wonders - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "history",
+                mode = "hidden_gems",
+            ),
+            CustomPreset(
+                id = "std_recent_obsessions",
+                title = "Recent Obsessions - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "history",
+                mode = "recent",
+            ),
+            CustomPreset(
+                id = "std_time_capsule",
+                title = "Time Capsule - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "on_this_day",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_gig_prep",
+                title = "Gig Prep - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "gig_prep",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_bbc_6music",
+                title = "BBC 6 Music Finds - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "bbc_6music",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_friends_recs",
+                title = "Friends' Recommendations - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "friends_recs",
                 mode = "any",
             ),
         )
@@ -188,10 +297,20 @@ data class CustomPreset(
                 parts.add(genres.joinToString("/"))
             }
             if (mediaType == MEDIA_SINGLES) {
-                if (parts.isEmpty()) {
+                if (parts.isEmpty() && mode == "any") {
                     return sourceLabel(source)
                 }
-                parts.add(if (source == "forgotten") "Forgotten Singles" else "Singles")
+                if (mode != "any") {
+                    parts.add(modeLabel(mode))
+                } else {
+                    parts.add(
+                        when (source) {
+                            "forgotten" -> "Forgotten Singles"
+                            "song", "history" -> "Singles"
+                            else -> sourceLabel(source)
+                        }
+                    )
+                }
             } else {
                 if (mode != "any" && parts.isEmpty()) {
                     parts.add(modeLabel(mode))
@@ -207,17 +326,16 @@ data class CustomPreset(
             val mediaType = if (obj.optString("mediaType") == MEDIA_SINGLES) MEDIA_SINGLES else MEDIA_ALBUMS
             val defaultSource = if (mediaType == MEDIA_SINGLES) "song" else "library"
             val rawSource = obj.optString("source", defaultSource)
-            val allowedSources = if (mediaType == MEDIA_SINGLES) {
-                setOf("song", "forgotten")
-            } else {
-                setOf("library", "1001", "rough_trade", "daily")
-            }
+            val allowedSources = if (mediaType == MEDIA_SINGLES) ALL_SINGLE_SOURCE_KEYS else ALL_ALBUM_SOURCE_KEYS
             val source = if (rawSource in allowedSources) rawSource else defaultSource
             val rawMode = obj.optString("mode", "any")
-            val mode = if (mediaType == MEDIA_ALBUMS && source != "daily" && rawMode in setOf("any", "unplayed", "least", "most")) {
-                rawMode
+            val allowedModes = if (mediaType == MEDIA_SINGLES) ALL_SINGLE_MODE_KEYS else ALL_ALBUM_MODE_KEYS
+            val mode = if (source != "daily" && rawMode in allowedModes) rawMode else "any"
+            val rawOrder = obj.optString("queueOrder", ORDER_RANDOM)
+            val queueOrder = if (mediaType == MEDIA_SINGLES && source != "daily" && rawOrder in ALL_QUEUE_ORDER_KEYS) {
+                rawOrder
             } else {
-                "any"
+                ORDER_RANDOM
             }
 
             val decadesArr = obj.optJSONArray("decades") ?: JSONArray()
@@ -248,8 +366,10 @@ data class CustomPreset(
                 mediaType = mediaType,
                 source = source,
                 mode = mode,
+                queueOrder = queueOrder,
                 decades = decades.sorted(),
                 genres = genres,
+                hidden = obj.optBoolean("hidden", false),
             )
         }
 

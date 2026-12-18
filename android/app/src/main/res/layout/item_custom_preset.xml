@@ -4,8 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
-    android:clickable="true"
-    android:focusable="true"
     app:cardBackgroundColor="@color/surface_tile"
     app:cardCornerRadius="10dp"
     app:cardElevation="0dp"
@@ -52,7 +50,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:text="@string/btn_play_preset" />
+                android:minWidth="64dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_play_preset"
+                android:textColor="@color/brand_on_primary"
+                app:backgroundTint="@color/brand_accent" />
         </LinearLayout>
 
         <LinearLayout
@@ -63,19 +65,34 @@
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetToggleHide"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_hide_preset"
+                android:textColor="@color/brand_accent_text" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPresetEdit"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="40dp"
-                android:text="@string/btn_edit_preset" />
+                android:layout_marginStart="8dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_edit_preset"
+                android:textColor="@color/brand_accent_text" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPresetDelete"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="40dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:text="@string/btn_delete_preset"
                 android:textColor="@color/danger_text" />
         </LinearLayout>

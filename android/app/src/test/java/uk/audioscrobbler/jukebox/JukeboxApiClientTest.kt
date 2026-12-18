@@ -130,15 +130,18 @@ class JukeboxApiClientTest {
         val result = client.rollAndPlay(
             testConfig(),
             RollRequest(
-                source = "library",
-                mode = "any",
+                source = "history",
+                mode = "heavy",
+                queueOrder = "most_played",
                 decades = listOf(1980, 1990),
                 genres = listOf("Pop"),
             ),
         )
         val recorded = server.takeRequest()
         val body = org.json.JSONObject(recorded.body.readUtf8())
-        assertEquals("library", body.getString("source"))
+        assertEquals("history", body.getString("source"))
+        assertEquals("heavy", body.getString("mode"))
+        assertEquals("most_played", body.getString("queue_order"))
         assertEquals(listOf(1980, 1990), listOf(body.getJSONArray("decades").getInt(0), body.getJSONArray("decades").getInt(1)))
         assertEquals("Pop", body.getJSONArray("genres").getString(0))
         assertEquals("True", result.title)

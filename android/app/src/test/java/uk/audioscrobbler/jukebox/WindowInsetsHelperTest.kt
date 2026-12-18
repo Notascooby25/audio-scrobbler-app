@@ -50,6 +50,7 @@ class WindowInsetsHelperTest {
         val layoutFile = candidates.firstOrNull { it.exists() }
             ?: error("Could not locate activity_main.xml from ${File(".").absolutePath}")
         val xml = layoutFile.readText()
+        assertTrue(xml.contains("android:id=\"@+id/headerBar\""))
         assertTrue(xml.contains("android:id=\"@+id/scrollMain\""))
         assertTrue(xml.contains("android:clipToPadding=\"false\""))
     }

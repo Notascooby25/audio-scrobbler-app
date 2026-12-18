@@ -2,5 +2,15 @@
 <resources>
     <style name="Theme.ScrobblerJukebox" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_accent</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+        <item name="colorPrimaryContainer">@color/brand_accent_soft</item>
+        <item name="colorOnPrimaryContainer">@color/text_primary</item>
+        <item name="colorSurface">@color/surface_card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_tile</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/border_subtle</item>
+        <item name="colorError">@color/danger_text</item>
+        <item name="android:colorBackground">@color/surface_bg</item>
     </style>
 </resources>

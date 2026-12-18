@@ -28,26 +28,30 @@ class CustomPresetTest {
     }
 
     @Test
-    fun toRollRequestForcesAnyModeForSingles() {
+    fun toRollRequestPreservesModeAndQueueOrderForSingles() {
         val preset = CustomPreset(
             id = "p2",
-            title = "90s Rock Singles",
+            title = "90s Rock Heavy Rotation",
             mediaType = CustomPreset.MEDIA_SINGLES,
-            source = "song",
-            mode = "unplayed",
+            source = "history",
+            mode = "heavy",
+            queueOrder = "most_played",
             decades = listOf(1990),
             genres = listOf("Rock"),
         )
 
         val req = preset.toRollRequest()
-        assertEquals("song", req.source)
-        assertEquals("any", req.mode)
+        assertEquals("history", req.source)
+        assertEquals("heavy", req.mode)
+        assertEquals("most_played", req.queueOrder)
         assertEquals(listOf(1990), req.decades)
         assertEquals(listOf("Rock"), req.genres)
+        assertTrue(preset.summaryLabel().contains("Heavy Rotation"))
+        assertTrue(preset.summaryLabel().contains("Most Played First"))
     }
 
     @Test
-    fun jsonRoundTripPreservesAllFields() {
+    fun jsonRoundTripPreservesAllFieldsIncludingHiddenAndQueueOrder() {
         val original = listOf(
             CustomPreset(
                 id = "abc",
@@ -57,15 +61,18 @@ class CustomPresetTest {
                 mode = "unplayed",
                 decades = listOf(1980, 1990),
                 genres = listOf("Pop", "Electronic"),
+                hidden = true,
             ),
             CustomPreset(
                 id = "def",
                 title = "70s Soul Singles",
                 mediaType = CustomPreset.MEDIA_SINGLES,
                 source = "forgotten",
-                mode = "any",
+                mode = "least",
+                queueOrder = "newest",
                 decades = listOf(1970),
                 genres = listOf("Soul"),
+                hidden = false,
             ),
         )
 
@@ -73,6 +80,14 @@ class CustomPresetTest {
         val decoded = CustomPreset.listFromJson(raw)
         assertEquals(original, decoded)
         assertTrue(CustomPreset.listFromJson("not-json").isEmpty())
+
+        // Legacy backup without queueOrder/hidden defaults safely
+        val legacy = CustomPreset.listFromJson(
+            """[{"id":"old","title":"Legacy Mix","mediaType":"singles","source":"song","mode":"any","decades":[],"genres":[]}]"""
+        )
+        assertEquals(1, legacy.size)
+        assertEquals("random", legacy[0].queueOrder)
+        assertEquals(false, legacy[0].hidden)
     }
 
     @Test
@@ -97,20 +112,40 @@ class CustomPresetTest {
                 genres = listOf("Rock"),
             ),
         )
+        assertEquals(
+            "Time Capsule",
+            CustomPreset.suggestedTitle(
+                mediaType = CustomPreset.MEDIA_SINGLES,
+                source = "on_this_day",
+                mode = "any",
+                decades = emptyList(),
+                genres = emptyList(),
+            ),
+        )
     }
 
     @Test
-    fun defaultStandardPresetsSpinLibraryPlaysRandomSongs() {
+    fun defaultStandardPresetsUseTypeSuffixesAndIncludeNewSources() {
         val defaults = CustomPreset.defaultStandardPresets()
+        assertEquals(16, defaults.size)
+
         val spinAny = defaults.first { it.id == "std_library_any" }
+        assertEquals("Spin Library (Any) - (Singles)", spinAny.title)
         assertEquals(CustomPreset.MEDIA_SINGLES, spinAny.mediaType)
-        assertEquals("song", spinAny.source)
-        assertEquals("any", spinAny.mode)
+        assertEquals("history", spinAny.source)
 
         val unplayed = defaults.first { it.id == "std_library_unplayed" }
+        assertEquals("Library: Unplayed - (Album)", unplayed.title)
         assertEquals(CustomPreset.MEDIA_ALBUMS, unplayed.mediaType)
-        assertEquals("library", unplayed.source)
-        assertEquals("unplayed", unplayed.mode)
+
+        assertTrue(defaults.all { it.title.endsWith("- (Album)") || it.title.endsWith("- (Singles)") })
+        assertTrue(defaults.any { it.id == "std_heavy_rotation" && it.mode == "heavy" })
+        assertTrue(defaults.any { it.id == "std_one_hit_wonders" && it.mode == "hidden_gems" })
+        assertTrue(defaults.any { it.id == "std_recent_obsessions" && it.mode == "recent" })
+        assertTrue(defaults.any { it.id == "std_time_capsule" && it.source == "on_this_day" })
+        assertTrue(defaults.any { it.id == "std_gig_prep" && it.source == "gig_prep" })
+        assertTrue(defaults.any { it.id == "std_bbc_6music" && it.source == "bbc_6music" })
+        assertTrue(defaults.any { it.id == "std_friends_recs" && it.source == "friends_recs" })
     }
 
     @Test
@@ -121,16 +156,18 @@ class CustomPresetTest {
                 title = "90s Rock Forgotten",
                 mediaType = CustomPreset.MEDIA_SINGLES,
                 source = "forgotten",
+                queueOrder = "most_played",
                 decades = listOf(1990),
                 genres = listOf("Rock"),
+                hidden = true,
             )
         )
         val standard = listOf(
             CustomPreset(
                 id = "std_library_any",
-                title = "Spin Library (Any)",
+                title = "Spin Library (Any) - (Singles)",
                 mediaType = CustomPreset.MEDIA_SINGLES,
-                source = "song",
+                source = "history",
             )
         )
 
@@ -150,6 +187,7 @@ class CustomPresetTest {
         )
         assertEquals(2, merged.size)
         assertEquals("90s Rock Forgotten", merged.first { it.id == "c1" }.title)
+        assertEquals(true, merged.first { it.id == "c1" }.hidden)
         assertEquals("Keep Me", merged.first { it.id == "c2" }.title)
     }
 }
