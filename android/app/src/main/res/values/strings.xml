@@ -20,8 +20,11 @@
     <string name="custom_section_title">My Custom Jukeboxes</string>
     <string name="btn_new_custom">+ New</string>
     <string name="custom_empty_hint">Tap + New to build your own Jukebox mix (for example, 80s &amp; 90s Pop Albums).</string>
+    <string name="custom_all_hidden_hint">All custom jukeboxes are hidden. Expand Hidden Profiles below to restore them.</string>
     <string name="btn_play_preset">Play</string>
     <string name="btn_edit_preset">Edit</string>
+    <string name="btn_hide_preset">Hide</string>
+    <string name="btn_unhide_preset">Unhide</string>
     <string name="btn_delete_preset">Delete</string>
 
     <string name="customizer_title_new">New Custom Jukebox</string>
@@ -30,14 +33,20 @@
     <string name="label_preset_title">Title (optional — auto-named if blank)</string>
     <string name="hint_preset_title">e.g. 80s &amp; 90s Pop</string>
     <string name="label_media_type">What to play</string>
+    <string name="label_albums">Albums</string>
+    <string name="label_singles">Singles</string>
     <string name="label_source_collection">Collection</string>
-    <string name="label_album_mode">Pick from</string>
+    <string name="label_album_mode">Pick from (Count mode)</string>
+    <string name="label_queue_order">Queue order</string>
     <string name="label_decades_optional">Decades (optional — leave blank for any)</string>
     <string name="label_genres_optional">Genres (optional — leave blank for any)</string>
 
     <string name="standard_section_title">Standard Jukeboxes</string>
     <string name="btn_reset_standard">Reset defaults</string>
-    <string name="standard_empty_hint">All standard jukeboxes are hidden. Tap Reset defaults to restore them.</string>
+    <string name="standard_empty_hint">All standard jukeboxes are hidden. Expand Hidden Profiles below or tap Reset defaults.</string>
+    <string name="hidden_section_title">Hidden Profiles (%1$d)</string>
+    <string name="btn_show_hidden">Show</string>
+    <string name="btn_hide_hidden">Hide</string>
     <string name="btn_export_profiles">Export</string>
     <string name="btn_import_profiles">Import</string>
     <string name="backup_section_title">Backup Profiles</string>

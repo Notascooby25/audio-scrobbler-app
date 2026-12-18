@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 data class RollRequest(
     val source: String = "library",
     val mode: String = "any",
+    val queueOrder: String = "random",
     val decades: List<Int> = emptyList(),
     val genres: List<String> = emptyList(),
     val spotifyUri: String? = null,
@@ -112,6 +113,9 @@ class JukeboxApiClient(
         val payload = JSONObject().apply {
             put("source", rollRequest.source)
             put("mode", rollRequest.mode)
+            if (rollRequest.queueOrder.isNotBlank() && rollRequest.queueOrder != "random") {
+                put("queue_order", rollRequest.queueOrder)
+            }
             if (rollRequest.decades.isNotEmpty()) {
                 put("decades", JSONArray(rollRequest.decades))
             }

@@ -80,8 +80,19 @@ class JukeboxMenuTreeTest {
         val dailyItem = spinItems.first { it.mediaId == "std:std_daily_any" }
         assertEquals("Dummy — Portishead", dailyItem.subtitle)
         assertEquals(RollRequest(source = "daily", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_daily_any", menu))
-        assertEquals(RollRequest(source = "song", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_library_any", menu))
+        assertEquals(RollRequest(source = "history", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_library_any", menu))
         assertEquals(RollRequest(source = "song", mode = "any"), JukeboxMenuTree.resolveMediaId("spin:library:any", menu))
+
+        val hiddenStandard = JukeboxMenuTree.getChildren(
+            JukeboxMenuTree.TAB_SPIN_ID,
+            true,
+            menu,
+            standardPresets = listOf(
+                CustomPreset(id = "s1", title = "Hidden", mediaType = CustomPreset.MEDIA_ALBUMS, source = "library", hidden = true),
+                CustomPreset(id = "s2", title = "Visible", mediaType = CustomPreset.MEDIA_ALBUMS, source = "1001", hidden = false),
+            ),
+        )
+        assertEquals(listOf("Visible"), hiddenStandard.map { it.title })
 
         val emptyStandard = JukeboxMenuTree.getChildren(
             JukeboxMenuTree.TAB_SPIN_ID,
@@ -109,6 +120,14 @@ class JukeboxMenuTreeTest {
 
         assertEquals(RollRequest(source = "daily"), JukeboxMenuTree.resolveVoiceQuery("play today's daily pick"))
         assertEquals(RollRequest(source = "forgotten"), JukeboxMenuTree.resolveVoiceQuery("spin forgotten favourites"))
+        assertEquals(RollRequest(source = "on_this_day"), JukeboxMenuTree.resolveVoiceQuery("play time capsule"))
+        assertEquals(RollRequest(source = "gig_prep"), JukeboxMenuTree.resolveVoiceQuery("spin gig prep"))
+        assertEquals(RollRequest(source = "bbc_6music"), JukeboxMenuTree.resolveVoiceQuery("play bbc 6 music finds"))
+        assertEquals(RollRequest(source = "friends_recs"), JukeboxMenuTree.resolveVoiceQuery("play friends recommendations"))
+        assertEquals(
+            RollRequest(source = "history", mode = "heavy"),
+            JukeboxMenuTree.resolveVoiceQuery("spin heavy rotation"),
+        )
         assertEquals(
             RollRequest(source = "1001", mode = "unplayed", decades = listOf(1990)),
             JukeboxMenuTree.resolveVoiceQuery("spin unplayed 90s 1001")

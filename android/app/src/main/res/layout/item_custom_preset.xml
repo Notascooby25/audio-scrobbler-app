@@ -63,11 +63,20 @@
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetToggleHide"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/btn_hide_preset" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPresetEdit"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="40dp"
+                android:layout_marginStart="4dp"
+                android:minHeight="48dp"
                 android:text="@string/btn_edit_preset" />
 
             <com.google.android.material.button.MaterialButton
@@ -75,7 +84,8 @@
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="40dp"
+                android:layout_marginStart="4dp"
+                android:minHeight="48dp"
                 android:text="@string/btn_delete_preset"
                 android:textColor="@color/danger_text" />
         </LinearLayout>

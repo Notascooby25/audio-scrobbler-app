@@ -51,54 +51,58 @@ object JukeboxMenuTree {
         }
 
         return when (parentId) {
-            ROOT_ID -> listOf(
-                MenuEntry(
-                    mediaId = TAB_CUSTOM_ID,
-                    title = "My Jukeboxes",
-                    subtitle = if (customPresets.isNotEmpty()) {
-                        "${customPresets.size} custom mix${if (customPresets.size == 1) "" else "es"}"
-                    } else {
-                        "Create custom mixes in phone app"
-                    },
-                    browsable = true,
-                    icon = MenuIconKind.DISC,
-                ),
-                MenuEntry(
-                    mediaId = TAB_SPIN_ID,
-                    title = "Spin",
-                    subtitle = "Library, 1001, Rough Trade & Daily Pick",
-                    browsable = true,
-                    icon = MenuIconKind.DISC,
-                ),
-                MenuEntry(
-                    mediaId = TAB_DECADES_ID,
-                    title = "Decades",
-                    subtitle = "Spin by release era",
-                    browsable = true,
-                    icon = MenuIconKind.DECADE,
-                ),
-                MenuEntry(
-                    mediaId = TAB_FORGOTTEN_ID,
-                    title = "Forgotten",
-                    subtitle = "Tracks you haven't played lately",
-                    browsable = true,
-                    icon = MenuIconKind.FORGOTTEN,
-                ),
-            )
+            ROOT_ID -> {
+                val visibleCustom = customPresets.filter { !it.hidden }
+                listOf(
+                    MenuEntry(
+                        mediaId = TAB_CUSTOM_ID,
+                        title = "My Jukeboxes",
+                        subtitle = if (visibleCustom.isNotEmpty()) {
+                            "${visibleCustom.size} custom mix${if (visibleCustom.size == 1) "" else "es"}"
+                        } else {
+                            "Create custom mixes in phone app"
+                        },
+                        browsable = true,
+                        icon = MenuIconKind.DISC,
+                    ),
+                    MenuEntry(
+                        mediaId = TAB_SPIN_ID,
+                        title = "Spin",
+                        subtitle = "Library, 1001, Rough Trade & mixes",
+                        browsable = true,
+                        icon = MenuIconKind.DISC,
+                    ),
+                    MenuEntry(
+                        mediaId = TAB_DECADES_ID,
+                        title = "Decades",
+                        subtitle = "Spin by release era",
+                        browsable = true,
+                        icon = MenuIconKind.DECADE,
+                    ),
+                    MenuEntry(
+                        mediaId = TAB_FORGOTTEN_ID,
+                        title = "Forgotten",
+                        subtitle = "Tracks you haven't played lately",
+                        browsable = true,
+                        icon = MenuIconKind.FORGOTTEN,
+                    ),
+                )
+            }
 
             TAB_CUSTOM_ID -> {
-                if (customPresets.isEmpty()) {
+                val visibleCustom = customPresets.filter { !it.hidden }
+                if (visibleCustom.isEmpty()) {
                     listOf(
                         MenuEntry(
                             mediaId = CUSTOM_EMPTY_ID,
-                            title = "No custom jukeboxes yet",
-                            subtitle = "Open Scrobbler Jukebox on your phone and tap + New",
+                            title = if (customPresets.isEmpty()) "No custom jukeboxes yet" else "All custom jukeboxes are hidden",
+                            subtitle = "Open Scrobbler Jukebox on your phone to create or unhide",
                             browsable = false,
                             icon = MenuIconKind.DISC,
                         )
                     )
                 } else {
-                    customPresets.map { preset ->
+                    visibleCustom.map { preset ->
                         MenuEntry(
                             mediaId = "custom:${preset.id}",
                             title = preset.title,
@@ -115,18 +119,19 @@ object JukeboxMenuTree {
             }
 
             TAB_SPIN_ID -> {
-                if (standardPresets.isEmpty()) {
+                val visibleStandard = standardPresets.filter { !it.hidden }
+                if (visibleStandard.isEmpty()) {
                     listOf(
                         MenuEntry(
                             mediaId = STANDARD_EMPTY_ID,
-                            title = "No standard jukeboxes",
-                            subtitle = "Open Scrobbler Jukebox on your phone to restore defaults",
+                            title = if (standardPresets.isEmpty()) "No standard jukeboxes" else "All standard jukeboxes are hidden",
+                            subtitle = "Open Scrobbler Jukebox on your phone to unhide or restore defaults",
                             browsable = false,
                             icon = MenuIconKind.DISC,
                         )
                     )
                 } else {
-                    standardPresets.map { preset ->
+                    visibleStandard.map { preset ->
                         val subtitle = if (preset.source == "daily") {
                             carMenu?.dailyPick?.let {
                                 if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
@@ -309,6 +314,44 @@ object JukeboxMenuTree {
 
         return when {
             text.contains("daily") || text.contains("today") -> RollRequest(source = "daily")
+            text.contains("time capsule") || text.contains("on this day") -> RollRequest(
+                source = "on_this_day",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("gig prep") || text.contains("upcoming gig") -> RollRequest(
+                source = "gig_prep",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("bbc") || text.contains("6 music") -> RollRequest(
+                source = "bbc_6music",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("friend") || text.contains("recommend") -> RollRequest(
+                source = "friends_recs",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("heavy") || text.contains("most played") -> RollRequest(
+                source = "history",
+                mode = "heavy",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("one-hit") || text.contains("one hit") || text.contains("hidden gem") -> RollRequest(
+                source = "history",
+                mode = "hidden_gems",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
+            text.contains("recent obsession") -> RollRequest(
+                source = "history",
+                mode = "recent",
+                decades = listOfNotNull(parsedDecade),
+                genres = parsedGenres,
+            )
             text.contains("forgotten") || text.contains("rediscover") -> RollRequest(
                 source = "forgotten",
                 decades = listOfNotNull(parsedDecade),

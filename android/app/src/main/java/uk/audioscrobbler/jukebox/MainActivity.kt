@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var setupExpanded = false
+    private var hiddenExpanded = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
     private var standardPresets: MutableList<CustomPreset> = mutableListOf()
     private var pendingUpdate: AppUpdateInfo? = null
@@ -91,8 +92,7 @@ class MainActivity : AppCompatActivity() {
         val initialConfig = prefs.loadConfig()
         setSetupExpanded(!initialConfig.isConfigured())
         updateConnectionSummary(initialConfig)
-        renderCustomPresets()
-        renderStandardPresets()
+        renderAllPresets()
 
         binding.txtAppVersion.text = getString(
             R.string.footer_app_version,
@@ -102,6 +102,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnToggleSetup.setOnClickListener {
             setSetupExpanded(!setupExpanded)
+        }
+
+        binding.btnToggleHidden.setOnClickListener {
+            setHiddenExpanded(!hiddenExpanded)
         }
 
         binding.btnDownloadApk.setOnClickListener {
@@ -250,22 +254,57 @@ class MainActivity : AppCompatActivity() {
         return config
     }
 
+    private fun setHiddenExpanded(expanded: Boolean) {
+        hiddenExpanded = expanded
+        binding.containerHiddenPresets.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.btnToggleHidden.text = getString(if (expanded) R.string.btn_hide_hidden else R.string.btn_show_hidden)
+    }
+
+    private fun renderAllPresets() {
+        renderCustomPresets()
+        renderStandardPresets()
+        renderHiddenPresets()
+    }
+
     private fun renderCustomPresets() {
+        val visible = customPresets.filter { !it.hidden }
+        binding.txtCustomEmpty.text = getString(
+            if (customPresets.isNotEmpty() && visible.isEmpty()) R.string.custom_all_hidden_hint else R.string.custom_empty_hint
+        )
         renderPresetList(
             container = binding.containerCustomPresets,
             emptyView = binding.txtCustomEmpty,
-            presets = customPresets,
+            presets = visible,
             isStandard = false,
         )
     }
 
     private fun renderStandardPresets() {
+        val visible = standardPresets.filter { !it.hidden }
         renderPresetList(
             container = binding.containerStandardPresets,
             emptyView = binding.txtStandardEmpty,
-            presets = standardPresets,
+            presets = visible,
             isStandard = true,
         )
+    }
+
+    private fun renderHiddenPresets() {
+        val hiddenItems = customPresets.filter { it.hidden }.map { it to false } +
+            standardPresets.filter { it.hidden }.map { it to true }
+        binding.containerHiddenPresets.removeAllViews()
+        if (hiddenItems.isEmpty()) {
+            binding.cardHiddenPresets.visibility = View.GONE
+            hiddenExpanded = false
+            return
+        }
+        binding.cardHiddenPresets.visibility = View.VISIBLE
+        binding.txtHiddenSectionTitle.text = getString(R.string.hidden_section_title, hiddenItems.size)
+        setHiddenExpanded(hiddenExpanded)
+
+        hiddenItems.forEach { (preset, isStandard) ->
+            binding.containerHiddenPresets.addView(inflatePresetCard(preset, isStandard))
+        }
     }
 
     private fun renderPresetList(
@@ -278,27 +317,52 @@ class MainActivity : AppCompatActivity() {
         emptyView.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
 
         presets.forEach { preset ->
-            val card = layoutInflater.inflate(R.layout.item_custom_preset, container, false)
-            card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
-            card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
-
-            val triggerPlay = {
-                val config = requireConfiguredOrOpenSetup()
-                if (config != null) {
-                    runSpin(config, preset.toRollRequest(), preset.title)
-                }
-            }
-
-            card.setOnClickListener { triggerPlay() }
-            card.findViewById<MaterialButton>(R.id.btnPresetPlay).setOnClickListener { triggerPlay() }
-            card.findViewById<MaterialButton>(R.id.btnPresetEdit).setOnClickListener {
-                openCustomizerDialog(existing = preset, isStandard = isStandard)
-            }
-            card.findViewById<MaterialButton>(R.id.btnPresetDelete).setOnClickListener {
-                confirmDeletePreset(preset, isStandard = isStandard)
-            }
-            container.addView(card)
+            container.addView(inflatePresetCard(preset, isStandard))
         }
+    }
+
+    private fun inflatePresetCard(preset: CustomPreset, isStandard: Boolean): View {
+        val card = layoutInflater.inflate(R.layout.item_custom_preset, binding.containerCustomPresets, false)
+        card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
+        card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
+
+        val triggerPlay = {
+            val config = requireConfiguredOrOpenSetup()
+            if (config != null) {
+                runSpin(config, preset.toRollRequest(), preset.title)
+            }
+        }
+
+        card.setOnClickListener { triggerPlay() }
+        card.findViewById<MaterialButton>(R.id.btnPresetPlay).setOnClickListener { triggerPlay() }
+        val btnHide = card.findViewById<MaterialButton>(R.id.btnPresetToggleHide)
+        btnHide.text = getString(if (preset.hidden) R.string.btn_unhide_preset else R.string.btn_hide_preset)
+        btnHide.setOnClickListener {
+            togglePresetHidden(preset, isStandard = isStandard)
+        }
+        card.findViewById<MaterialButton>(R.id.btnPresetEdit).setOnClickListener {
+            openCustomizerDialog(existing = preset, isStandard = isStandard)
+        }
+        card.findViewById<MaterialButton>(R.id.btnPresetDelete).setOnClickListener {
+            confirmDeletePreset(preset, isStandard = isStandard)
+        }
+        return card
+    }
+
+    private fun togglePresetHidden(preset: CustomPreset, isStandard: Boolean) {
+        val targetList = if (isStandard) standardPresets else customPresets
+        val idx = targetList.indexOfFirst { it.id == preset.id }
+        if (idx < 0) return
+        val nextHidden = !preset.hidden
+        targetList[idx] = preset.copy(hidden = nextHidden)
+        if (isStandard) {
+            prefs.saveStandardPresets(standardPresets)
+        } else {
+            prefs.saveCustomPresets(customPresets)
+        }
+        renderAllPresets()
+        val verb = if (nextHidden) "Hidden" else "Restored"
+        showStatus("$verb \"${preset.title}\".")
     }
 
     private fun confirmDeletePreset(preset: CustomPreset, isStandard: Boolean) {
@@ -311,12 +375,11 @@ class MainActivity : AppCompatActivity() {
                 if (isStandard) {
                     standardPresets.removeAll { it.id == preset.id }
                     prefs.saveStandardPresets(standardPresets)
-                    renderStandardPresets()
                 } else {
                     customPresets.removeAll { it.id == preset.id }
                     prefs.saveCustomPresets(customPresets)
-                    renderCustomPresets()
                 }
+                renderAllPresets()
                 showStatus("Deleted \"${preset.title}\".")
             }
             .setNegativeButton("Cancel", null)
@@ -329,7 +392,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage("This restores the default standard jukeboxes on your phone and Android Auto.")
             .setPositiveButton("Reset") { _, _ ->
                 standardPresets = prefs.resetStandardPresets().toMutableList()
-                renderStandardPresets()
+                renderAllPresets()
                 showStatus("Restored default standard jukeboxes.")
             }
             .setNegativeButton("Cancel", null)
@@ -369,26 +432,24 @@ class MainActivity : AppCompatActivity() {
                     if (backup.hasCustomSection) {
                         customPresets = CustomPreset.mergePresets(customPresets, backup.customPresets).toMutableList()
                         prefs.saveCustomPresets(customPresets)
-                        renderCustomPresets()
                     }
                     if (backup.hasStandardSection) {
                         standardPresets = CustomPreset.mergePresets(standardPresets, backup.standardPresets).toMutableList()
                         prefs.saveStandardPresets(standardPresets)
-                        renderStandardPresets()
                     }
+                    renderAllPresets()
                     showStatus("Merged ${backup.customPresets.size} custom and ${backup.standardPresets.size} standard profile(s).")
                 }
                 .setNeutralButton("Replace") { _, _ ->
                     if (backup.hasCustomSection) {
                         customPresets = backup.customPresets.toMutableList()
                         prefs.saveCustomPresets(customPresets)
-                        renderCustomPresets()
                     }
                     if (backup.hasStandardSection) {
                         standardPresets = backup.standardPresets.toMutableList()
                         prefs.saveStandardPresets(standardPresets)
-                        renderStandardPresets()
                     }
+                    renderAllPresets()
                     showStatus("Restored ${backup.customPresets.size} custom and ${backup.standardPresets.size} standard profile(s).")
                 }
                 .setNegativeButton("Cancel", null)
@@ -415,6 +476,54 @@ class MainActivity : AppCompatActivity() {
         var selectedMediaType = existing?.mediaType ?: CustomPreset.MEDIA_ALBUMS
         var selectedSource = existing?.source ?: if (selectedMediaType == CustomPreset.MEDIA_SINGLES) "song" else "library"
         var selectedMode = existing?.mode ?: "any"
+        var selectedQueueOrder = existing?.queueOrder ?: CustomPreset.ORDER_RANDOM
+
+        fun updateSectionVisibility() {
+            val isDaily = selectedSource == "daily"
+            val isSingles = selectedMediaType == CustomPreset.MEDIA_SINGLES
+            dialogBinding.layoutModeSection.visibility = if (isDaily) View.GONE else View.VISIBLE
+            dialogBinding.layoutQueueOrderSection.visibility = if (!isDaily && isSingles) View.VISIBLE else View.GONE
+            dialogBinding.layoutFiltersSection.visibility = if (isDaily) View.GONE else View.VISIBLE
+        }
+
+        fun populateModeChips(mediaType: String, currentMode: String) {
+            dialogBinding.chipGroupMode.removeAllViews()
+            val modeOptions = if (mediaType == CustomPreset.MEDIA_SINGLES) {
+                CustomPreset.SINGLE_MODES
+            } else {
+                CustomPreset.ALBUM_MODES
+            }
+            val effectiveMode = if (modeOptions.any { it.first == currentMode }) currentMode else "any"
+            selectedMode = effectiveMode
+            modeOptions.forEach { (key, label) ->
+                val chip = createFilterChip(dialogBinding.chipGroupMode, label, key, key == effectiveMode)
+                chip.setOnCheckedChangeListener { button, isChecked ->
+                    if (isChecked) {
+                        selectedMode = button.tag as String
+                    }
+                }
+                dialogBinding.chipGroupMode.addView(chip)
+            }
+        }
+
+        fun populateQueueOrderChips(currentOrder: String) {
+            dialogBinding.chipGroupQueueOrder.removeAllViews()
+            val effectiveOrder = if (CustomPreset.QUEUE_ORDERS.any { it.first == currentOrder }) {
+                currentOrder
+            } else {
+                CustomPreset.ORDER_RANDOM
+            }
+            selectedQueueOrder = effectiveOrder
+            CustomPreset.QUEUE_ORDERS.forEach { (key, label) ->
+                val chip = createFilterChip(dialogBinding.chipGroupQueueOrder, label, key, key == effectiveOrder)
+                chip.setOnCheckedChangeListener { button, isChecked ->
+                    if (isChecked) {
+                        selectedQueueOrder = button.tag as String
+                    }
+                }
+                dialogBinding.chipGroupQueueOrder.addView(chip)
+            }
+        }
 
         fun populateSourceChips(mediaType: String, currentSource: String) {
             dialogBinding.chipGroupSource.removeAllViews()
@@ -432,36 +541,25 @@ class MainActivity : AppCompatActivity() {
                 chip.setOnCheckedChangeListener { button, isChecked ->
                     if (isChecked) {
                         selectedSource = button.tag as String
+                        updateSectionVisibility()
                     }
                 }
                 dialogBinding.chipGroupSource.addView(chip)
             }
-        }
-
-        fun populateModeChips(currentMode: String) {
-            dialogBinding.chipGroupMode.removeAllViews()
-            CustomPreset.ALBUM_MODES.forEach { (key, label) ->
-                val chip = createFilterChip(dialogBinding.chipGroupMode, label, key, key == currentMode)
-                chip.setOnCheckedChangeListener { button, isChecked ->
-                    if (isChecked) {
-                        selectedMode = button.tag as String
-                    }
-                }
-                dialogBinding.chipGroupMode.addView(chip)
-            }
+            updateSectionVisibility()
         }
 
         // Media type selection
         if (selectedMediaType == CustomPreset.MEDIA_SINGLES) {
             dialogBinding.chipMediaSingles.isChecked = true
-            dialogBinding.layoutAlbumModeSection.visibility = View.GONE
         } else {
             dialogBinding.chipMediaAlbums.isChecked = true
-            dialogBinding.layoutAlbumModeSection.visibility = View.VISIBLE
         }
 
         populateSourceChips(selectedMediaType, selectedSource)
-        populateModeChips(selectedMode)
+        populateModeChips(selectedMediaType, selectedMode)
+        populateQueueOrderChips(selectedQueueOrder)
+        updateSectionVisibility()
 
         dialogBinding.chipGroupMediaType.setOnCheckedStateChangeListener { _, checkedIds ->
             val nextType = if (checkedIds.contains(dialogBinding.chipMediaSingles.id)) {
@@ -471,9 +569,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (nextType != selectedMediaType) {
                 selectedMediaType = nextType
-                dialogBinding.layoutAlbumModeSection.visibility =
-                    if (nextType == CustomPreset.MEDIA_ALBUMS) View.VISIBLE else View.GONE
                 populateSourceChips(nextType, selectedSource)
+                populateModeChips(nextType, selectedMode)
+                updateSectionVisibility()
             }
         }
 
@@ -505,12 +603,18 @@ class MainActivity : AppCompatActivity() {
                 val isDaily = selectedSource == "daily"
                 val chosenDecades = if (isDaily) emptyList() else collectCheckedTags<Int>(dialogBinding.chipGroupDecades).sorted()
                 val chosenGenres = if (isDaily) emptyList() else collectCheckedTags<String>(dialogBinding.chipGroupGenres)
+                val effectiveMode = if (isDaily) "any" else selectedMode
+                val effectiveOrder = if (!isDaily && selectedMediaType == CustomPreset.MEDIA_SINGLES) {
+                    selectedQueueOrder
+                } else {
+                    CustomPreset.ORDER_RANDOM
+                }
                 val typedTitle = dialogBinding.inputPresetTitle.text?.toString().orEmpty().trim()
                 val finalTitle = typedTitle.ifEmpty {
                     CustomPreset.suggestedTitle(
                         mediaType = selectedMediaType,
                         source = selectedSource,
-                        mode = selectedMode,
+                        mode = effectiveMode,
                         decades = chosenDecades,
                         genres = chosenGenres,
                     )
@@ -521,9 +625,11 @@ class MainActivity : AppCompatActivity() {
                     title = finalTitle,
                     mediaType = if (isDaily) CustomPreset.MEDIA_ALBUMS else selectedMediaType,
                     source = selectedSource,
-                    mode = if (!isDaily && selectedMediaType == CustomPreset.MEDIA_ALBUMS) selectedMode else "any",
+                    mode = effectiveMode,
+                    queueOrder = effectiveOrder,
                     decades = chosenDecades,
                     genres = chosenGenres,
+                    hidden = existing?.hidden ?: false,
                 )
 
                 val targetList = if (isStandard) standardPresets else customPresets
@@ -539,11 +645,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (isStandard) {
                     prefs.saveStandardPresets(standardPresets)
-                    renderStandardPresets()
                 } else {
                     prefs.saveCustomPresets(customPresets)
-                    renderCustomPresets()
                 }
+                renderAllPresets()
                 showStatus("Saved \"${savedPreset.title}\".")
             }
             .setNegativeButton("Cancel", null)
