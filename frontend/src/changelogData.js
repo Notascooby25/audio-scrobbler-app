@@ -1,10 +1,19 @@
 export const CHANGELOG = [
   {
+    version: "0.68.0",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: added five new single sources (Listening History, Time Capsule, Gig Prep, BBC 6 Music Finds, and Friends' Recommendations with artist/genre library and Spotify Track Search padding), single count modes (Heavy Rotation, Hidden Gems, Recent Obsessions, Unplayed, Least Played, Most Played), and selectable queue ordering (Random, Most Played First, Least Played First, Newest First).",
+      "Scrobbler Jukebox Android app: renamed all standard presets with clear - (Album) and - (Singles) labels and added seven new standard profiles, brought single count modes and queue order into the Customiser, added Hide/Unhide controls with a collapsible Hidden Profiles section (also excluding hidden profiles from Android Auto), and added an in-app Help & Guide dialog.",
+      "Android visual & accessibility polish: added full dark mode support, a pinned header bar that prevents scrolled cards overlapping the status bar, 48dp touch targets with TalkBack labels, in-flight progress feedback, inline validation errors, tablet horizontal spacing, and Android Auto album-art metadata plus release R8 shrinking.",
+    ],
+  },
+  {
     version: "0.67.0",
     date: "2026-12-18",
     changes: [
       "Album Jukebox API: when spinning Singles (custom jukebox mixes or standard single-track spins), Spotify playback now queues up to 75 shuffled songs matching your selected source, decades, and genres instead of stopping after a single track.",
-      "Scrobbler Jukebox Android app: updated \"Spin Library (Any)\" to play a shuffled list of random songs from your library instead of one album, made Standard Jukeboxes editable and deletable (with a Reset defaults option) on both your phone and Android Auto, and added JSON profile Export & Import (Merge or Replace) so you can back up and restore all custom and standard profiles.",
+      'Scrobbler Jukebox Android app: updated "Spin Library (Any)" to play a shuffled list of random songs from your library instead of one album, made Standard Jukeboxes editable and deletable (with a Reset defaults option) on both your phone and Android Auto, and added JSON profile Export & Import (Merge or Replace) so you can back up and restore all custom and standard profiles.',
     ],
   },
   {
