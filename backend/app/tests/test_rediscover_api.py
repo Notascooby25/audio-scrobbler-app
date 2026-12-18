@@ -59,6 +59,8 @@ def test_normalize_spotify_uri():
     )
     assert normalize_spotify_uri("4cOdK2wGLETKBW3PvgPWqT") == "spotify:track:4cOdK2wGLETKBW3PvgPWqT"
     assert normalize_spotify_uri("") is None
+    assert normalize_spotify_uri("spotify:track:") is None
+    assert normalize_spotify_uri("spotify:track:local-abc123") is None
     assert normalize_spotify_uri("invalid uri with spaces") is None
 
 

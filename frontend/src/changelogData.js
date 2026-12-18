@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.68.6",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: fixed Time Capsule (and Forgotten Favourites) Singles queueing only one track when older scrobbles came from file imports or unlinked tracks—now resolves Spotify URIs from imported metadata, local library/history matches, and capped Spotify track search while rejecting unplayable local-only placeholders, and widens sparse weeks (±7 days) with nearby month-in-history tracks (±30 days) while keeping exact-week tracks first.",
+    ],
+  },
+  {
     version: "0.68.5",
     date: "2026-12-18",
     changes: [
