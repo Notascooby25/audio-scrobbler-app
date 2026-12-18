@@ -826,7 +826,7 @@ def test_roll_and_play_genre_and_decade_across_albums_and_singles(db_session, ac
         app.dependency_overrides.clear()
 
 
-def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, active_user) -> None:
+def test_roll_and_play_singles_queues_up_to_125_matching_tracks(db_session, active_user) -> None:
     app.dependency_overrides[get_db] = lambda: db_session
     jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
     try:
@@ -844,7 +844,7 @@ def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, activ
                 cached_at=datetime.now(timezone.utc),
             )
         )
-        for i in range(90):
+        for i in range(140):
             db_session.add(
                 LikedTrack(
                     user_id=active_user.id,
@@ -897,11 +897,11 @@ def test_roll_and_play_singles_queues_up_to_75_matching_tracks(db_session, activ
         assert body["kind"] == "track"
         assert len(put_bodies) == 1
         uris = put_bodies[0]["uris"]
-        assert len(uris) == 75
+        assert len(uris) == 125
         assert uris[0] == body["spotify_uri"]
         assert all(u.startswith("spotify:track:rock90_") for u in uris)
         assert "spotify:track:pop90_0" not in uris
-        assert len(set(uris)) == 75
+        assert len(set(uris)) == 125
     finally:
         app.dependency_overrides.clear()
 
@@ -1469,5 +1469,102 @@ def test_roll_and_play_friends_recs_pads_queue_with_similar_tracks(db_session, a
         assert uris[0] == "spotify:track:friend_rec_1"
         assert "spotify:track:lib_sim_1" in uris
         assert "spotify:track:spotify_sim_1" in uris
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_gig_prep_searches_up_to_12_artists_and_tops_up_when_under_limit(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        # 2 artists with local tracks (Artist 0 has 12 tracks, Artist 1 has 2 tracks) + 12 missing artists = 14 total
+        for idx in range(14):
+            db_session.add(
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id=f"sl-wide-{idx}",
+                    artist_name=f"Gig Artist {idx}",
+                    venue_name="Academy",
+                    city="London",
+                    country="UK",
+                    event_date=now + timedelta(days=idx + 1),
+                )
+            )
+        for i in range(12):
+            db_session.add(
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id=f"ga0_{i}",
+                    track_name=f"Track {i}",
+                    artist_name="Gig Artist 0",
+                    album_name="Album 0",
+                    added_at=now,
+                )
+            )
+        for i in range(2):
+            db_session.add(
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id=f"ga1_{i}",
+                    track_name=f"Track {i}",
+                    artist_name="Gig Artist 1",
+                    album_name="Album 1",
+                    added_at=now,
+                )
+            )
+        db_session.commit()
+
+        searched_queries: list[str] = []
+        put_bodies: list[dict] = []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        def fake_search(access_token, query, limit=20):
+            searched_queries.append(query)
+            # Extract artist name from 'artist:"Name"'
+            artist = query.split('"', 2)[1]
+            slug = artist.lower().replace(" ", "_")
+            return [
+                {
+                    "kind": "track",
+                    "title": f"{artist} Hit {j}",
+                    "album": "Tour",
+                    "artist": artist,
+                    "artist_id": f"id_{slug}",
+                    "artwork_url": None,
+                    "decade": 2020,
+                    "release_year": 2024,
+                    "spotify_uri": f"spotify:track:{slug}_{j}",
+                    "spotify_url": f"https://open.spotify.com/track/{slug}_{j}",
+                    "play_count": 0,
+                    "recent_play_count": 0,
+                    "last_played_at": None,
+                }
+                for j in range(10)
+            ]
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch(
+                "backend.app.services.jukebox_playback_service.search_spotify_tracks_query",
+                side_effect=fake_search,
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "gig_prep"}, headers=jwt_headers)
+
+        assert res.status_code == 200
+        # All 12 missing artists are searched (capped at MAX_GIG_PREP_SEARCHES = 12)
+        assert len(searched_queries) == 12
+        # 14 local tracks + 12 * 10 = 134 candidates, capped at 125
+        uris = put_bodies[-1]["uris"]
+        assert len(uris) == 125
+        assert len(set(uris)) == 125
     finally:
         app.dependency_overrides.clear()

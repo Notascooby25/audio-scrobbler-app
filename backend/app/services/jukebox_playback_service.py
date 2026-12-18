@@ -40,7 +40,8 @@ from .spotify_playlist_service import normalize_spotify_uri
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 SHORTCUT_TOKEN_PREFIX = "jbx_"
-SINGLE_QUEUE_LIMIT = 75
+SINGLE_QUEUE_LIMIT = 125
+MAX_GIG_PREP_SEARCHES = 12
 
 
 class SpotifyPlaybackError(Exception):
@@ -1446,9 +1447,20 @@ def _pick_from_gig_prep(
     missing_artists = [
         a for a in artist_names_ordered if a.lower() not in covered_artists and a.lower() not in blocked_artists
     ]
-    search_artists = (
-        missing_artists[:5] if missing_artists else (artist_names_ordered[:3] if len(candidates) < 10 else [])
-    )
+    search_artists: list[str] = list(missing_artists[:MAX_GIG_PREP_SEARCHES])
+    if len(search_artists) < MAX_GIG_PREP_SEARCHES and len(candidates) < SINGLE_QUEUE_LIMIT:
+        already_queued = {a.lower() for a in search_artists}
+        local_counts: dict[str, int] = {}
+        for c in candidates:
+            ak = (c.get("artist") or "").strip().lower()
+            if ak:
+                local_counts[ak] = local_counts.get(ak, 0) + 1
+        covered_ordered = sorted(
+            [a for a in artist_names_ordered if a.lower() not in already_queued and a.lower() not in blocked_artists],
+            key=lambda a: local_counts.get(a.lower(), 0),
+        )
+        remaining_slots = MAX_GIG_PREP_SEARCHES - len(search_artists)
+        search_artists.extend(covered_ordered[:remaining_slots])
     for artist_name in search_artists:
         try:
             found = search_spotify_tracks_query(access_token, f'artist:"{artist_name}"', limit=10)
