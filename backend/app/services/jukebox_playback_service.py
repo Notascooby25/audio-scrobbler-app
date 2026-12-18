@@ -16,8 +16,6 @@ from ..datetime_utils import utc_now
 from ..models import (
     AttendedConcert,
     BlockedItem,
-    DiscoveredGig,
-    DiscoveredGigInterest,
     GenreCache,
     LikedTrack,
     ListeningEvent,
@@ -1406,8 +1404,7 @@ def _pick_from_gig_prep(
     target_genres: list[str] | None = None,
 ) -> dict[str, Any]:
     now = utc_now()
-    today_date = now.date()
-    today_start = datetime.combine(today_date, datetime.min.time())
+    today_start = datetime.combine(now.date(), datetime.min.time())
 
     artist_names_ordered: list[str] = []
     seen_artists_lower: set[str] = set()
@@ -1434,26 +1431,8 @@ def _pick_from_gig_prep(
     for (artist_name,) in going_rows:
         _add_artist(artist_name)
 
-    interested_rows = (
-        db.query(DiscoveredGig.artist_name, DiscoveredGig.attraction_names)
-        .join(DiscoveredGigInterest, DiscoveredGigInterest.discovered_gig_id == DiscoveredGig.id)
-        .filter(
-            DiscoveredGigInterest.user_id == user.id,
-            DiscoveredGig.event_date >= today_date,
-            DiscoveredGig.is_cancelled.is_(False),
-        )
-        .order_by(DiscoveredGig.event_date.asc())
-        .all()
-    )
-    for artist_name, attraction_names in interested_rows:
-        _add_artist(artist_name)
-        if isinstance(attraction_names, list):
-            for act in attraction_names:
-                if isinstance(act, str):
-                    _add_artist(act)
-
     if not artist_names_ordered:
-        raise SpotifyPlaybackError(404, "No upcoming Going or Interested gigs found for Gig Prep.")
+        raise SpotifyPlaybackError(404, "No upcoming Going gigs found for Gig Prep.")
 
     play_stats = _load_track_play_stats(db, user.id)
     candidates = _gather_local_tracks_for_artists(db, user.id, seen_artists_lower, play_stats)
