@@ -320,15 +320,15 @@ const FAQ_DATA = [
           The button at the bottom of the Jukebox switches between the clean <strong>Flat</strong>{" "}
           view and the retro <strong>Arcade</strong> view. Both use the same filters and picks. In
           the Flat view, <em>Play on Spotify</em> starts playback on your active Spotify Connect
-          device, and you can also generate a Voice &amp; Phone Shortcut token in{" "}
-          <em>Settings → General → Album Jukebox</em> for hands-free spins while driving (using HTTP
-          Shortcuts / Apple Shortcuts or the companion Android Auto APK, which tucks connection
-          details behind a <em>Setup</em> button, includes an in-app <em>Help</em> guide, labels
-          standard profiles as <em>(Album)</em> or <em>(Singles)</em>, lets you hide or unhide
-          profiles, provides a tap-to-select Jukebox Customiser for sources such as Listening
-          History, Time Capsule, Gig Prep, BBC 6 Music Finds, and Friends&apos; Recommendations with
-          single count modes and queue order, and notifies you inside the phone app when a newer APK
-          build is released on GitHub).
+          device, and you can also generate a personal token in{" "}
+          <em>Settings → General → Album Jukebox</em> for the companion{" "}
+          <strong>Scrobbler Jukebox</strong> Android Auto APK, which tucks connection details behind
+          a <em>Setup</em> button, includes an in-app <em>Help</em> guide, labels standard profiles
+          as <em>(Album)</em> or <em>(Singles)</em>, lets you hide or unhide profiles, provides a
+          tap-to-select Jukebox Customiser for sources such as Listening History, Time Capsule, Gig
+          Prep, BBC 6 Music Finds, and Friends&apos; Recommendations with single count modes and
+          queue order, and notifies you inside the phone app when a newer APK build is released on
+          GitHub.
         </p>
       </>
     ),
