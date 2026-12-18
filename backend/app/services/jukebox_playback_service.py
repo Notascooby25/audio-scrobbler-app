@@ -1460,7 +1460,10 @@ def _pick_from_gig_prep(
             uri = tr.get("spotify_uri")
             if not uri or uri in seen_uris:
                 continue
-            if (tr.get("artist") or "").lower() in blocked_artists or (tr.get("title") or "").lower() in blocked_tracks:
+            tr_artist_lower = (tr.get("artist") or "").strip().lower()
+            if tr_artist_lower not in seen_artists_lower:
+                continue
+            if tr_artist_lower in blocked_artists or (tr.get("title") or "").lower() in blocked_tracks:
                 continue
             seen_uris.add(uri)
             candidates.append(tr)
