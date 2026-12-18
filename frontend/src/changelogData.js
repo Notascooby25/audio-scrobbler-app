@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.68.1",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API & Android Help: updated Gig Prep to play exclusively from your upcoming Going gigs (excluding Interested and past gigs).",
+    ],
+  },
+  {
     version: "0.68.0",
     date: "2026-12-18",
     changes: [

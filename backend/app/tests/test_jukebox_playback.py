@@ -1134,6 +1134,28 @@ def test_roll_and_play_on_this_day_gig_prep_and_bbc_6music(db_session, active_us
                 added_at=now,
             )
         )
+        # Past Going concert (must be excluded from Gig Prep)
+        db_session.add(
+            AttendedConcert(
+                user_id=active_user.id,
+                setlist_id="sl-past-1",
+                artist_name="Blur",
+                venue_name="Wembley",
+                city="London",
+                country="UK",
+                event_date=now - timedelta(days=10),
+            )
+        )
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="blurpast01",
+                track_name="Parklife",
+                artist_name="Blur",
+                album_name="Parklife",
+                added_at=now,
+            )
+        )
         # BBC 6 Music scrobble vs Absolute 90s scrobble
         db_session.add(
             ListeningEvent(
@@ -1198,12 +1220,70 @@ def test_roll_and_play_on_this_day_gig_prep_and_bbc_6music(db_session, active_us
 
             res_gig = client.post("/jukebox/roll-and-play", json={"source": "gig_prep"}, headers=jwt_headers)
             assert res_gig.status_code == 200
-            assert set(put_bodies[-1]["uris"]) >= {"spotify:track:otd01", "spotify:track:wetleg01"}
+            gig_uris = set(put_bodies[-1]["uris"])
+            assert "spotify:track:otd01" in gig_uris
+            assert "spotify:track:wetleg01" not in gig_uris
+            assert "spotify:track:blurpast01" not in gig_uris
 
             res_bbc = client.post("/jukebox/roll-and-play", json={"source": "bbc_6music"}, headers=jwt_headers)
             assert res_bbc.status_code == 200
             assert res_bbc.json()["spotify_uri"] == "spotify:track:bbc_resolved_1"
             assert "spotify:track:abs90_ignore" not in put_bodies[-1]["uris"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_gig_prep_ignores_interested_and_past_gigs_when_no_upcoming_going(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add(
+            AttendedConcert(
+                user_id=active_user.id,
+                setlist_id="sl-past-only",
+                artist_name="Blur",
+                venue_name="Wembley",
+                city="London",
+                country="UK",
+                event_date=now - timedelta(days=5),
+            )
+        )
+        disc_gig = DiscoveredGig(
+            source="skiddle",
+            external_id="sk-only-interested",
+            artist_name="Wet Leg",
+            artist_key="wet leg",
+            attraction_names=["Wet Leg"],
+            attraction_keys=["wet leg"],
+            event_name="Wet Leg Live",
+            venue_name="Brixton",
+            city="London",
+            country_code="GB",
+            event_date=(now + timedelta(days=20)).date(),
+        )
+        db_session.add(disc_gig)
+        db_session.flush()
+        db_session.add(DiscoveredGigInterest(user_id=active_user.id, discovered_gig_id=disc_gig.id))
+        db_session.add(
+            LikedTrack(
+                user_id=active_user.id,
+                spotify_track_id="wetleg_only_01",
+                track_name="Chaise Longue",
+                artist_name="Wet Leg",
+                album_name="Wet Leg",
+                added_at=now,
+            )
+        )
+        db_session.commit()
+
+        with patch(
+            "backend.app.services.jukebox_playback_service._refresh_access_token",
+            return_value="fake-access-token",
+        ):
+            res = client.post("/jukebox/roll-and-play", json={"source": "gig_prep"}, headers=jwt_headers)
+            assert res.status_code == 404
+            assert "No upcoming Going gigs found for Gig Prep." in res.json()["detail"]
     finally:
         app.dependency_overrides.clear()
 
