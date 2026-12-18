@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand_accent">#0066FF</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_accent_text">#0056D6</color>
     <color name="brand_accent_soft">#EBF3FF</color>
     <color name="surface_bg">#F7F8FA</color>
     <color name="surface_card">#FFFFFF</color>

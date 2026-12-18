@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Scrobbler Jukebox</string>
     <string name="setup_subtitle">Spin custom mixes or standard jukeboxes on your phone and Android Auto.</string>
+    <string name="btn_help">Help</string>
     <string name="btn_setup">Setup</string>
     <string name="btn_hide_setup">Hide Setup</string>
     <string name="status_connected_short">Connected to server</string>
@@ -19,6 +20,7 @@
 
     <string name="custom_section_title">My Custom Jukeboxes</string>
     <string name="btn_new_custom">+ New</string>
+    <string name="cd_new_custom">Create new custom jukebox</string>
     <string name="custom_empty_hint">Tap + New to build your own Jukebox mix (for example, 80s &amp; 90s Pop Albums).</string>
     <string name="custom_all_hidden_hint">All custom jukeboxes are hidden. Expand Hidden Profiles below to restore them.</string>
     <string name="btn_play_preset">Play</string>
@@ -26,6 +28,11 @@
     <string name="btn_hide_preset">Hide</string>
     <string name="btn_unhide_preset">Unhide</string>
     <string name="btn_delete_preset">Delete</string>
+    <string name="cd_play_preset">Play %1$s</string>
+    <string name="cd_hide_preset">Hide %1$s</string>
+    <string name="cd_unhide_preset">Unhide %1$s</string>
+    <string name="cd_edit_preset">Edit %1$s</string>
+    <string name="cd_delete_preset">Delete %1$s</string>
 
     <string name="customizer_title_new">New Custom Jukebox</string>
     <string name="customizer_title_edit">Edit Custom Jukebox</string>
@@ -53,6 +60,17 @@
     <string name="backup_section_hint">Save or restore your custom and standard jukebox profiles as a JSON file.</string>
     <string name="aa_checklist_title">Android Auto Setup Checklist</string>
     <string name="aa_checklist_body">1. Open phone Settings → Android Auto → tap Version 10 times to unlock Developer settings.\n2. Tap ⋮ (top-right) → Developer settings → enable Unknown sources (required for Scrobbler Jukebox to appear in Customise launcher; force-stop Android Auto or restart your phone if it does not show straight away).\n3. Keep Spotify signed in on your phone. In your car, open Scrobbler Jukebox to see My Jukeboxes, Spin, Decades, and Forgotten.</string>
+
+    <string name="help_dialog_title">Jukebox Help &amp; Guide</string>
+    <string name="help_dialog_close">Close</string>
+    <string name="help_setup_title">1. Setting up the app &amp; Android Auto</string>
+    <string name="help_setup_body">• Server URL: paste your root web address only (e.g. https://your-site.uk), not the /jukebox/roll-and-play shortcut URL.\n• Shortcut Token: in the web app, go to Settings → General → Album Jukebox, generate a jbx_… token, and paste it into Setup.\n• Cloudflare Access (optional): if your site sits behind Cloudflare Access, enter your Service Token Client ID and Secret.\n• Android Auto: open phone Settings → Android Auto → tap Version 10 times → ⋮ → Developer settings → enable Unknown sources. Keep Spotify Premium signed in on your phone.</string>
+    <string name="help_sources_title">2. What each Collection / Source means</string>
+    <string name="help_sources_body">• My Library (Albums): picks from your Spotify Saved Albums (or most-scrobbled Library Archive).\n• 1001 Albums / Rough Trade Top 100 (Albums): picks from those curated lists, tracking your play counts.\n• Today\'s Daily Pick (Album): one shared album pick for today from your library.\n• Liked Songs (Singles): queues up to 75 tracks from your Spotify Liked Songs.\n• Listening History (Singles): draws from every Spotify-playable track in your full scrobble history, even if you never hearted it on Spotify.\n• Forgotten Favourites (Singles): tracks with 3+ past plays that you haven\'t played in 90+ days.\n• Time Capsule (Singles): tracks you were listening to around this exact week 1–10 years ago.\n• Gig Prep (Singles): queues tracks by artists from your upcoming Going and Interested gigs.\n• BBC 6 Music Finds (Singles): tracks you scrobbled from BBC Radio 6 Music or BBC Sounds (falling back to recent 6 Music airplay if none are saved).\n• Friends\' Recommendations (Singles): starts the queue with tracks recommended by friends, then pads up to 75 tracks using matching artists &amp; genres from your library and Spotify.</string>
+    <string name="help_modes_title">3. Count Modes, Queue Order &amp; Filters</string>
+    <string name="help_modes_body">• Count mode (Pick from): works for both Albums and Singles. Heavy Rotation / Most Played focuses on your top-played tracks; One-Hit Wonders picks tracks played only 1–2 times ever; Recent Obsessions picks tracks played heavily in the last 90 days; Unplayed and Least Played favour unheard or rare picks.\n• Queue order (Singles): Random shuffles the queue, or sort by Most Played First, Least Played First, or Newest First.\n• Decades &amp; Genres: leave blank for any era/style, or tick chips to combine multiple decades and genres.</string>
+    <string name="help_profiles_title">4. Hiding Profiles, Backups &amp; Updates</string>
+    <string name="help_profiles_body">• Hide / Unhide: tucks away standard or custom profiles you don\'t use without deleting them, and removes them from Android Auto. Expand Hidden Profiles at the bottom to restore any profile.\n• Reset defaults: restores all built-in Standard Jukeboxes (including new defaults).\n• Backup Profiles: Export saves both custom and standard profiles to JSON; Import lets you Merge or Replace.\n• Updates: Install Update downloads new GitHub APK releases in place while keeping your settings and profiles.</string>
 
     <string name="update_banner_title">Update available: v%1$s (build #%2$d)</string>
     <string name="update_banner_body">Tap Install Update to download and install directly in the app while keeping your saved settings and presets.</string>

@@ -7,7 +7,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +21,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.audioscrobbler.jukebox.databinding.ActivityMainBinding
 import uk.audioscrobbler.jukebox.databinding.DialogJukeboxCustomizerBinding
+import uk.audioscrobbler.jukebox.databinding.DialogJukeboxHelpBinding
 import java.io.File
 import java.util.UUID
 
@@ -40,11 +44,18 @@ class MainActivity : AppCompatActivity() {
 
     private var setupExpanded = false
     private var hiddenExpanded = false
+    private var isBusy = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
     private var standardPresets: MutableList<CustomPreset> = mutableListOf()
     private var pendingUpdate: AppUpdateInfo? = null
     private var pendingInstallApkFile: File? = null
     private var downloadingApk = false
+
+    private val setupBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            setSetupExpanded(false)
+        }
+    }
 
     private val installPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -76,13 +87,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemWindowInsets()
+        onBackPressedDispatcher.addCallback(this, setupBackCallback)
 
         prefs = SecurePreferences(applicationContext)
         loadSavedSettings()
@@ -90,7 +102,11 @@ class MainActivity : AppCompatActivity() {
         standardPresets = prefs.loadStandardPresets().toMutableList()
 
         val initialConfig = prefs.loadConfig()
-        setSetupExpanded(!initialConfig.isConfigured())
+        val restoredSetup = savedInstanceState?.getBoolean(STATE_SETUP_EXPANDED, !initialConfig.isConfigured())
+            ?: !initialConfig.isConfigured()
+        hiddenExpanded = savedInstanceState?.getBoolean(STATE_HIDDEN_EXPANDED, false) ?: false
+
+        setSetupExpanded(restoredSetup)
         updateConnectionSummary(initialConfig)
         renderAllPresets()
 
@@ -99,6 +115,10 @@ class MainActivity : AppCompatActivity() {
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE,
         )
+
+        binding.btnHelp.setOnClickListener {
+            openHelpDialog()
+        }
 
         binding.btnToggleSetup.setOnClickListener {
             setSetupExpanded(!setupExpanded)
@@ -157,39 +177,70 @@ class MainActivity : AppCompatActivity() {
         runUpdateCheck(manual = false)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SETUP_EXPANDED, setupExpanded)
+        outState.putBoolean(STATE_HIDDEN_EXPANDED, hiddenExpanded)
+    }
+
     override fun onDestroy() {
         uiScope.cancel()
         super.onDestroy()
     }
 
     private fun applySystemWindowInsets() {
+        val header = binding.headerBar
+        val headerBase = EdgeInsets(
+            left = header.paddingLeft,
+            top = header.paddingTop,
+            right = header.paddingRight,
+            bottom = header.paddingBottom,
+        )
         val scrollView = binding.scrollMain
-        val basePadding = EdgeInsets(
+        val scrollBase = EdgeInsets(
             left = scrollView.paddingLeft,
             top = scrollView.paddingTop,
             right = scrollView.paddingRight,
             bottom = scrollView.paddingBottom,
         )
-        ViewCompat.setOnApplyWindowInsetsListener(scrollView) { view, windowInsets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, windowInsets ->
             val sys = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            val target = WindowInsetsHelper.combinePadding(
-                basePadding = basePadding,
-                systemBars = EdgeInsets(sys.left, sys.top, sys.right, sys.bottom),
-                displayCutout = EdgeInsets(cutout.left, cutout.top, cutout.right, cutout.bottom),
-                ime = EdgeInsets(ime.left, ime.top, ime.right, ime.bottom),
+
+            val headerPadding = WindowInsetsHelper.combinePadding(
+                basePadding = headerBase,
+                systemBars = EdgeInsets(sys.left, sys.top, sys.right, 0),
+                displayCutout = EdgeInsets(cutout.left, cutout.top, cutout.right, 0),
             )
-            view.setPadding(target.left, target.top, target.right, target.bottom)
+            header.setPadding(headerPadding.left, headerPadding.top, headerPadding.right, headerPadding.bottom)
+
+            val scrollPadding = WindowInsetsHelper.combinePadding(
+                basePadding = scrollBase,
+                systemBars = EdgeInsets(sys.left, 0, sys.right, sys.bottom),
+                displayCutout = EdgeInsets(cutout.left, 0, cutout.right, cutout.bottom),
+                ime = EdgeInsets(ime.left, 0, ime.right, ime.bottom),
+            )
+            scrollView.setPadding(scrollPadding.left, scrollPadding.top, scrollPadding.right, scrollPadding.bottom)
             windowInsets
         }
-        ViewCompat.requestApplyInsets(scrollView)
+        ViewCompat.requestApplyInsets(binding.rootContainer)
     }
 
     private fun setSetupExpanded(expanded: Boolean) {
         setupExpanded = expanded
+        setupBackCallback.isEnabled = expanded
         binding.layoutSetupContainer.visibility = if (expanded) View.VISIBLE else View.GONE
         binding.btnToggleSetup.text = getString(if (expanded) R.string.btn_hide_setup else R.string.btn_setup)
+    }
+
+    private fun openHelpDialog() {
+        val helpBinding = DialogJukeboxHelpBinding.inflate(layoutInflater)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.help_dialog_title)
+            .setView(helpBinding.root)
+            .setPositiveButton(R.string.help_dialog_close, null)
+            .show()
     }
 
     private fun updateConnectionSummary(config: JukeboxConfig) {
@@ -200,9 +251,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showStatus(message: String) {
+    private fun showStatus(message: String, showSnackbar: Boolean = false) {
         binding.cardStatus.visibility = View.VISIBLE
         binding.txtStatus.text = message
+        if (showSnackbar) {
+            Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
+        }
     }
 
     private fun loadSavedSettings() {
@@ -217,7 +271,7 @@ class MainActivity : AppCompatActivity() {
         val config = prefs.loadConfig()
         if (config.isConfigured()) return config
         setSetupExpanded(true)
-        showStatus("Enter your server URL and jbx_ token in Setup first.")
+        showStatus("Enter your server URL and jbx_ token in Setup first.", showSnackbar = true)
         return null
     }
 
@@ -227,15 +281,22 @@ class MainActivity : AppCompatActivity() {
         val cfId = binding.inputCfClientId.text?.toString().orEmpty().trim()
         val cfSecret = binding.inputCfClientSecret.text?.toString().orEmpty().trim()
 
+        binding.tilServerUrl.error = null
+        binding.tilJukeboxToken.error = null
+
         val normalizedUrl = try {
             JukeboxConfig.normalizeBaseUrl(rawUrl)
         } catch (exc: IllegalArgumentException) {
-            showStatus(exc.message ?: "Invalid server URL.")
+            val msg = exc.message ?: "Invalid server URL."
+            binding.tilServerUrl.error = msg
+            showStatus(msg)
             return null
         }
 
         if (token.isEmpty()) {
-            showStatus("Enter your jbx_ shortcut token from Settings → General → Album Jukebox.")
+            val msg = "Enter your jbx_ shortcut token from Settings → General → Album Jukebox."
+            binding.tilJukeboxToken.error = msg
+            showStatus(msg)
             return null
         }
 
@@ -249,7 +310,7 @@ class MainActivity : AppCompatActivity() {
         binding.inputServerUrl.setText(normalizedUrl)
         updateConnectionSummary(config)
         if (showStatus) {
-            showStatus("Setup saved securely on this device.")
+            showStatus("Setup saved securely on this device.", showSnackbar = true)
         }
         return config
     }
@@ -303,12 +364,14 @@ class MainActivity : AppCompatActivity() {
         setHiddenExpanded(hiddenExpanded)
 
         hiddenItems.forEach { (preset, isStandard) ->
-            binding.containerHiddenPresets.addView(inflatePresetCard(preset, isStandard))
+            binding.containerHiddenPresets.addView(
+                inflatePresetCard(preset, isStandard, binding.containerHiddenPresets)
+            )
         }
     }
 
     private fun renderPresetList(
-        container: android.widget.LinearLayout,
+        container: LinearLayout,
         emptyView: TextView,
         presets: List<CustomPreset>,
         isStandard: Boolean,
@@ -317,33 +380,52 @@ class MainActivity : AppCompatActivity() {
         emptyView.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
 
         presets.forEach { preset ->
-            container.addView(inflatePresetCard(preset, isStandard))
+            container.addView(inflatePresetCard(preset, isStandard, container))
         }
     }
 
-    private fun inflatePresetCard(preset: CustomPreset, isStandard: Boolean): View {
-        val card = layoutInflater.inflate(R.layout.item_custom_preset, binding.containerCustomPresets, false)
+    private fun inflatePresetCard(
+        preset: CustomPreset,
+        isStandard: Boolean,
+        parentContainer: LinearLayout,
+    ): View {
+        val card = layoutInflater.inflate(R.layout.item_custom_preset, parentContainer, false)
         card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
         card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
 
-        val triggerPlay = {
+        val btnPlay = card.findViewById<MaterialButton>(R.id.btnPresetPlay)
+        btnPlay.isEnabled = !isBusy
+        btnPlay.contentDescription = getString(R.string.cd_play_preset, preset.title)
+        btnPlay.setOnClickListener {
+            if (isBusy) return@setOnClickListener
             val config = requireConfiguredOrOpenSetup()
             if (config != null) {
                 runSpin(config, preset.toRollRequest(), preset.title)
             }
         }
 
-        card.setOnClickListener { triggerPlay() }
-        card.findViewById<MaterialButton>(R.id.btnPresetPlay).setOnClickListener { triggerPlay() }
         val btnHide = card.findViewById<MaterialButton>(R.id.btnPresetToggleHide)
+        btnHide.isEnabled = !isBusy
         btnHide.text = getString(if (preset.hidden) R.string.btn_unhide_preset else R.string.btn_hide_preset)
+        btnHide.contentDescription = getString(
+            if (preset.hidden) R.string.cd_unhide_preset else R.string.cd_hide_preset,
+            preset.title,
+        )
         btnHide.setOnClickListener {
             togglePresetHidden(preset, isStandard = isStandard)
         }
-        card.findViewById<MaterialButton>(R.id.btnPresetEdit).setOnClickListener {
+
+        val btnEdit = card.findViewById<MaterialButton>(R.id.btnPresetEdit)
+        btnEdit.isEnabled = !isBusy
+        btnEdit.contentDescription = getString(R.string.cd_edit_preset, preset.title)
+        btnEdit.setOnClickListener {
             openCustomizerDialog(existing = preset, isStandard = isStandard)
         }
-        card.findViewById<MaterialButton>(R.id.btnPresetDelete).setOnClickListener {
+
+        val btnDelete = card.findViewById<MaterialButton>(R.id.btnPresetDelete)
+        btnDelete.isEnabled = !isBusy
+        btnDelete.contentDescription = getString(R.string.cd_delete_preset, preset.title)
+        btnDelete.setOnClickListener {
             confirmDeletePreset(preset, isStandard = isStandard)
         }
         return card
@@ -362,7 +444,7 @@ class MainActivity : AppCompatActivity() {
         }
         renderAllPresets()
         val verb = if (nextHidden) "Hidden" else "Restored"
-        showStatus("$verb \"${preset.title}\".")
+        showStatus("$verb \"${preset.title}\".", showSnackbar = true)
     }
 
     private fun confirmDeletePreset(preset: CustomPreset, isStandard: Boolean) {
@@ -380,7 +462,7 @@ class MainActivity : AppCompatActivity() {
                     prefs.saveCustomPresets(customPresets)
                 }
                 renderAllPresets()
-                showStatus("Deleted \"${preset.title}\".")
+                showStatus("Deleted \"${preset.title}\".", showSnackbar = true)
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -393,7 +475,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Reset") { _, _ ->
                 standardPresets = prefs.resetStandardPresets().toMutableList()
                 renderAllPresets()
-                showStatus("Restored default standard jukeboxes.")
+                showStatus("Restored default standard jukeboxes.", showSnackbar = true)
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -687,14 +769,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runSpin(config: JukeboxConfig, rollRequest: RollRequest, label: String) {
+        if (isBusy) return
         setBusy(true)
         showStatus("Spinning \"$label\"…")
         uiScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { apiClient.rollAndPlay(config, rollRequest) }
-                showStatus("Playing: ${result.title} — ${result.artist}")
+                showStatus("Playing: ${result.title} — ${result.artist}", showSnackbar = true)
             } catch (exc: Exception) {
-                showStatus(exc.message ?: "Spin failed.")
+                showStatus(exc.message ?: "Spin failed.", showSnackbar = true)
             } finally {
                 setBusy(false)
             }
@@ -720,7 +803,7 @@ class MainActivity : AppCompatActivity() {
                             showUpdateBanner(info)
                         }
                         if (manual) {
-                            showStatus("Update available: v${info.versionName} (build #${info.versionCode}).")
+                            showStatus("Update available: v${info.versionName} (build #${info.versionCode}).", showSnackbar = true)
                         }
                     }
                     is UpdateCheckResult.UpToDate -> {
@@ -729,13 +812,14 @@ class MainActivity : AppCompatActivity() {
                         clearCachedUpdateApks()
                         if (manual) {
                             showStatus(
-                                "You are on the latest version (v${BuildConfig.VERSION_NAME}, build #${BuildConfig.VERSION_CODE})."
+                                "You are on the latest version (v${BuildConfig.VERSION_NAME}, build #${BuildConfig.VERSION_CODE}).",
+                                showSnackbar = true,
                             )
                         }
                     }
                     is UpdateCheckResult.Failed -> {
                         if (manual) {
-                            showStatus("Could not check for updates: ${result.reason}")
+                            showStatus("Could not check for updates: ${result.reason}", showSnackbar = true)
                         }
                     }
                 }
@@ -888,11 +972,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setBusy(busy: Boolean) {
+        isBusy = busy
+        binding.progressBusy.visibility = if (busy) View.VISIBLE else View.GONE
         binding.btnSave.isEnabled = !busy
         binding.btnTestConnection.isEnabled = !busy
         binding.btnNewPreset.isEnabled = !busy
         binding.btnResetStandard.isEnabled = !busy
         binding.btnExportProfiles.isEnabled = !busy
         binding.btnImportProfiles.isEnabled = !busy
+
+        listOf(
+            binding.containerCustomPresets,
+            binding.containerStandardPresets,
+            binding.containerHiddenPresets,
+        ).forEach { container ->
+            for (i in 0 until container.childCount) {
+                val card = container.getChildAt(i)
+                card.findViewById<MaterialButton?>(R.id.btnPresetPlay)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetToggleHide)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetEdit)?.isEnabled = !busy
+                card.findViewById<MaterialButton?>(R.id.btnPresetDelete)?.isEnabled = !busy
+            }
+        }
+    }
+
+    companion object {
+        private const val STATE_SETUP_EXPANDED = "state_setup_expanded"
+        private const val STATE_HIDDEN_EXPANDED = "state_hidden_expanded"
     }
 }
