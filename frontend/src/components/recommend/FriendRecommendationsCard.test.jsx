@@ -59,12 +59,18 @@ async function renderCard(picks) {
 const featured = (container) => container.querySelector(".friend-recs__featured");
 
 describe("FriendRecommendationsCard", () => {
-  it("renders null when there are no recommendations", async () => {
+  it("renders a compact strip with View all link when there are no recommendations", async () => {
     vi.spyOn(api, "fetchActiveRecommendations").mockResolvedValue([]);
     const { container } = render(<FriendRecommendationsCard token="test-token" />);
     await waitFor(() => {
-      expect(container.firstChild).toBeNull();
+      expect(
+        screen.getByRole("heading", { name: "Recommendations", level: 2 })
+      ).toBeInTheDocument();
     });
+    expect(container.querySelector(".friend-recs--compact")).not.toBeNull();
+    expect(screen.getByText("0 new")).toBeInTheDocument();
+    const viewAll = screen.getByRole("link", { name: "View all" });
+    expect(viewAll).toHaveAttribute("href", "/friend-recommendations");
   });
 
   it("shows the heading, the count and the featured pick", async () => {
@@ -156,7 +162,7 @@ describe("FriendRecommendationsCard", () => {
     expect(featured(container)).toHaveTextContent("Alice recommends");
   });
 
-  it("Not for me marks the pick dismissed and removes the whole card for the last pick", async () => {
+  it("Not for me marks the pick dismissed and collapses to the compact strip for the last pick", async () => {
     const updateSpy = vi
       .spyOn(api, "updateRecommendationStatus")
       .mockResolvedValue({ id: 1, status: "dismissed" });
@@ -170,7 +176,8 @@ describe("FriendRecommendationsCard", () => {
         recommendationId: 1,
         status: "dismissed",
       });
-      expect(container.firstChild).toBeNull();
+      expect(container.querySelector(".friend-recs--compact")).not.toBeNull();
+      expect(screen.getByText("0 new")).toBeInTheDocument();
     });
   });
 

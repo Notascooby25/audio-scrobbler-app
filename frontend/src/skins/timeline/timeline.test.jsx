@@ -297,6 +297,7 @@ describe("Timeline Skin: Token Contract, Rules & Contrast Matrix", () => {
         { path: "/following", backLabel: "Back to Profile" },
         { path: "/connect", backLabel: "Back to Profile" },
         { path: "/changelog", backLabel: "Back to Profile" },
+        { path: "/friend-recommendations", backLabel: "Back to Play" },
         { path: "/gigs/101", backLabel: "Back to Gigs" },
       ];
 

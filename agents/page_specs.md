@@ -171,6 +171,7 @@ Sections in page order:
 - The list of people you follow: `GET /users/me/following`.
 - "Discover Users" search: `GET /users/search`. Follow and unfollow via
   `FollowButton`.
+- Compact **Recommendations** link to `/friend-recommendations` alongside the `Following` / `Leaderboard` tabs.
 
 ## 7. Settings: `/settings`
 

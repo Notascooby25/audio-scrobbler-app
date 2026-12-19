@@ -58,6 +58,9 @@ function getSubpageInfo(pathname) {
   if (pathname === "/changelog") {
     return { label: "Back to Profile", to: "/profile" };
   }
+  if (pathname === "/friend-recommendations") {
+    return { label: "Back to Play", to: "/play" };
+  }
   return null;
 }
 

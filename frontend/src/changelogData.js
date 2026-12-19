@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.1",
+    date: "2026-12-19",
+    changes: [
+      "Recommendations Links: added a permanent compact Recommendations strip on Play (even when you have 0 new picks) and a Recommendations link on the Friends page, plus a Back to Play header link in Sleeve and Timeline skins.",
+    ],
+  },
+  {
     version: "0.69.0",
     date: "2026-12-19",
     changes: [

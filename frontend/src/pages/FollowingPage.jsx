@@ -173,7 +173,17 @@ export default function FollowingPage() {
 
   return (
     <AnalyticsPage eyebrow="Community" title="Friends">
-      <div className="library-segmented-group" style={{ marginBottom: "16px" }}>
+      <div
+        className="library-segmented-group"
+        style={{
+          marginBottom: "16px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}
+      >
         <div className="segmented-tabs" role="tablist" aria-label="Following tabs">
           <button
             type="button"
@@ -194,6 +204,9 @@ export default function FollowingPage() {
             Leaderboard
           </button>
         </div>
+        <Link className="settings-link" to="/friend-recommendations">
+          Recommendations
+        </Link>
       </div>
 
       {!session?.accessToken && <p className="notice">Sign in to see who you follow.</p>}
