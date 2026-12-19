@@ -421,7 +421,9 @@ class MainActivity : AppCompatActivity() {
                     isBusy = isBusy,
                 )
             }
-        )
+        ) {
+            binding.containerCustomPresets.requestLayout()
+        }
     }
 
     private fun renderStandardPresets() {
@@ -448,7 +450,9 @@ class MainActivity : AppCompatActivity() {
                     isBusy = isBusy,
                 )
             }
-        )
+        ) {
+            binding.containerStandardPresets.requestLayout()
+        }
     }
 
     private fun renderHiddenPresets() {
