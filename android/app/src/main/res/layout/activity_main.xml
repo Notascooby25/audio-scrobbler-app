@@ -429,13 +429,12 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
-                    <androidx.recyclerview.widget.RecyclerView
+                    <LinearLayout
                         android:id="@+id/containerCustomPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never" />
+                        android:orientation="vertical" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnToggleCustomMore"
@@ -503,13 +502,12 @@
                         android:textSize="13sp"
                         android:visibility="gone" />
 
-                    <androidx.recyclerview.widget.RecyclerView
+                    <LinearLayout
                         android:id="@+id/containerStandardPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never" />
+                        android:orientation="vertical" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnToggleStandardMore"
@@ -570,13 +568,12 @@
                             android:textColor="@color/brand_accent_text" />
                     </LinearLayout>
 
-                    <androidx.recyclerview.widget.RecyclerView
+                    <LinearLayout
                         android:id="@+id/containerHiddenPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never"
+                        android:orientation="vertical"
                         android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

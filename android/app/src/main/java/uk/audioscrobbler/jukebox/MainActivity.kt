@@ -15,7 +15,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -108,22 +107,6 @@ class MainActivity : AppCompatActivity() {
         customAdapter = createPresetAdapter()
         standardAdapter = createPresetAdapter()
         hiddenAdapter = createPresetAdapter()
-
-        binding.containerCustomPresets.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = customAdapter
-            itemAnimator = null
-        }
-        binding.containerStandardPresets.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = standardAdapter
-            itemAnimator = null
-        }
-        binding.containerHiddenPresets.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = hiddenAdapter
-            itemAnimator = null
-        }
 
         val initialConfig = prefs.loadConfig()
         val restoredSetup = savedInstanceState?.getBoolean(STATE_SETUP_EXPANDED, !initialConfig.isConfigured())
@@ -409,7 +392,8 @@ class MainActivity : AppCompatActivity() {
             if (customExpanded) R.string.btn_view_less else R.string.btn_view_more
         )
         val displayed = if (customExpanded || !hasMore) visible else visible.take(MAX_COLLAPSED_PRESETS)
-        customAdapter.submitList(
+        customAdapter.renderInto(
+            binding.containerCustomPresets,
             displayed.mapIndexed { idx, preset ->
                 PresetListItem(
                     preset = preset,
@@ -420,14 +404,8 @@ class MainActivity : AppCompatActivity() {
                     canMoveDown = idx < visible.size - 1,
                     isBusy = isBusy,
                 )
-            }
-        ) {
-            binding.containerCustomPresets.post {
-                binding.containerCustomPresets.invalidate()
-                binding.containerCustomPresets.requestLayout()
-                (binding.containerCustomPresets.parent as? View)?.requestLayout()
-            }
-        }
+            },
+        )
     }
 
     private fun renderStandardPresets() {
@@ -442,7 +420,8 @@ class MainActivity : AppCompatActivity() {
             if (standardExpanded) R.string.btn_view_less else R.string.btn_view_more
         )
         val displayed = if (standardExpanded || !hasMore) visible else visible.take(MAX_COLLAPSED_PRESETS)
-        standardAdapter.submitList(
+        standardAdapter.renderInto(
+            binding.containerStandardPresets,
             displayed.mapIndexed { idx, preset ->
                 PresetListItem(
                     preset = preset,
@@ -453,14 +432,8 @@ class MainActivity : AppCompatActivity() {
                     canMoveDown = idx < visible.size - 1,
                     isBusy = isBusy,
                 )
-            }
-        ) {
-            binding.containerStandardPresets.post {
-                binding.containerStandardPresets.invalidate()
-                binding.containerStandardPresets.requestLayout()
-                (binding.containerStandardPresets.parent as? View)?.requestLayout()
-            }
-        }
+            },
+        )
     }
 
     private fun renderHiddenPresets() {
@@ -469,14 +442,15 @@ class MainActivity : AppCompatActivity() {
         if (hiddenItems.isEmpty()) {
             binding.cardHiddenPresets.visibility = View.GONE
             hiddenExpanded = false
-            hiddenAdapter.submitList(emptyList())
+            hiddenAdapter.renderInto(binding.containerHiddenPresets, emptyList())
             return
         }
         binding.cardHiddenPresets.visibility = View.VISIBLE
         binding.txtHiddenSectionTitle.text = getString(R.string.hidden_section_title, hiddenItems.size)
         setHiddenExpanded(hiddenExpanded)
 
-        hiddenAdapter.submitList(
+        hiddenAdapter.renderInto(
+            binding.containerHiddenPresets,
             hiddenItems.map { (preset, isStandard) ->
                 PresetListItem(
                     preset = preset,
@@ -487,7 +461,7 @@ class MainActivity : AppCompatActivity() {
                     canMoveDown = false,
                     isBusy = isBusy,
                 )
-            }
+            },
         )
     }
 
