@@ -274,4 +274,36 @@ describe("FriendRecommendationsCard", () => {
     const { container } = await renderCard([alice, bob]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
+
+  it("renders a View all link to /friend-recommendations and submits thumbs up with optional reply", async () => {
+    const feedbackSpy = vi.spyOn(api, "updateRecommendationFeedback").mockResolvedValue({
+      ...alice,
+      status: "listened",
+      rating: "up",
+      reply_note: "Banger!",
+    });
+
+    const { container } = await renderCard([alice, bob]);
+    const viewAll = screen.getByRole("link", { name: "View all" });
+    expect(viewAll).toHaveAttribute("href", "/friend-recommendations");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    fireEvent.change(screen.getByPlaceholderText("Optional reply before rating..."), {
+      target: { value: "Banger!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Thumbs up: Glasgow" }));
+
+    await waitFor(() => {
+      expect(feedbackSpy).toHaveBeenCalledWith({
+        token: "test-token",
+        recommendationId: 1,
+        rating: "up",
+        replyNote: "Banger!",
+      });
+    });
+
+    await waitFor(() => {
+      expect(featured(container)).toHaveTextContent("Bob recommends");
+    });
+  });
 });

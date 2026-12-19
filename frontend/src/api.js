@@ -685,6 +685,29 @@ export async function updateRecommendationStatus({ token, recommendationId, stat
   return parseResponse(res);
 }
 
+export async function fetchRecommendationHistory({ token, direction = "received" }) {
+  const params = new URLSearchParams({ direction });
+  const res = await fetch(`${API_BASE_URL}/recommendations/history?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(res);
+}
+
+export async function updateRecommendationFeedback({ token, recommendationId, rating, replyNote }) {
+  const body = {};
+  if (rating !== undefined) body.rating = rating;
+  if (replyNote !== undefined) body.reply_note = replyNote;
+  const res = await fetch(`${API_BASE_URL}/recommendations/${recommendationId}/feedback`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  return parseResponse(res);
+}
+
 export async function subscribeToPushNotifications({ token, subscription }) {
   const res = await fetch(`${API_BASE_URL}/notifications/push/subscribe`, {
     method: "POST",

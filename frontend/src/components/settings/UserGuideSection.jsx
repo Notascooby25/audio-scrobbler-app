@@ -310,8 +310,10 @@ export default function UserGuideSection() {
           <li>
             <strong>Recommend Music to Friends:</strong> Tap the share icon next to the heart on a
             track or album, pick a friend you follow, add an optional note, and send. Your friend
-            sees it at the top of their Play page, and gets a phone alert if notifications are on.
-            Use <em>Clear read notifications</em> to tidy your notification list.
+            sees it at the top of their Play page, can rate it with a thumbs up or down and send a
+            reply, and gets a phone alert if notifications are on. Use <em>View all</em> (or{" "}
+            <em>Account menu → Recommendations</em>) to browse all Received and Sent recommendations
+            and track your thumbs up / down success rate.
           </li>
           <li>
             <strong>Theme & Accent Colour Personalization:</strong> Make the site feel like yours by

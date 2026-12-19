@@ -283,9 +283,10 @@ const FAQ_DATA = [
         </p>
         <p>
           Your friend sees it at the top of their <strong>Play</strong> page under{" "}
-          <em>Recommendations</em>, with a button to play it, and gets a phone alert if they have
-          notifications on. Use <em>Clear read notifications</em> to tidy your own notification
-          list.
+          <em>Recommendations</em>, with buttons to play it, rate it with a thumbs up or down, and
+          leave a quick reply. Both of you can also open <em>View all</em> (or{" "}
+          <strong>Account menu → Recommendations</strong>) to browse past Received and Sent picks
+          and see your thumbs up / down hit rate.
         </p>
       </>
     ),

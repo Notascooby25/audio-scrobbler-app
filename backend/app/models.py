@@ -336,6 +336,9 @@ class MusicRecommendation(Base):
     spotify_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(String(280), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", index=True)
+    rating: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    reply_note: Mapped[str | None] = mapped_column(String(280), nullable=True)
+    rated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 

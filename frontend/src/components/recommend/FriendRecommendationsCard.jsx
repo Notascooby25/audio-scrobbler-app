@@ -1,51 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
-import { fetchActiveRecommendations, updateRecommendationStatus } from "../../api";
+import { Link, useInRouterContext } from "react-router-dom";
+import {
+  fetchActiveRecommendations,
+  updateRecommendationFeedback,
+  updateRecommendationStatus,
+} from "../../api";
+import {
+  buildSpotifyUrl,
+  metaOf,
+  parseHttps,
+  ThumbDownIcon,
+  ThumbUpIcon,
+} from "./recommendationUtils";
 
 const MAX_ROWS = 4;
 
-// Links and cover art come from another user, so only trust plain https values.
-function parseHttps(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-function safeSpotifyUrl(value) {
-  const url = parseHttps(value);
-  return url && url.hostname === "open.spotify.com" ? url.href : null;
-}
-
-function buildSpotifyUrl(rec) {
-  const direct = safeSpotifyUrl(rec.spotify_url);
-  if (direct) return direct;
-  if (rec.spotify_uri) {
-    const parts = rec.spotify_uri.split(":");
-    const spotifyId = parts.pop();
-    const type =
-      parts.pop() ||
-      (rec.item_type === "album" ? "album" : rec.item_type === "artist" ? "artist" : "track");
-    return `https://open.spotify.com/${type}/${spotifyId}`;
-  }
-  const query =
-    rec.item_type === "artist"
-      ? rec.artist_name || rec.title
-      : `${rec.artist_name || ""} ${rec.title}`.trim();
-  return `https://open.spotify.com/search/${encodeURIComponent(query)}`;
-}
-
 function senderOf(rec) {
   return rec.sender_name || "A friend";
-}
-
-function metaOf(rec) {
-  if (rec.item_type === "artist") return "Artist";
-  const kind = rec.item_type === "album" ? "Album" : "Song";
-  const base = rec.artist_name ? `${kind} by ${rec.artist_name}` : kind;
-  const album = rec.album_name && rec.album_name !== rec.title ? ` · ${rec.album_name}` : "";
-  return rec.item_type === "album" ? base : `${base}${album}`;
 }
 
 function Art({ rec }) {
@@ -61,11 +32,14 @@ function Art({ rec }) {
 }
 
 export default function FriendRecommendationsCard({ token }) {
+  const inRouter = useInRouterContext();
   const [recommendations, setRecommendations] = useState([]);
   const [featuredId, setFeaturedId] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [busyIds, setBusyIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyDraft, setReplyDraft] = useState("");
   const busyRef = useRef(new Set());
   const titleRef = useRef(null);
   const focusAfterPromote = useRef(false);
@@ -102,6 +76,8 @@ export default function FriendRecommendationsCard({ token }) {
   const promote = (id) => {
     focusAfterPromote.current = true;
     setFeaturedId(id);
+    setReplyOpen(false);
+    setReplyDraft("");
   };
 
   const settle = async (rec, status, beforeSave) => {
@@ -115,6 +91,29 @@ export default function FriendRecommendationsCard({ token }) {
       setFeaturedId((prev) => (prev === rec.id ? null : prev));
     } catch {
       // Keep the pick so it is not lost; the next load will show it again.
+    } finally {
+      busyRef.current.delete(rec.id);
+      setBusyIds(new Set(busyRef.current));
+    }
+  };
+
+  const rate = async (rec, rating) => {
+    if (busyRef.current.has(rec.id)) return;
+    busyRef.current.add(rec.id);
+    setBusyIds(new Set(busyRef.current));
+    try {
+      await updateRecommendationFeedback({
+        token,
+        recommendationId: rec.id,
+        rating,
+        replyNote: replyDraft.trim() ? replyDraft.trim() : undefined,
+      });
+      setRecommendations((prev) => prev.filter((r) => r.id !== rec.id));
+      setFeaturedId((prev) => (prev === rec.id ? null : prev));
+      setReplyOpen(false);
+      setReplyDraft("");
+    } catch {
+      // Keep the pick so it is not lost.
     } finally {
       busyRef.current.delete(rec.id);
       setBusyIds(new Set(busyRef.current));
@@ -137,6 +136,15 @@ export default function FriendRecommendationsCard({ token }) {
           Recommendations
         </h2>
         <span className="friend-recs__count">{recommendations.length} new</span>
+        {inRouter ? (
+          <Link className="friend-recs__view-all" to="/friend-recommendations">
+            View all
+          </Link>
+        ) : (
+          <a className="friend-recs__view-all" href="/friend-recommendations">
+            View all
+          </a>
+        )}
       </div>
 
       <div className="friend-recs__featured">
@@ -166,6 +174,34 @@ export default function FriendRecommendationsCard({ token }) {
             </button>
             <button
               type="button"
+              className="friend-recs__btn friend-recs__btn--thumb"
+              aria-label={`Thumbs up: ${featured.title}`}
+              disabled={busyIds.has(featured.id)}
+              onClick={() => rate(featured, "up")}
+            >
+              <ThumbUpIcon />
+              <span>Thumbs up</span>
+            </button>
+            <button
+              type="button"
+              className="friend-recs__btn friend-recs__btn--thumb"
+              aria-label={`Thumbs down: ${featured.title}`}
+              disabled={busyIds.has(featured.id)}
+              onClick={() => rate(featured, "down")}
+            >
+              <ThumbDownIcon />
+              <span>Thumbs down</span>
+            </button>
+            <button
+              type="button"
+              className="friend-recs__btn friend-recs__btn--quiet"
+              disabled={busyIds.has(featured.id)}
+              onClick={() => setReplyOpen((v) => !v)}
+            >
+              {replyOpen ? "Hide reply" : "Reply"}
+            </button>
+            <button
+              type="button"
               className="friend-recs__btn friend-recs__btn--quiet"
               disabled={busyIds.has(featured.id)}
               onClick={() => dismiss(featured)}
@@ -173,6 +209,22 @@ export default function FriendRecommendationsCard({ token }) {
               Not for me
             </button>
           </div>
+          {replyOpen && (
+            <div className="friend-recs__reply-row">
+              <label htmlFor={`friend-rec-reply-${featured.id}`} className="sr-only">
+                Optional reply note
+              </label>
+              <input
+                id={`friend-rec-reply-${featured.id}`}
+                type="text"
+                maxLength={280}
+                className="recs-reply-input"
+                placeholder="Optional reply before rating..."
+                value={replyDraft}
+                onChange={(e) => setReplyDraft(e.target.value)}
+              />
+            </div>
+          )}
         </div>
       </div>
 
