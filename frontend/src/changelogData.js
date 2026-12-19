@@ -3,7 +3,8 @@ export const CHANGELOG = [
     version: "0.68.7",
     date: "2026-12-19",
     changes: [
-      "Album Jukebox API & Android Auto: renamed Gig Prep to Gig Prep All and added Gig Prep Next to show your next upcoming Going headliner gig and queue songs solely from that artist; switched Android Auto browse tabs (Jukeboxes, Spin, Decades) to grid tiles while keeping Forgotten as a list.",
+      "Album Jukebox API & Android Auto: renamed Gig Prep to Gig Prep All and added Gig Prep Next to show your next upcoming Going headliner gig and queue songs solely from that artist; switched Android Auto browse tabs (Jukeboxes, Spin, Decades) to grid tiles with concise titles and a distinct Gig Prep Next badge icon while keeping Forgotten as a list.",
+      "Scrobbler Jukebox Android app: polished accessibility and layout (48dp touch targets, WCAG AA danger text contrast, wrapping card action buttons, virtualised RecyclerView preset lists, and wide-screen padding).",
     ],
   },
   {

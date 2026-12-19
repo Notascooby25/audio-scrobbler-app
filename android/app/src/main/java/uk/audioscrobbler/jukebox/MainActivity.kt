@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -17,7 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.google.android.material.button.MaterialButton
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -41,6 +39,10 @@ class MainActivity : AppCompatActivity() {
     private val apiClient = JukeboxApiClient()
     private val updateChecker = AppUpdateChecker()
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private lateinit var customAdapter: PresetListAdapter
+    private lateinit var standardAdapter: PresetListAdapter
+    private lateinit var hiddenAdapter: PresetListAdapter
 
     private var setupExpanded = false
     private var hiddenExpanded = false
@@ -100,6 +102,26 @@ class MainActivity : AppCompatActivity() {
         loadSavedSettings()
         customPresets = prefs.loadCustomPresets().toMutableList()
         standardPresets = prefs.loadStandardPresets().toMutableList()
+
+        customAdapter = createPresetAdapter()
+        standardAdapter = createPresetAdapter()
+        hiddenAdapter = createPresetAdapter()
+
+        binding.containerCustomPresets.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = customAdapter
+            itemAnimator = null
+        }
+        binding.containerStandardPresets.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = standardAdapter
+            itemAnimator = null
+        }
+        binding.containerHiddenPresets.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = hiddenAdapter
+            itemAnimator = null
+        }
 
         val initialConfig = prefs.loadConfig()
         val restoredSetup = savedInstanceState?.getBoolean(STATE_SETUP_EXPANDED, !initialConfig.isConfigured())
@@ -321,6 +343,35 @@ class MainActivity : AppCompatActivity() {
         binding.btnToggleHidden.text = getString(if (expanded) R.string.btn_hide_hidden else R.string.btn_show_hidden)
     }
 
+    private fun createPresetAdapter(): PresetListAdapter {
+        return PresetListAdapter(
+            onPlay = { preset ->
+                val config = requireConfiguredOrOpenSetup()
+                if (config != null) {
+                    runSpin(config, preset.toRollRequest(), preset.title)
+                }
+            },
+            onMoveUp = { preset, isStandard ->
+                moveVisiblePreset(preset, isStandard = isStandard, direction = -1)
+            },
+            onMoveDown = { preset, isStandard ->
+                moveVisiblePreset(preset, isStandard = isStandard, direction = 1)
+            },
+            onDuplicate = { preset ->
+                duplicatePreset(preset)
+            },
+            onToggleHide = { preset, isStandard ->
+                togglePresetHidden(preset, isStandard = isStandard)
+            },
+            onEdit = { preset, isStandard ->
+                openCustomizerDialog(existing = preset, isStandard = isStandard)
+            },
+            onDelete = { preset, isStandard ->
+                confirmDeletePreset(preset, isStandard = isStandard)
+            },
+        )
+    }
+
     private fun renderAllPresets() {
         renderCustomPresets()
         renderStandardPresets()
@@ -332,152 +383,66 @@ class MainActivity : AppCompatActivity() {
         binding.txtCustomEmpty.text = getString(
             if (customPresets.isNotEmpty() && visible.isEmpty()) R.string.custom_all_hidden_hint else R.string.custom_empty_hint
         )
-        renderPresetList(
-            container = binding.containerCustomPresets,
-            emptyView = binding.txtCustomEmpty,
-            presets = visible,
-            isStandard = false,
-            inHiddenSection = false,
+        binding.txtCustomEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+        customAdapter.submitList(
+            visible.mapIndexed { idx, preset ->
+                PresetListItem(
+                    preset = preset,
+                    isStandard = false,
+                    inHiddenSection = false,
+                    showReorderButtons = visible.size > 1,
+                    canMoveUp = idx > 0,
+                    canMoveDown = idx < visible.size - 1,
+                    isBusy = isBusy,
+                )
+            }
         )
     }
 
     private fun renderStandardPresets() {
         val visible = standardPresets.filter { !it.hidden }
-        renderPresetList(
-            container = binding.containerStandardPresets,
-            emptyView = binding.txtStandardEmpty,
-            presets = visible,
-            isStandard = true,
-            inHiddenSection = false,
+        binding.txtStandardEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+        standardAdapter.submitList(
+            visible.mapIndexed { idx, preset ->
+                PresetListItem(
+                    preset = preset,
+                    isStandard = true,
+                    inHiddenSection = false,
+                    showReorderButtons = visible.size > 1,
+                    canMoveUp = idx > 0,
+                    canMoveDown = idx < visible.size - 1,
+                    isBusy = isBusy,
+                )
+            }
         )
     }
 
     private fun renderHiddenPresets() {
         val hiddenItems = customPresets.filter { it.hidden }.map { it to false } +
             standardPresets.filter { it.hidden }.map { it to true }
-        binding.containerHiddenPresets.removeAllViews()
         if (hiddenItems.isEmpty()) {
             binding.cardHiddenPresets.visibility = View.GONE
             hiddenExpanded = false
+            hiddenAdapter.submitList(emptyList())
             return
         }
         binding.cardHiddenPresets.visibility = View.VISIBLE
         binding.txtHiddenSectionTitle.text = getString(R.string.hidden_section_title, hiddenItems.size)
         setHiddenExpanded(hiddenExpanded)
 
-        hiddenItems.forEachIndexed { idx, (preset, isStandard) ->
-            binding.containerHiddenPresets.addView(
-                inflatePresetCard(
+        hiddenAdapter.submitList(
+            hiddenItems.map { (preset, isStandard) ->
+                PresetListItem(
                     preset = preset,
                     isStandard = isStandard,
-                    parentContainer = binding.containerHiddenPresets,
-                    visibleIndex = idx,
-                    visibleCount = hiddenItems.size,
                     inHiddenSection = true,
+                    showReorderButtons = false,
+                    canMoveUp = false,
+                    canMoveDown = false,
+                    isBusy = isBusy,
                 )
-            )
-        }
-    }
-
-    private fun renderPresetList(
-        container: LinearLayout,
-        emptyView: TextView,
-        presets: List<CustomPreset>,
-        isStandard: Boolean,
-        inHiddenSection: Boolean,
-    ) {
-        container.removeAllViews()
-        emptyView.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
-
-        presets.forEachIndexed { idx, preset ->
-            container.addView(
-                inflatePresetCard(
-                    preset = preset,
-                    isStandard = isStandard,
-                    parentContainer = container,
-                    visibleIndex = idx,
-                    visibleCount = presets.size,
-                    inHiddenSection = inHiddenSection,
-                )
-            )
-        }
-    }
-
-    private fun inflatePresetCard(
-        preset: CustomPreset,
-        isStandard: Boolean,
-        parentContainer: LinearLayout,
-        visibleIndex: Int,
-        visibleCount: Int,
-        inHiddenSection: Boolean,
-    ): View {
-        val card = layoutInflater.inflate(R.layout.item_custom_preset, parentContainer, false)
-        card.findViewById<TextView>(R.id.txtPresetTitle).text = preset.title
-        card.findViewById<TextView>(R.id.txtPresetSummary).text = preset.summaryLabel()
-
-        val btnPlay = card.findViewById<MaterialButton>(R.id.btnPresetPlay)
-        btnPlay.isEnabled = !isBusy
-        btnPlay.contentDescription = getString(R.string.cd_play_preset, preset.title)
-        btnPlay.setOnClickListener {
-            if (isBusy) return@setOnClickListener
-            val config = requireConfiguredOrOpenSetup()
-            if (config != null) {
-                runSpin(config, preset.toRollRequest(), preset.title)
             }
-        }
-
-        val btnMoveUp = card.findViewById<MaterialButton>(R.id.btnPresetMoveUp)
-        val btnMoveDown = card.findViewById<MaterialButton>(R.id.btnPresetMoveDown)
-        if (inHiddenSection || visibleCount <= 1) {
-            btnMoveUp.visibility = View.GONE
-            btnMoveDown.visibility = View.GONE
-        } else {
-            btnMoveUp.visibility = View.VISIBLE
-            btnMoveDown.visibility = View.VISIBLE
-            btnMoveUp.isEnabled = !isBusy && visibleIndex > 0
-            btnMoveDown.isEnabled = !isBusy && visibleIndex < visibleCount - 1
-            btnMoveUp.contentDescription = getString(R.string.cd_move_up_preset, preset.title)
-            btnMoveDown.contentDescription = getString(R.string.cd_move_down_preset, preset.title)
-            btnMoveUp.setOnClickListener {
-                moveVisiblePreset(preset, isStandard = isStandard, direction = -1)
-            }
-            btnMoveDown.setOnClickListener {
-                moveVisiblePreset(preset, isStandard = isStandard, direction = 1)
-            }
-        }
-
-        val btnDuplicate = card.findViewById<MaterialButton>(R.id.btnPresetDuplicate)
-        btnDuplicate.isEnabled = !isBusy
-        btnDuplicate.contentDescription = getString(R.string.cd_duplicate_preset, preset.title)
-        btnDuplicate.setOnClickListener {
-            duplicatePreset(preset)
-        }
-
-        val btnHide = card.findViewById<MaterialButton>(R.id.btnPresetToggleHide)
-        btnHide.isEnabled = !isBusy
-        btnHide.text = getString(if (preset.hidden) R.string.btn_unhide_preset else R.string.btn_hide_preset)
-        btnHide.contentDescription = getString(
-            if (preset.hidden) R.string.cd_unhide_preset else R.string.cd_hide_preset,
-            preset.title,
         )
-        btnHide.setOnClickListener {
-            togglePresetHidden(preset, isStandard = isStandard)
-        }
-
-        val btnEdit = card.findViewById<MaterialButton>(R.id.btnPresetEdit)
-        btnEdit.isEnabled = !isBusy
-        btnEdit.contentDescription = getString(R.string.cd_edit_preset, preset.title)
-        btnEdit.setOnClickListener {
-            openCustomizerDialog(existing = preset, isStandard = isStandard)
-        }
-
-        val btnDelete = card.findViewById<MaterialButton>(R.id.btnPresetDelete)
-        btnDelete.isEnabled = !isBusy
-        btnDelete.contentDescription = getString(R.string.cd_delete_preset, preset.title)
-        btnDelete.setOnClickListener {
-            confirmDeletePreset(preset, isStandard = isStandard)
-        }
-        return card
     }
 
     private fun moveVisiblePreset(preset: CustomPreset, isStandard: Boolean, direction: Int) {
@@ -1178,26 +1143,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnResetStandard.isEnabled = !busy
         binding.btnExportProfiles.isEnabled = !busy
         binding.btnImportProfiles.isEnabled = !busy
-
-        listOf(
-            binding.containerCustomPresets,
-            binding.containerStandardPresets,
-            binding.containerHiddenPresets,
-        ).forEach { container ->
-            for (i in 0 until container.childCount) {
-                val card = container.getChildAt(i)
-                card.findViewById<MaterialButton?>(R.id.btnPresetPlay)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetMoveUp)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetMoveDown)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetDuplicate)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetToggleHide)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetEdit)?.isEnabled = !busy
-                card.findViewById<MaterialButton?>(R.id.btnPresetDelete)?.isEnabled = !busy
-            }
-        }
-        if (!busy) {
-            renderAllPresets()
-        }
+        renderAllPresets()
     }
 
     companion object {

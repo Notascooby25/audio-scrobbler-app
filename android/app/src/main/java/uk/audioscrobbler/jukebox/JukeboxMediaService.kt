@@ -67,7 +67,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
     ): BrowserRoot {
         val extras = Bundle().apply {
             putBoolean(CONTENT_STYLE_SUPPORTED, true)
-            putInt(CONTENT_STYLE_BROWSABLE_HINT, MenuContentStyle.GRID.hintValue)
+            putInt(CONTENT_STYLE_BROWSABLE_HINT, JukeboxMenuTree.browsableStyleForParent(JukeboxMenuTree.ROOT_ID).hintValue)
             putInt(CONTENT_STYLE_PLAYABLE_HINT, MenuContentStyle.GRID.hintValue)
         }
         return BrowserRoot(JukeboxMenuTree.ROOT_ID, extras)
@@ -136,6 +136,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             MenuIconKind.ITEM_DAILY -> R.drawable.ic_item_daily
             MenuIconKind.ITEM_SONG -> R.drawable.ic_item_song
             MenuIconKind.ITEM_GIG -> R.drawable.ic_item_gig
+            MenuIconKind.ITEM_GIG_NEXT -> R.drawable.ic_item_gig_next
             MenuIconKind.ITEM_RADIO -> R.drawable.ic_item_radio
             MenuIconKind.ITEM_FRIENDS -> R.drawable.ic_item_friends
         }
@@ -224,6 +225,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, res.title)
                     .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, res.artist)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, res.album ?: res.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, "Tap Open Spotify · Next to re-roll")
                 if (!res.artworkUrl.isNullOrBlank()) {
                     metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, res.artworkUrl)
                     metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ART_URI, res.artworkUrl)

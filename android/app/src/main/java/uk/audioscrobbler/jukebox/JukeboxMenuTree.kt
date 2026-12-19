@@ -12,6 +12,7 @@ enum class MenuIconKind {
     ITEM_DAILY,
     ITEM_SONG,
     ITEM_GIG,
+    ITEM_GIG_NEXT,
     ITEM_RADIO,
     ITEM_FRIENDS,
 }
@@ -49,8 +50,15 @@ object JukeboxMenuTree {
     val DECADES_SINGLES = CustomPreset.AVAILABLE_DECADES
     val YEARS_ROUGH_TRADE = CustomPreset.AVAILABLE_YEARS_ROUGH_TRADE
 
+    private val CAR_TYPE_SUFFIX_REGEX = Regex("""\s*-\s*\((?:Album|Singles)\)\s*$""", RegexOption.IGNORE_CASE)
+
+    fun carDisplayTitle(rawTitle: String): String {
+        val stripped = rawTitle.replace(CAR_TYPE_SUFFIX_REGEX, "").trim()
+        return stripped.ifEmpty { rawTitle.trim() }
+    }
+
     fun browsableStyleForParent(parentId: String): MenuContentStyle = when (parentId) {
-        TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
+        ROOT_ID, TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
         else -> MenuContentStyle.GRID
     }
 
@@ -91,7 +99,8 @@ object JukeboxMenuTree {
     private fun presetIconKind(preset: CustomPreset): MenuIconKind = when {
         preset.source == "daily" -> MenuIconKind.ITEM_DAILY
         preset.source == "forgotten" -> MenuIconKind.ITEM_FORGOTTEN
-        preset.source == "gig_prep" || preset.source == "gig_prep_next" -> MenuIconKind.ITEM_GIG
+        preset.source == "gig_prep_next" -> MenuIconKind.ITEM_GIG_NEXT
+        preset.source == "gig_prep" -> MenuIconKind.ITEM_GIG
         preset.source == "bbc_6music" -> MenuIconKind.ITEM_RADIO
         preset.source == "friends_recs" -> MenuIconKind.ITEM_FRIENDS
         preset.mediaType == CustomPreset.MEDIA_SINGLES -> MenuIconKind.ITEM_SONG
@@ -172,7 +181,7 @@ object JukeboxMenuTree {
                     visibleCustom.map { preset ->
                         MenuEntry(
                             mediaId = "custom:${preset.id}",
-                            title = preset.title,
+                            title = carDisplayTitle(preset.title),
                             subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),
@@ -197,7 +206,7 @@ object JukeboxMenuTree {
                     visibleStandard.map { preset ->
                         MenuEntry(
                             mediaId = "std:${preset.id}",
-                            title = preset.title,
+                            title = carDisplayTitle(preset.title),
                             subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),

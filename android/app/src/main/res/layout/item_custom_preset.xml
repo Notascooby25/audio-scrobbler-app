@@ -57,83 +57,88 @@
                 app:backgroundTint="@color/brand_accent" />
         </LinearLayout>
 
-        <HorizontalScrollView
+        <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fillViewport="true"
-            android:scrollbars="none">
+            android:layout_marginTop="8dp">
 
-            <LinearLayout
+            <androidx.constraintlayout.helper.widget.Flow
+                android:id="@+id/flowPresetActions"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                app:constraint_referenced_ids="btnPresetMoveUp,btnPresetMoveDown,btnPresetDuplicate,btnPresetToggleHide,btnPresetEdit,btnPresetDelete"
+                app:flow_horizontalBias="1.0"
+                app:flow_horizontalGap="2dp"
+                app:flow_horizontalStyle="packed"
+                app:flow_verticalGap="0dp"
+                app:flow_wrapMode="chain"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetMoveUp"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="end|center_vertical"
-                android:orientation="horizontal">
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="@string/btn_move_up"
+                android:textColor="@color/brand_accent_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetMoveUp"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="44dp"
-                    android:minHeight="48dp"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="6dp"
-                    android:text="@string/btn_move_up"
-                    android:textColor="@color/brand_accent_text" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetMoveDown"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="@string/btn_move_down"
+                android:textColor="@color/brand_accent_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetMoveDown"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="44dp"
-                    android:minHeight="48dp"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="6dp"
-                    android:text="@string/btn_move_down"
-                    android:textColor="@color/brand_accent_text" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetDuplicate"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_duplicate_preset"
+                android:textColor="@color/brand_accent_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetDuplicate"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_duplicate_preset"
-                    android:textColor="@color/brand_accent_text" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetToggleHide"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_hide_preset"
+                android:textColor="@color/brand_accent_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetToggleHide"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_hide_preset"
-                    android:textColor="@color/brand_accent_text" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetEdit"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_edit_preset"
+                android:textColor="@color/brand_accent_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetEdit"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_edit_preset"
-                    android:textColor="@color/brand_accent_text" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPresetDelete"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_delete_preset"
-                    android:textColor="@color/danger_text" />
-            </LinearLayout>
-        </HorizontalScrollView>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPresetDelete"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_delete_preset"
+                android:textColor="@color/danger_text" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
