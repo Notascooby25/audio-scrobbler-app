@@ -122,6 +122,9 @@ class JukeboxMenuTreeTest {
         assertEquals(RollRequest(source = "forgotten"), JukeboxMenuTree.resolveVoiceQuery("spin forgotten favourites"))
         assertEquals(RollRequest(source = "on_this_day"), JukeboxMenuTree.resolveVoiceQuery("play time capsule"))
         assertEquals(RollRequest(source = "gig_prep"), JukeboxMenuTree.resolveVoiceQuery("spin gig prep"))
+        assertEquals(RollRequest(source = "gig_prep"), JukeboxMenuTree.resolveVoiceQuery("spin gig prep all"))
+        assertEquals(RollRequest(source = "gig_prep_next"), JukeboxMenuTree.resolveVoiceQuery("spin gig prep next"))
+        assertEquals(RollRequest(source = "gig_prep_next"), JukeboxMenuTree.resolveVoiceQuery("play my next gig"))
         assertEquals(RollRequest(source = "bbc_6music"), JukeboxMenuTree.resolveVoiceQuery("play bbc 6 music finds"))
         assertEquals(RollRequest(source = "friends_recs"), JukeboxMenuTree.resolveVoiceQuery("play friends recommendations"))
         assertEquals(
@@ -173,17 +176,18 @@ class JukeboxMenuTreeTest {
         assertEquals(listOf(2000, 1990, 1980, 1970, 1960, 1950), CustomPreset.decadesForSource("1001"))
         assertEquals(listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950), CustomPreset.decadesForSource("library"))
 
-        val gigPreset = CustomPreset(id = "g1", title = "Gig Prep", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep")
+        val gigPreset = CustomPreset(id = "g1", title = "Gig Prep All", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep")
+        val gigNextPreset = CustomPreset(id = "gn1", title = "Gig Prep Next", mediaType = CustomPreset.MEDIA_SINGLES, source = "gig_prep_next")
         val radioPreset = CustomPreset(id = "r1", title = "BBC 6", mediaType = CustomPreset.MEDIA_SINGLES, source = "bbc_6music")
         val friendsPreset = CustomPreset(id = "f1", title = "Friends", mediaType = CustomPreset.MEDIA_SINGLES, source = "friends_recs")
         val customEntries = JukeboxMenuTree.getChildren(
             JukeboxMenuTree.TAB_CUSTOM_ID,
             true,
             null,
-            customPresets = listOf(gigPreset, radioPreset, friendsPreset),
+            customPresets = listOf(gigPreset, gigNextPreset, radioPreset, friendsPreset),
         )
         assertEquals(
-            listOf(MenuIconKind.ITEM_GIG, MenuIconKind.ITEM_RADIO, MenuIconKind.ITEM_FRIENDS),
+            listOf(MenuIconKind.ITEM_GIG, MenuIconKind.ITEM_GIG_NEXT, MenuIconKind.ITEM_RADIO, MenuIconKind.ITEM_FRIENDS),
             customEntries.map { it.icon }
         )
     }
@@ -215,5 +219,44 @@ class JukeboxMenuTreeTest {
             RollRequest(source = "song", mode = "unplayed", decades = listOf(1980, 1990)),
             multiDecadeVoice,
         )
+    }
+
+    @Test
+    fun gigPrepNextUsesNextGigSubtitleAndGridStylesKeepForgottenAsList() {
+        val menuWithGig = CarMenuResult(
+            dailyPick = null,
+            forgottenFavorites = emptyList(),
+            nextGig = NextGigItem(
+                artistName = "Pulp",
+                venueName = "O2 Arena",
+                city = "London",
+                eventDate = "2026-12-22",
+            ),
+        )
+        val spinWithGig = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_SPIN_ID, true, menuWithGig)
+        val nextEntry = spinWithGig.first { it.mediaId == "std:std_gig_prep_next" }
+        assertEquals("Gig Prep Next", nextEntry.title)
+        assertEquals("Pulp · 22 Dec", nextEntry.subtitle)
+        assertEquals(MenuIconKind.ITEM_GIG_NEXT, nextEntry.icon)
+        assertEquals(RollRequest(source = "gig_prep_next", mode = "any"), JukeboxMenuTree.resolveMediaId("std:std_gig_prep_next", menuWithGig))
+
+        val allEntry = spinWithGig.first { it.mediaId == "std:std_gig_prep" }
+        assertEquals("Gig Prep All", allEntry.title)
+        assertEquals(MenuIconKind.ITEM_GIG, allEntry.icon)
+
+        val menuWithoutGig = CarMenuResult(dailyPick = null, forgottenFavorites = emptyList(), nextGig = null)
+        val spinWithoutGig = JukeboxMenuTree.getChildren(JukeboxMenuTree.TAB_SPIN_ID, true, menuWithoutGig)
+        assertEquals("No upcoming Going gig", spinWithoutGig.first { it.mediaId == "std:std_gig_prep_next" }.subtitle)
+
+        assertEquals(MenuContentStyle.LIST, JukeboxMenuTree.browsableStyleForParent(JukeboxMenuTree.ROOT_ID))
+        assertEquals(MenuContentStyle.GRID, JukeboxMenuTree.browsableStyleForParent(JukeboxMenuTree.TAB_DECADES_ID))
+        assertEquals(MenuContentStyle.GRID, JukeboxMenuTree.playableStyleForParent(JukeboxMenuTree.TAB_CUSTOM_ID))
+        assertEquals(MenuContentStyle.GRID, JukeboxMenuTree.playableStyleForParent(JukeboxMenuTree.TAB_SPIN_ID))
+        assertEquals(MenuContentStyle.GRID, JukeboxMenuTree.playableStyleForParent(JukeboxMenuTree.DECADES_1001_ID))
+        assertEquals(MenuContentStyle.LIST, JukeboxMenuTree.playableStyleForParent(JukeboxMenuTree.TAB_FORGOTTEN_ID))
+
+        assertEquals("Library: Unplayed", JukeboxMenuTree.carDisplayTitle("Library: Unplayed - (Album)"))
+        assertEquals("Friends' Recommendations", JukeboxMenuTree.carDisplayTitle("Friends' Recommendations - (Singles)"))
+        assertEquals("80s & 90s Pop", JukeboxMenuTree.carDisplayTitle("80s & 90s Pop"))
     }
 }

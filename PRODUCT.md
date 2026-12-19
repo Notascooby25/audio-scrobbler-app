@@ -24,10 +24,11 @@ Deployed as a self-hosted containerized stack via Docker Compose on personal ser
 - **Social Features:** Public profiles, follow systems, privacy controls, and personalised top charts.
 - **Infrastructure:** Built-in monitoring (Prometheus/Alertmanager) and automated PostgreSQL backups.
 - **Performance:** Progressive Web App (PWA) with a caching shell for fast, reliable loading.
+- **Companion Mobile & Car App:** Native Android / Android Auto app (`android/`, Scrobbler Jukebox) for configuring Jukebox mixes and triggering Spotify Connect spins from the car screen.
 
 ## Evidence on Hand
 - Functioning Docker Compose deployment for frontend (React), backend (FastAPI), and ingestion worker.
-- Existing GitHub Actions CI/CD workflows and automated backup scripts.
+- Existing GitHub Actions CI/CD workflows (including APK builds via `android-apk.yml`) and automated backup scripts.
 
 ## Product Principles
 - **Data Sovereignty:** The user must always maintain complete ownership and control of their listening data.

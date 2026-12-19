@@ -206,7 +206,6 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="@string/btn_check_matches"
-                android:textAllCaps="false"
                 android:textColor="@color/brand_accent_text" />
 
             <TextView

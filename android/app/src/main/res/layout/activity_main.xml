@@ -147,7 +147,6 @@
                             android:minWidth="48dp"
                             android:minHeight="48dp"
                             android:text="@string/btn_dismiss_update"
-                            android:textAllCaps="false"
                             android:textColor="@color/brand_accent_text" />
                     </LinearLayout>
 
@@ -174,7 +173,6 @@
                             android:layout_weight="1"
                             android:minHeight="48dp"
                             android:text="@string/btn_download_apk"
-                            android:textAllCaps="false"
                             android:textColor="@color/brand_on_primary"
                             app:backgroundTint="@color/brand_accent" />
 
@@ -187,7 +185,6 @@
                             android:layout_weight="1"
                             android:minHeight="48dp"
                             android:text="@string/btn_view_release"
-                            android:textAllCaps="false"
                             android:textColor="@color/brand_accent_text" />
                     </LinearLayout>
                 </LinearLayout>
@@ -432,12 +429,13 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
-                    <LinearLayout
+                    <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/containerCustomPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:orientation="vertical" />
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="never" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -481,7 +479,6 @@
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
                             android:text="@string/btn_reset_standard"
-                            android:textAllCaps="false"
                             android:textColor="@color/brand_accent_text" />
                     </LinearLayout>
 
@@ -495,12 +492,13 @@
                         android:textSize="13sp"
                         android:visibility="gone" />
 
-                    <LinearLayout
+                    <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/containerStandardPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:orientation="vertical" />
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="never" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -550,12 +548,13 @@
                             android:textColor="@color/brand_accent_text" />
                     </LinearLayout>
 
-                    <LinearLayout
+                    <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/containerHiddenPresets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:orientation="vertical"
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="never"
                         android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -649,7 +648,6 @@
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
                     android:text="@string/btn_check_updates"
-                    android:textAllCaps="false"
                     android:textColor="@color/brand_accent_text" />
             </LinearLayout>
 

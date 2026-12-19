@@ -111,7 +111,8 @@ data class CustomPreset(
             "history" to "Listening History",
             "forgotten" to "Forgotten Favourites",
             "on_this_day" to "Time Capsule",
-            "gig_prep" to "Gig Prep",
+            "gig_prep" to "Gig Prep All",
+            "gig_prep_next" to "Gig Prep Next",
             "bbc_6music" to "BBC 6 Music Finds",
             "friends_recs" to "Friends' Recommendations",
         )
@@ -156,6 +157,7 @@ data class CustomPreset(
             "forgotten",
             "on_this_day",
             "gig_prep",
+            "gig_prep_next",
             "bbc_6music",
             "friends_recs",
         )
@@ -171,7 +173,8 @@ data class CustomPreset(
             "history" -> "Listening History"
             "forgotten" -> "Forgotten Favourites"
             "on_this_day" -> "Time Capsule"
-            "gig_prep" -> "Gig Prep"
+            "gig_prep" -> "Gig Prep All"
+            "gig_prep_next" -> "Gig Prep Next"
             "bbc_6music" -> "BBC 6 Music Finds"
             "friends_recs" -> "Friends' Recommendations"
             "daily" -> "Today's Daily Pick"
@@ -289,9 +292,16 @@ data class CustomPreset(
             ),
             CustomPreset(
                 id = "std_gig_prep",
-                title = "Gig Prep - (Singles)",
+                title = "Gig Prep All - (Singles)",
                 mediaType = MEDIA_SINGLES,
                 source = "gig_prep",
+                mode = "any",
+            ),
+            CustomPreset(
+                id = "std_gig_prep_next",
+                title = "Gig Prep Next - (Singles)",
+                mediaType = MEDIA_SINGLES,
+                source = "gig_prep_next",
                 mode = "any",
             ),
             CustomPreset(
@@ -495,7 +505,13 @@ data class CustomPreset(
             if (!initialized) {
                 return deduplicateById(defaults) to currentDefaultIds
             }
-            val dedupedSaved = deduplicateById(saved)
+            val dedupedSaved = deduplicateById(saved).map { item ->
+                if (item.id == "std_gig_prep" && item.source == "gig_prep" && item.title == "Gig Prep - (Singles)") {
+                    item.copy(title = "Gig Prep All - (Singles)")
+                } else {
+                    item
+                }
+            }
             if (knownDefaultIds == null) {
                 return dedupedSaved to currentDefaultIds
             }

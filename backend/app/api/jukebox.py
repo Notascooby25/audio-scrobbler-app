@@ -196,6 +196,7 @@ class RollAndPlayRequest(BaseModel):
             "forgotten",
             "on_this_day",
             "gig_prep",
+            "gig_prep_next",
             "bbc_6music",
             "friends_recs",
         ]
@@ -259,9 +260,17 @@ class CarMenuForgottenTrack(BaseModel):
     spotify_uri: str | None = None
 
 
+class CarMenuNextGig(BaseModel):
+    artist_name: str
+    venue_name: str = ""
+    city: str = ""
+    event_date: str
+
+
 class CarMenuResponse(BaseModel):
     daily_pick: CarMenuDailyPick | None = None
     forgotten_favorites: list[CarMenuForgottenTrack]
+    next_gig: CarMenuNextGig | None = None
 
 
 def _get_jukebox_user(

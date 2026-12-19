@@ -2071,6 +2071,26 @@ def _gather_local_tracks_for_artists(
     return candidates
 
 
+def _get_next_upcoming_going_gig(db: Session, user_id: int) -> AttendedConcert | None:
+    now = utc_now()
+    today_start = datetime.combine(now.date(), datetime.min.time())
+    rows = (
+        db.query(AttendedConcert)
+        .filter(
+            AttendedConcert.user_id == user_id,
+            AttendedConcert.event_date >= today_start,
+            AttendedConcert.is_cover_band.is_(False),
+            AttendedConcert.is_support_act.is_(False),
+        )
+        .order_by(AttendedConcert.event_date.asc(), AttendedConcert.id.asc())
+        .all()
+    )
+    for row in rows:
+        if (row.artist_name or "").strip():
+            return row
+    return None
+
+
 def _pick_from_gig_prep(
     db: Session,
     user: User,
@@ -2081,6 +2101,7 @@ def _pick_from_gig_prep(
     target_genres: list[str] | None = None,
     target_years: set[int] | None = None,
     return_pool: bool = False,
+    next_only: bool = False,
 ) -> dict[str, Any] | list[dict[str, Any]]:
     now = utc_now()
     today_start = datetime.combine(now.date(), datetime.min.time())
@@ -2097,21 +2118,28 @@ def _pick_from_gig_prep(
             seen_artists_lower.add(lower)
             artist_names_ordered.append(cleaned)
 
-    going_rows = (
-        db.query(AttendedConcert.artist_name)
-        .filter(
-            AttendedConcert.user_id == user.id,
-            AttendedConcert.event_date >= today_start,
-            AttendedConcert.is_cover_band.is_(False),
+    if next_only:
+        next_gig = _get_next_upcoming_going_gig(db, user.id)
+        if next_gig is not None:
+            _add_artist(next_gig.artist_name)
+        if not artist_names_ordered:
+            raise SpotifyPlaybackError(404, "No upcoming Going gigs found for Gig Prep Next.")
+    else:
+        going_rows = (
+            db.query(AttendedConcert.artist_name)
+            .filter(
+                AttendedConcert.user_id == user.id,
+                AttendedConcert.event_date >= today_start,
+                AttendedConcert.is_cover_band.is_(False),
+            )
+            .order_by(AttendedConcert.event_date.asc())
+            .all()
         )
-        .order_by(AttendedConcert.event_date.asc())
-        .all()
-    )
-    for (artist_name,) in going_rows:
-        _add_artist(artist_name)
+        for (artist_name,) in going_rows:
+            _add_artist(artist_name)
 
-    if not artist_names_ordered:
-        raise SpotifyPlaybackError(404, "No upcoming Going gigs found for Gig Prep.")
+        if not artist_names_ordered:
+            raise SpotifyPlaybackError(404, "No upcoming Going gigs found for Gig Prep.")
 
     play_stats = _load_track_play_stats(db, user.id)
     candidates = _gather_local_tracks_for_artists(db, user.id, seen_artists_lower, play_stats)
@@ -2121,36 +2149,42 @@ def _pick_from_gig_prep(
     blocked_artists, _, blocked_tracks = _load_blocked_sets(db, user.id)
 
     if access_token:
-        missing_artists = [
-            a for a in artist_names_ordered if a.lower() not in covered_artists and a.lower() not in blocked_artists
-        ]
-        if len(missing_artists) > MAX_GIG_PREP_SEARCHES:
-            # Keep the 3 soonest missing artists prioritised and rotate the rest for variety across spins
-            pinned = missing_artists[:3]
-            rotating = list(missing_artists[3:])
-            random.shuffle(rotating)
-            missing_artists = pinned + rotating
-        search_artists: list[str] = list(missing_artists[:MAX_GIG_PREP_SEARCHES])
-        if len(search_artists) < MAX_GIG_PREP_SEARCHES and len(candidates) < SINGLE_QUEUE_LIMIT:
-            already_queued = {a.lower() for a in search_artists}
-            local_counts: dict[str, int] = {}
-            for c in candidates:
-                ak = (c.get("artist") or "").strip().lower()
-                if ak:
-                    local_counts[ak] = local_counts.get(ak, 0) + 1
-            covered_ordered = sorted(
-                [
-                    a
-                    for a in artist_names_ordered
-                    if a.lower() not in already_queued and a.lower() not in blocked_artists
-                ],
-                key=lambda a: (local_counts.get(a.lower(), 0), random.random()),
-            )
-            remaining_slots = MAX_GIG_PREP_SEARCHES - len(search_artists)
-            search_artists.extend(covered_ordered[:remaining_slots])
+        if next_only:
+            search_artists = [a for a in artist_names_ordered if a.lower() not in blocked_artists][:1]
+            search_limit = 50
+        else:
+            missing_artists = [
+                a for a in artist_names_ordered if a.lower() not in covered_artists and a.lower() not in blocked_artists
+            ]
+            if len(missing_artists) > MAX_GIG_PREP_SEARCHES:
+                # Keep the 3 soonest missing artists prioritised and rotate the rest for variety across spins
+                pinned = missing_artists[:3]
+                rotating = list(missing_artists[3:])
+                random.shuffle(rotating)
+                missing_artists = pinned + rotating
+            search_artists = list(missing_artists[:MAX_GIG_PREP_SEARCHES])
+            if len(search_artists) < MAX_GIG_PREP_SEARCHES and len(candidates) < SINGLE_QUEUE_LIMIT:
+                already_queued = {a.lower() for a in search_artists}
+                local_counts: dict[str, int] = {}
+                for c in candidates:
+                    ak = (c.get("artist") or "").strip().lower()
+                    if ak:
+                        local_counts[ak] = local_counts.get(ak, 0) + 1
+                covered_ordered = sorted(
+                    [
+                        a
+                        for a in artist_names_ordered
+                        if a.lower() not in already_queued and a.lower() not in blocked_artists
+                    ],
+                    key=lambda a: (local_counts.get(a.lower(), 0), random.random()),
+                )
+                remaining_slots = MAX_GIG_PREP_SEARCHES - len(search_artists)
+                search_artists.extend(covered_ordered[:remaining_slots])
+            search_limit = 20
+
         for artist_name in search_artists:
             try:
-                found = search_spotify_tracks_query(access_token, f'artist:"{artist_name}"', limit=20)
+                found = search_spotify_tracks_query(access_token, f'artist:"{artist_name}"', limit=search_limit)
             except SpotifyRateLimitedError:
                 if candidates:
                     break
@@ -2171,14 +2205,17 @@ def _pick_from_gig_prep(
     if not candidates:
         if return_pool:
             return []
+        if next_only:
+            raise SpotifyPlaybackError(404, "Could not find playable Spotify tracks for your next upcoming gig artist.")
         raise SpotifyPlaybackError(404, "Could not find playable Spotify tracks for your upcoming gig artists.")
 
     if target_genres:
         _enrich_track_metadata_and_genres(db, user.id, candidates, need_metadata=False, need_genres=True)
 
-    candidates = _filter_by_decades(candidates, target_decades, empty_noun="Gig Prep tracks")
-    candidates = _filter_by_years(candidates, target_years, empty_noun="Gig Prep tracks")
-    candidates = _filter_by_genres(candidates, target_genres, empty_noun="Gig Prep tracks")
+    empty_noun = "Gig Prep Next tracks" if next_only else "Gig Prep tracks"
+    candidates = _filter_by_decades(candidates, target_decades, empty_noun=empty_noun)
+    candidates = _filter_by_years(candidates, target_years, empty_noun=empty_noun)
+    candidates = _filter_by_genres(candidates, target_genres, empty_noun=empty_noun)
     candidates = _apply_single_mode(candidates, mode)
     if return_pool:
         return candidates
@@ -2605,9 +2642,22 @@ def get_car_menu(db: Session, user: User, forgotten_limit: int = 15) -> dict[str
             }
         )
 
+    next_gig = _get_next_upcoming_going_gig(db, user.id)
+    next_gig_payload = (
+        {
+            "artist_name": next_gig.artist_name.strip(),
+            "venue_name": (next_gig.venue_name or "").strip(),
+            "city": (next_gig.city or "").strip(),
+            "event_date": next_gig.event_date.date().isoformat(),
+        }
+        if next_gig is not None
+        else None
+    )
+
     return {
         "daily_pick": daily_payload,
         "forgotten_favorites": forgotten_payload,
+        "next_gig": next_gig_payload,
     }
 
 
@@ -2773,6 +2823,19 @@ def preview_jukebox_selection(
                 target_genres=target_genres,
                 target_years=target_years,
                 return_pool=True,
+            )  # type: ignore[assignment]
+        elif effective_source == "gig_prep_next":
+            pool = _pick_from_gig_prep(
+                db,
+                user,
+                access_token=None,
+                mode=mode,
+                queue_order=queue_order,
+                target_decades=target_decades,
+                target_genres=target_genres,
+                target_years=target_years,
+                return_pool=True,
+                next_only=True,
             )  # type: ignore[assignment]
         elif effective_source == "bbc_6music":
             pool = _pick_from_bbc_6music(
@@ -2967,6 +3030,18 @@ def roll_and_play(
             target_decades=target_decades,
             target_genres=target_genres,
             target_years=target_years,
+        )  # type: ignore[assignment]
+    elif effective_source == "gig_prep_next":
+        chosen = _pick_from_gig_prep(
+            db,
+            user,
+            access_token,
+            mode=mode,
+            queue_order=queue_order,
+            target_decades=target_decades,
+            target_genres=target_genres,
+            target_years=target_years,
+            next_only=True,
         )  # type: ignore[assignment]
     elif effective_source == "bbc_6music":
         chosen = _pick_from_bbc_6music(

@@ -2275,3 +2275,222 @@ def test_forgotten_queues_imported_raw_metadata_and_local_matches(db_session, ac
         }
     finally:
         app.dependency_overrides.clear()
+
+
+def test_gig_prep_next_queues_only_next_headliner_and_populates_car_menu(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        next_gig_dt = now + timedelta(days=3)
+        db_session.add_all(
+            [
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-next-past",
+                    artist_name="Past Band",
+                    venue_name="Old Venue",
+                    city="London",
+                    country="UK",
+                    event_date=now - timedelta(days=2),
+                ),
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-next-cover",
+                    artist_name="Tribute Band",
+                    venue_name="Local Club",
+                    city="Leeds",
+                    country="UK",
+                    event_date=now + timedelta(days=1),
+                    is_cover_band=True,
+                ),
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-next-support",
+                    artist_name="Support Act",
+                    venue_name="O2 Arena",
+                    city="London",
+                    country="UK",
+                    event_date=next_gig_dt,
+                    is_support_act=True,
+                ),
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-next-headliner",
+                    artist_name="Pulp",
+                    venue_name="O2 Arena",
+                    city="London",
+                    country="UK",
+                    event_date=next_gig_dt,
+                    is_support_act=False,
+                ),
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-next-later",
+                    artist_name="Blur",
+                    venue_name="Wembley",
+                    city="London",
+                    country="UK",
+                    event_date=now + timedelta(days=14),
+                    is_support_act=False,
+                ),
+            ]
+        )
+        db_session.add_all(
+            [
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="pulp_local_01",
+                    track_name="Common People",
+                    artist_name="Pulp",
+                    album_name="Different Class",
+                    added_at=now,
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="support_local_01",
+                    track_name="Opener Song",
+                    artist_name="Support Act",
+                    album_name="Opener LP",
+                    added_at=now,
+                ),
+                LikedTrack(
+                    user_id=active_user.id,
+                    spotify_track_id="blur_local_01",
+                    track_name="Parklife",
+                    artist_name="Blur",
+                    album_name="Parklife",
+                    added_at=now,
+                ),
+            ]
+        )
+        db_session.commit()
+
+        res_menu = client.get("/jukebox/car-menu", headers=jwt_headers)
+        assert res_menu.status_code == 200
+        next_gig = res_menu.json()["next_gig"]
+        assert next_gig == {
+            "artist_name": "Pulp",
+            "venue_name": "O2 Arena",
+            "city": "London",
+            "event_date": next_gig_dt.date().isoformat(),
+        }
+
+        res_preview = client.post("/jukebox/preview", json={"source": "gig_prep_next"}, headers=jwt_headers)
+        assert res_preview.status_code == 200
+        assert res_preview.json()["match_count"] == 1
+        assert res_preview.json()["sample"][0]["artist"] == "Pulp"
+
+        search_queries: list[tuple[str, int]] = []
+        put_bodies: list[dict] = []
+
+        def fake_search(access_token, query, limit=20):
+            search_queries.append((query, limit))
+            if "Pulp" in query:
+                return [
+                    {
+                        "kind": "track",
+                        "title": "Disco 2000",
+                        "album": "Different Class",
+                        "artist": "Pulp",
+                        "artwork_url": "https://img.example/disco.jpg",
+                        "decade": 1990,
+                        "release_year": 1995,
+                        "artist_id": None,
+                        "play_count": 0,
+                        "recent_play_count": 0,
+                        "last_played_at": None,
+                        "spotify_uri": "spotify:track:pulp_search_02",
+                        "spotify_url": "https://open.spotify.com/track/pulp_search_02",
+                    }
+                ]
+            return []
+
+        def fake_put(url, access_token, params=None, json_body=None):
+            put_bodies.append(json_body or {})
+            return MagicMock(status_code=204)
+
+        mock_devices = MagicMock(
+            ok=True,
+            status_code=200,
+            json=lambda: {"devices": [{"id": "dev-1", "is_active": True, "is_restricted": False}]},
+        )
+
+        with (
+            patch(
+                "backend.app.services.jukebox_playback_service._refresh_access_token",
+                return_value="fake-access-token",
+            ),
+            patch(
+                "backend.app.services.jukebox_playback_service.search_spotify_tracks_query",
+                side_effect=fake_search,
+            ),
+            patch("backend.app.services.jukebox_playback_service._spotify_get", return_value=mock_devices),
+            patch("backend.app.services.jukebox_playback_service._spotify_put", side_effect=fake_put),
+        ):
+            res_next = client.post("/jukebox/roll-and-play", json={"source": "gig_prep_next"}, headers=jwt_headers)
+            assert res_next.status_code == 200
+            assert res_next.json()["source"] == "gig_prep_next"
+            assert search_queries == [('artist:"Pulp"', 50)]
+            assert set(put_bodies[-1]["uris"]) == {
+                "spotify:track:pulp_local_01",
+                "spotify:track:pulp_search_02",
+            }
+
+            res_all = client.post("/jukebox/roll-and-play", json={"source": "gig_prep"}, headers=jwt_headers)
+            assert res_all.status_code == 200
+            all_uris = set(put_bodies[-1]["uris"])
+            assert "spotify:track:pulp_local_01" in all_uris
+            assert "spotify:track:support_local_01" in all_uris
+            assert "spotify:track:blur_local_01" in all_uris
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_gig_prep_next_excludes_support_cover_and_past_gigs(db_session, active_user) -> None:
+    app.dependency_overrides[get_db] = lambda: db_session
+    jwt_headers = {"Authorization": f"Bearer {create_access_token(active_user.id)}"}
+    try:
+        now = datetime.now(timezone.utc)
+        db_session.add_all(
+            [
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-only-past",
+                    artist_name="Past Band",
+                    venue_name="Venue",
+                    city="London",
+                    country="UK",
+                    event_date=now - timedelta(days=1),
+                ),
+                AttendedConcert(
+                    user_id=active_user.id,
+                    setlist_id="sl-only-support",
+                    artist_name="Support Only",
+                    venue_name="Venue",
+                    city="London",
+                    country="UK",
+                    event_date=now + timedelta(days=4),
+                    is_support_act=True,
+                ),
+            ]
+        )
+        db_session.commit()
+
+        res_menu = client.get("/jukebox/car-menu", headers=jwt_headers)
+        assert res_menu.status_code == 200
+        assert res_menu.json()["next_gig"] is None
+
+        res_preview = client.post("/jukebox/preview", json={"source": "gig_prep_next"}, headers=jwt_headers)
+        assert res_preview.status_code == 200
+        assert res_preview.json()["match_count"] == 0
+
+        with patch(
+            "backend.app.services.jukebox_playback_service._refresh_access_token",
+            return_value="fake-access-token",
+        ):
+            res_roll = client.post("/jukebox/roll-and-play", json={"source": "gig_prep_next"}, headers=jwt_headers)
+            assert res_roll.status_code == 404
+            assert "No upcoming Going gigs found for Gig Prep Next." in res_roll.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
