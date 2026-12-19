@@ -339,10 +339,10 @@ export default function UserGuideSection() {
             <em>Settings → General → Album Jukebox</em> for the <strong>Scrobbler Jukebox</strong>{" "}
             Android Auto companion app—including standard and customisable profiles clearly labelled
             as <em>(Album)</em> or <em>(Singles)</em> for Library, 1001, Rough Trade, Listening
-            History, Time Capsule, Gig Prep, BBC 6 Music Finds, Friends&apos; Recommendations,
-            Singles count modes, Queue Order, Decades, Genres, Daily Pick, and Forgotten Favourites,
-            Hide/Unhide profile management, an in-app Help &amp; Guide, plus automatic GitHub update
-            alerts inside the phone app.
+            History, Time Capsule, Gig Prep All, Gig Prep Next, BBC 6 Music Finds, Friends&apos;
+            Recommendations, Singles count modes, Queue Order, Decades, Genres, Daily Pick, and
+            Forgotten Favourites, Hide/Unhide profile management, an in-app Help &amp; Guide, plus
+            automatic GitHub update alerts inside the phone app.
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can
