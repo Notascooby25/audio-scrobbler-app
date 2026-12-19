@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.69.0",
+    date: "2026-12-19",
+    changes: [
+      "Friend Recommendations: receivers can now rate recommendations with Thumbs up or Thumbs down and leave a reply note (from the Recommendations card on Play or anytime later), sending an alert back to the friend who shared it.",
+      "Recommendations History (/friend-recommendations): added a dedicated Received & Sent history page (via View all on the Recommendations card or Account menu → Recommendations) with summary counts for total picks, thumbs up, thumbs down, and hit rate.",
+    ],
+  },
+  {
     version: "0.68.7",
     date: "2026-12-19",
     changes: [

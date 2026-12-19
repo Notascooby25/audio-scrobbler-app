@@ -240,6 +240,17 @@ Setlist.fm-style concert diary (`<h1>Gigs</h1>` or `<h1>@username's Gigs</h1>`).
 
 ---
 
+## 8b. Recommendations: `/friend-recommendations`
+
+Dedicated history view (`<h1>Recommendations</h1>`) for friend music recommendations, reached via "View all" on `FriendRecommendationsCard` or **Account menu → Recommendations** (kept off `/recommendations`, which nginx and Vite proxy to the backend API).
+
+- **Tabs (`?tab=received|sent`):** `Received` and `Sent`.
+- **Summary stats:** `Total`, `Thumbs up`, `Thumbs down`, and `Hit rate` (`thumbs_up / (thumbs_up + thumbs_down)`).
+- **Received actions:** Play on Spotify (transitions `pending` → `listened`), toggle **Thumbs up** / **Thumbs down**, and add or edit a **reply note** (`PATCH /recommendations/{id}/feedback`, which notifies the sender).
+- **Sent view:** Shows recipient, status badge, thumbs up/down rating pill, and friend's reply note (`GET /recommendations/history?direction=sent`).
+
+---
+
 ## 9. Ideas from the original spec, not built
 
 These were in the first planning documents. They are **not** requirements, so
