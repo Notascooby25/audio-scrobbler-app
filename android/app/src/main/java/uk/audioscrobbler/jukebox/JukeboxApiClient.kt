@@ -63,9 +63,17 @@ data class ForgottenTrackItem(
     val spotifyUri: String?,
 )
 
+data class NextGigItem(
+    val artistName: String,
+    val venueName: String,
+    val city: String,
+    val eventDate: String,
+)
+
 data class CarMenuResult(
     val dailyPick: DailyPickItem?,
     val forgottenFavorites: List<ForgottenTrackItem>,
+    val nextGig: NextGigItem? = null,
 )
 
 class JukeboxApiException(
@@ -117,7 +125,19 @@ class JukeboxApiClient(
             )
         }
 
-        return CarMenuResult(dailyPick = dailyPick, forgottenFavorites = forgotten)
+        val nextGigObj = json.optJSONObject("next_gig")
+        val nextGig = if (nextGigObj != null && nextGigObj.optString("artist_name", "").isNotBlank()) {
+            NextGigItem(
+                artistName = nextGigObj.optString("artist_name", ""),
+                venueName = nextGigObj.optString("venue_name", ""),
+                city = nextGigObj.optString("city", ""),
+                eventDate = nextGigObj.optString("event_date", ""),
+            )
+        } else {
+            null
+        }
+
+        return CarMenuResult(dailyPick = dailyPick, forgottenFavorites = forgotten, nextGig = nextGig)
     }
 
     fun previewSelection(config: JukeboxConfig, rollRequest: RollRequest): PreviewResult {

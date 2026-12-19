@@ -16,6 +16,11 @@ enum class MenuIconKind {
     ITEM_FRIENDS,
 }
 
+enum class MenuContentStyle(val hintValue: Int) {
+    LIST(1),
+    GRID(2),
+}
+
 data class MenuEntry(
     val mediaId: String,
     val title: String,
@@ -44,10 +49,49 @@ object JukeboxMenuTree {
     val DECADES_SINGLES = CustomPreset.AVAILABLE_DECADES
     val YEARS_ROUGH_TRADE = CustomPreset.AVAILABLE_YEARS_ROUGH_TRADE
 
+    fun browsableStyleForParent(parentId: String): MenuContentStyle = when (parentId) {
+        TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
+        else -> MenuContentStyle.GRID
+    }
+
+    fun playableStyleForParent(parentId: String): MenuContentStyle = when (parentId) {
+        TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
+        else -> MenuContentStyle.GRID
+    }
+
+    fun formatNextGigSubtitle(nextGig: NextGigItem?): String? {
+        if (nextGig == null || nextGig.artistName.isBlank()) return null
+        val formattedDate = try {
+            val date = java.time.LocalDate.parse(nextGig.eventDate.trim())
+            date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK))
+        } catch (_: Exception) {
+            nextGig.eventDate.trim()
+        }
+        return if (formattedDate.isNotBlank()) {
+            "${nextGig.artistName.trim()} · $formattedDate"
+        } else {
+            nextGig.artistName.trim()
+        }
+    }
+
+    private fun presetSubtitle(preset: CustomPreset, carMenu: CarMenuResult?): String {
+        return when (preset.source) {
+            "daily" -> carMenu?.dailyPick?.let {
+                if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
+            } ?: "Play today's album pick"
+            "gig_prep_next" -> if (carMenu != null) {
+                formatNextGigSubtitle(carMenu.nextGig) ?: "No upcoming Going gig"
+            } else {
+                preset.summaryLabel()
+            }
+            else -> preset.summaryLabel()
+        }
+    }
+
     private fun presetIconKind(preset: CustomPreset): MenuIconKind = when {
         preset.source == "daily" -> MenuIconKind.ITEM_DAILY
         preset.source == "forgotten" -> MenuIconKind.ITEM_FORGOTTEN
-        preset.source == "gig_prep" -> MenuIconKind.ITEM_GIG
+        preset.source == "gig_prep" || preset.source == "gig_prep_next" -> MenuIconKind.ITEM_GIG
         preset.source == "bbc_6music" -> MenuIconKind.ITEM_RADIO
         preset.source == "friends_recs" -> MenuIconKind.ITEM_FRIENDS
         preset.mediaType == CustomPreset.MEDIA_SINGLES -> MenuIconKind.ITEM_SONG
@@ -129,7 +173,7 @@ object JukeboxMenuTree {
                         MenuEntry(
                             mediaId = "custom:${preset.id}",
                             title = preset.title,
-                            subtitle = preset.summaryLabel(),
+                            subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),
                         )
@@ -151,17 +195,10 @@ object JukeboxMenuTree {
                     )
                 } else {
                     visibleStandard.map { preset ->
-                        val subtitle = if (preset.source == "daily") {
-                            carMenu?.dailyPick?.let {
-                                if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
-                            } ?: "Play today's album pick"
-                        } else {
-                            preset.summaryLabel()
-                        }
                         MenuEntry(
                             mediaId = "std:${preset.id}",
                             title = preset.title,
-                            subtitle = subtitle,
+                            subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),
                         )
@@ -402,6 +439,12 @@ object JukeboxMenuTree {
             text.contains("daily") || text.contains("today") -> RollRequest(source = "daily")
             text.contains("time capsule") || text.contains("on this day") -> RollRequest(
                 source = "on_this_day",
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
+                genres = parsedGenres,
+            )
+            text.contains("gig prep next") || text.contains("next gig") -> RollRequest(
+                source = "gig_prep_next",
                 mode = parsedMode ?: "any",
                 decades = parsedDecades,
                 genres = parsedGenres,

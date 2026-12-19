@@ -58,7 +58,13 @@ class JukeboxApiClientTest {
                           "context_badge": "10 plays · Last played Feb 2025",
                           "spotify_uri": "spotify:track:trk1"
                         }
-                      ]
+                      ],
+                      "next_gig": {
+                        "artist_name": "Pulp",
+                        "venue_name": "O2 Arena",
+                        "city": "London",
+                        "event_date": "2026-12-22"
+                      }
                     }
                     """.trimIndent()
                 )
@@ -75,6 +81,8 @@ class JukeboxApiClientTest {
         assertEquals("Blue Lines", menu.dailyPick?.title)
         assertEquals(1, menu.forgottenFavorites.size)
         assertEquals("Glory Box", menu.forgottenFavorites[0].trackName)
+        assertEquals("Pulp", menu.nextGig?.artistName)
+        assertEquals("2026-12-22", menu.nextGig?.eventDate)
     }
 
     @Test

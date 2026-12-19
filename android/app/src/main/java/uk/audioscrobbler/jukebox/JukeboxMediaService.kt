@@ -67,8 +67,8 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
     ): BrowserRoot {
         val extras = Bundle().apply {
             putBoolean(CONTENT_STYLE_SUPPORTED, true)
-            putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
-            putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
+            putInt(CONTENT_STYLE_BROWSABLE_HINT, MenuContentStyle.GRID.hintValue)
+            putInt(CONTENT_STYLE_PLAYABLE_HINT, MenuContentStyle.GRID.hintValue)
         }
         return BrowserRoot(JukeboxMenuTree.ROOT_ID, extras)
     }
@@ -82,7 +82,11 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         val standardPresets = prefs.loadStandardPresets()
         val needsRemoteRefresh =
             config.isConfigured() &&
-                (parentId == JukeboxMenuTree.TAB_SPIN_ID || parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID) &&
+                (
+                    parentId == JukeboxMenuTree.TAB_CUSTOM_ID ||
+                        parentId == JukeboxMenuTree.TAB_SPIN_ID ||
+                        parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID
+                    ) &&
                 (cachedMenu == null || System.currentTimeMillis() - cachedAtMs > CACHE_TTL_MS)
 
         if (!needsRemoteRefresh) {
@@ -115,11 +119,11 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         standardPresets: List<CustomPreset>,
     ): MutableList<MediaBrowserCompat.MediaItem> {
         return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu, customPresets, standardPresets)
-            .map { entry -> toMediaItem(entry) }
+            .map { entry -> toMediaItem(parentId, entry) }
             .toMutableList()
     }
 
-    private fun toMediaItem(entry: MenuEntry): MediaBrowserCompat.MediaItem {
+    private fun toMediaItem(parentId: String, entry: MenuEntry): MediaBrowserCompat.MediaItem {
         val iconRes = when (entry.icon) {
             MenuIconKind.DISC -> R.drawable.ic_disc
             MenuIconKind.DECADE -> R.drawable.ic_decade
@@ -142,11 +146,30 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             .appendPath(resources.getResourceEntryName(iconRes))
             .build()
 
+        val itemExtras = Bundle().apply {
+            if (entry.browsable) {
+                putInt(
+                    CONTENT_STYLE_BROWSABLE_HINT,
+                    JukeboxMenuTree.browsableStyleForParent(entry.mediaId).hintValue,
+                )
+                putInt(
+                    CONTENT_STYLE_PLAYABLE_HINT,
+                    JukeboxMenuTree.playableStyleForParent(entry.mediaId).hintValue,
+                )
+            } else {
+                putInt(
+                    CONTENT_STYLE_SINGLE_ITEM_HINT,
+                    JukeboxMenuTree.playableStyleForParent(parentId).hintValue,
+                )
+            }
+        }
+
         val desc = MediaDescriptionCompat.Builder()
             .setMediaId(entry.mediaId)
             .setTitle(entry.title)
             .setSubtitle(entry.subtitle)
             .setIconUri(iconUri)
+            .setExtras(itemExtras)
             .build()
 
         val flags = if (entry.browsable) {
@@ -317,6 +340,6 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         private const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
         private const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
         private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
-        private const val CONTENT_STYLE_LIST_ITEM_HINT_VALUE = 1
+        private const val CONTENT_STYLE_SINGLE_ITEM_HINT = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT"
     }
 }
