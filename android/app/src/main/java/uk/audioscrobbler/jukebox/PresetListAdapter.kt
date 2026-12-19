@@ -47,7 +47,28 @@ class PresetListAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val item = getItem(position)
+        bindHolder(holder, getItem(position))
+    }
+
+    fun renderInto(container: ViewGroup, items: List<PresetListItem>) {
+        val inflater = LayoutInflater.from(container.context)
+        for (i in items.indices) {
+            val child = if (i < container.childCount) {
+                container.getChildAt(i)
+            } else {
+                inflater.inflate(R.layout.item_custom_preset, container, false).also {
+                    container.addView(it)
+                }
+            }
+            val holder = (child.tag as? ViewHolder) ?: ViewHolder(child).also { child.tag = it }
+            bindHolder(holder, items[i])
+        }
+        while (container.childCount > items.size) {
+            container.removeViewAt(container.childCount - 1)
+        }
+    }
+
+    private fun bindHolder(holder: ViewHolder, item: PresetListItem) {
         val preset = item.preset
         val ctx = holder.itemView.context
 
