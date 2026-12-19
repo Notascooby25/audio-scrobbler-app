@@ -422,7 +422,11 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         ) {
-            binding.containerCustomPresets.requestLayout()
+            binding.containerCustomPresets.post {
+                binding.containerCustomPresets.invalidate()
+                binding.containerCustomPresets.requestLayout()
+                (binding.containerCustomPresets.parent as? View)?.requestLayout()
+            }
         }
     }
 
@@ -451,7 +455,11 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         ) {
-            binding.containerStandardPresets.requestLayout()
+            binding.containerStandardPresets.post {
+                binding.containerStandardPresets.invalidate()
+                binding.containerStandardPresets.requestLayout()
+                (binding.containerStandardPresets.parent as? View)?.requestLayout()
+            }
         }
     }
 
