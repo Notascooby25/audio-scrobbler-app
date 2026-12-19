@@ -7768,6 +7768,10 @@ button.sfm-row-remove:hover:not(:disabled) {
   padding: 14px 20px;
 }
 
+.friend-recs--compact .friend-recs__head {
+  border-bottom: none;
+}
+
 .friend-recs__title {
   color: var(--color-ink);
   font-size: 1.0625rem;

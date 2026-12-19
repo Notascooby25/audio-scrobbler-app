@@ -64,8 +64,30 @@ export default function FriendRecommendationsCard({ token }) {
     }
   }, [featuredId]);
 
-  if (loading || !recommendations || recommendations.length === 0) {
+  if (loading) {
     return null;
+  }
+
+  if (!recommendations || recommendations.length === 0) {
+    return (
+      <section className="friend-recs friend-recs--compact" aria-labelledby="friend-recs-heading">
+        <div className="friend-recs__head">
+          <h2 className="friend-recs__title" id="friend-recs-heading">
+            Recommendations
+          </h2>
+          <span className="friend-recs__count">0 new</span>
+          {inRouter ? (
+            <Link className="friend-recs__view-all" to="/friend-recommendations">
+              View all
+            </Link>
+          ) : (
+            <a className="friend-recs__view-all" href="/friend-recommendations">
+              View all
+            </a>
+          )}
+        </div>
+      </section>
+    );
   }
 
   const featured = recommendations.find((r) => r.id === featuredId) || recommendations[0];
