@@ -63,6 +63,8 @@
     <string name="hidden_section_title">Hidden Profiles (%1$d)</string>
     <string name="btn_show_hidden">Show</string>
     <string name="btn_hide_hidden">Hide</string>
+    <string name="btn_view_more">View more</string>
+    <string name="btn_view_less">View less</string>
     <string name="btn_export_profiles">Export</string>
     <string name="btn_import_profiles">Import</string>
     <string name="backup_section_title">Backup Profiles</string>

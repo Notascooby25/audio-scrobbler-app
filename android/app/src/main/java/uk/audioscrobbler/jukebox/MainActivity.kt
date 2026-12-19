@@ -46,6 +46,8 @@ class MainActivity : AppCompatActivity() {
 
     private var setupExpanded = false
     private var hiddenExpanded = false
+    private var customExpanded = false
+    private var standardExpanded = false
     private var isBusy = false
     private var customPresets: MutableList<CustomPreset> = mutableListOf()
     private var standardPresets: MutableList<CustomPreset> = mutableListOf()
@@ -127,6 +129,8 @@ class MainActivity : AppCompatActivity() {
         val restoredSetup = savedInstanceState?.getBoolean(STATE_SETUP_EXPANDED, !initialConfig.isConfigured())
             ?: !initialConfig.isConfigured()
         hiddenExpanded = savedInstanceState?.getBoolean(STATE_HIDDEN_EXPANDED, false) ?: false
+        customExpanded = savedInstanceState?.getBoolean(STATE_CUSTOM_EXPANDED, false) ?: false
+        standardExpanded = savedInstanceState?.getBoolean(STATE_STANDARD_EXPANDED, false) ?: false
 
         setSetupExpanded(restoredSetup)
         updateConnectionSummary(initialConfig)
@@ -148,6 +152,16 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnToggleHidden.setOnClickListener {
             setHiddenExpanded(!hiddenExpanded)
+        }
+
+        binding.btnToggleCustomMore.setOnClickListener {
+            customExpanded = !customExpanded
+            renderCustomPresets()
+        }
+
+        binding.btnToggleStandardMore.setOnClickListener {
+            standardExpanded = !standardExpanded
+            renderStandardPresets()
         }
 
         binding.btnDownloadApk.setOnClickListener {
@@ -203,6 +217,8 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_SETUP_EXPANDED, setupExpanded)
         outState.putBoolean(STATE_HIDDEN_EXPANDED, hiddenExpanded)
+        outState.putBoolean(STATE_CUSTOM_EXPANDED, customExpanded)
+        outState.putBoolean(STATE_STANDARD_EXPANDED, standardExpanded)
     }
 
     override fun onDestroy() {
@@ -384,8 +400,17 @@ class MainActivity : AppCompatActivity() {
             if (customPresets.isNotEmpty() && visible.isEmpty()) R.string.custom_all_hidden_hint else R.string.custom_empty_hint
         )
         binding.txtCustomEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+        val hasMore = visible.size > MAX_COLLAPSED_PRESETS
+        if (!hasMore) {
+            customExpanded = false
+        }
+        binding.btnToggleCustomMore.visibility = if (hasMore) View.VISIBLE else View.GONE
+        binding.btnToggleCustomMore.text = getString(
+            if (customExpanded) R.string.btn_view_less else R.string.btn_view_more
+        )
+        val displayed = if (customExpanded || !hasMore) visible else visible.take(MAX_COLLAPSED_PRESETS)
         customAdapter.submitList(
-            visible.mapIndexed { idx, preset ->
+            displayed.mapIndexed { idx, preset ->
                 PresetListItem(
                     preset = preset,
                     isStandard = false,
@@ -402,8 +427,17 @@ class MainActivity : AppCompatActivity() {
     private fun renderStandardPresets() {
         val visible = standardPresets.filter { !it.hidden }
         binding.txtStandardEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+        val hasMore = visible.size > MAX_COLLAPSED_PRESETS
+        if (!hasMore) {
+            standardExpanded = false
+        }
+        binding.btnToggleStandardMore.visibility = if (hasMore) View.VISIBLE else View.GONE
+        binding.btnToggleStandardMore.text = getString(
+            if (standardExpanded) R.string.btn_view_less else R.string.btn_view_more
+        )
+        val displayed = if (standardExpanded || !hasMore) visible else visible.take(MAX_COLLAPSED_PRESETS)
         standardAdapter.submitList(
-            visible.mapIndexed { idx, preset ->
+            displayed.mapIndexed { idx, preset ->
                 PresetListItem(
                     preset = preset,
                     isStandard = true,
@@ -1147,7 +1181,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MAX_COLLAPSED_PRESETS = 4
         private const val STATE_SETUP_EXPANDED = "state_setup_expanded"
         private const val STATE_HIDDEN_EXPANDED = "state_hidden_expanded"
+        private const val STATE_CUSTOM_EXPANDED = "state_custom_expanded"
+        private const val STATE_STANDARD_EXPANDED = "state_standard_expanded"
     }
 }
