@@ -436,6 +436,17 @@
                         android:layout_marginTop="10dp"
                         android:nestedScrollingEnabled="false"
                         android:overScrollMode="never" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnToggleCustomMore"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="end"
+                        android:minHeight="40dp"
+                        android:text="@string/btn_view_more"
+                        android:textColor="@color/brand_accent_text"
+                        android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -499,6 +510,17 @@
                         android:layout_marginTop="10dp"
                         android:nestedScrollingEnabled="false"
                         android:overScrollMode="never" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnToggleStandardMore"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="end"
+                        android:minHeight="40dp"
+                        android:text="@string/btn_view_more"
+                        android:textColor="@color/brand_accent_text"
+                        android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
