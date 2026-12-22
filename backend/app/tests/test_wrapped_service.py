@@ -140,15 +140,18 @@ def test_unlock_notification_content_and_push(db_session):
     assert push.call_args.args[3] == "/wrapped/2026"
 
 
-def test_preview_and_final_send_no_notification(db_session):
+def test_preview_notifies_with_preview_wording_and_final_stays_quiet(db_session):
     _user(db_session)
     _plays(db_session)
     with patch.object(wrapped_service, "queue_push") as push:
         run_due(db_session, datetime(2026, 12, 30, 9, 0))
+        notes = db_session.query(Notification).all()
+        assert [("preview" in n.title, "1 January" in n.message) for n in notes] == [(True, True)]
+        run_due(db_session, datetime(2026, 12, 31, 18, 0))
         run_due(db_session, datetime(2027, 1, 1, 0, 5))
     assert db_session.query(YearReview).filter_by(stage="final").count() == 1
-    assert db_session.query(Notification).count() == 1  # only the one created when unlock caught up
-    assert push.call_count == 1
+    assert db_session.query(Notification).count() == 2  # preview, then unlock; final is quiet
+    assert push.call_count == 2
 
 
 def test_inactive_user_skipped(db_session):

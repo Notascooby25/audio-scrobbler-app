@@ -90,6 +90,12 @@ export default function WrappedStory({ snapshot, onClose }) {
           Close
         </button>
         <div className="wrapped-slide" key={slide.id}>
+          {snapshot.stage === "preview" && (
+            <p className="wrapped-updated">
+              Preview: the final version, with accurate data for the whole year, is available on 1
+              January
+            </p>
+          )}
           {updated.has(slide.id) && <p className="wrapped-updated">Updated with the full year</p>}
           {slide.node}
         </div>

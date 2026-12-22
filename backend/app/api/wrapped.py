@@ -27,10 +27,10 @@ STAGE_ORDER = {"preview": 0, "archive": 1, "unlock": 1, "final": 2}
 
 
 def _visible_rows(db: Session, user_id: int) -> list[YearReview]:
-    """The person's own snapshots they may see. Previews and the sample year are early-access only."""
+    """The person's own snapshots they may see. Only the sample year is early-access only."""
     early = user_id in wrapped_service.early_access_ids()
     rows = db.scalars(select(YearReview).where(YearReview.user_id == user_id)).all()
-    return [row for row in rows if early or (not row.is_sample and row.stage != "preview")]
+    return [row for row in rows if early or not row.is_sample]
 
 
 def _newest(rows: list[YearReview]) -> YearReview:

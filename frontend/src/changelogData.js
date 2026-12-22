@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.2",
+    date: "2026-12-22",
+    changes: [
+      "Wrapped Preview: everyone now gets a notification and can open a preview of their Year Wrapped on 30 December. It is marked as a preview, and the final version with accurate data for the whole year arrives on 1 January.",
+    ],
+  },
+  {
     version: "0.69.1",
     date: "2026-12-19",
     changes: [
