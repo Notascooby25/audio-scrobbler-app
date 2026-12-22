@@ -157,8 +157,13 @@ def generate_year_review(
         )
         db.add(review)
 
-    notify = stage == "unlock" and not is_sample and existing is None
-    title, message, link = _notification_text(year, music, gigs)
+    # A preview built after the unlock moment (a late catch-up) stays quiet, so nobody gets two alerts at once.
+    notify = (
+        (stage == "unlock" or (stage == "preview" and now < _stage_moment(year, "unlock")))
+        and not is_sample
+        and existing is None
+    )
+    title, message, link = _notification_text(year, music, gigs, stage)
     if notify:
         db.add(Notification(user_id=user_id, title=title, message=message, type="wrapped", link=link))
     try:
@@ -187,12 +192,22 @@ def is_eligible(db: Session, user_id: int, year: int, now: datetime) -> bool:
     return build_gig_stats(db, user_id, year, today=to_london(end - timedelta(seconds=1)).date()) is not None
 
 
-def _notification_text(year: int, music: dict[str, Any] | None, gigs: dict[str, Any] | None) -> tuple[str, str, str]:
+def _notification_text(
+    year: int, music: dict[str, Any] | None, gigs: dict[str, Any] | None, stage: str = "unlock"
+) -> tuple[str, str, str]:
     parts = []
     if music:
         parts.append(f"about {music['estimated_minutes']:,} minutes of music")
     if gigs:
         parts.append(f"{gigs['nights']} gig night{'s' if gigs['nights'] != 1 else ''}")
+    summary = "Your year so far: " + " and ".join(parts) + "."
+    if stage == "preview":
+        return (
+            f"Your {year} Wrapped preview is ready",
+            summary
+            + " This is a preview; the final version, with accurate data for the whole year, is available on 1 January.",
+            f"/wrapped/{year}",
+        )
     return f"Your {year} Wrapped is ready", "Your year: " + " and ".join(parts) + ".", f"/wrapped/{year}"
 
 
@@ -228,9 +243,7 @@ def run_due(db: Session, now: datetime) -> dict[str, int]:
 def _refresh_outdated(db: Session, now: datetime) -> tuple[int, int]:
     """Rebuilds any existing snapshot built under an older FORMAT_VERSION without sending notifications."""
     outdated = list(
-        db.scalars(
-            select(YearReview).where(YearReview.format_version < FORMAT_VERSION).order_by(YearReview.id)
-        )
+        db.scalars(select(YearReview).where(YearReview.format_version < FORMAT_VERSION).order_by(YearReview.id))
     )
     refreshed = failed = 0
     for row in outdated:
