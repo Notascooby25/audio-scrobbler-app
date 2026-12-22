@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.3",
+    date: "2026-12-22",
+    changes: [
+      "Spotify Reliability: cut background Spotify API traffic by polling currently-playing every 30 seconds instead of every 10 seconds, slowing genre cache backfill (5 artists every 30 minutes), reusing cached access tokens, and failing fast on long Spotify rate-limit windows so scrobbling stays protected.",
+    ],
+  },
+  {
     version: "0.69.2",
     date: "2026-12-22",
     changes: [

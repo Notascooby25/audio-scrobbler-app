@@ -19,13 +19,11 @@ from musicbrainz import MusicBrainzClient
 from recaps import generate_friend_digests, generate_recaps
 from spotify_ingestion import (
     CheckpointRecord,
-    InvalidToken,
     ScrobbleSettingsRecord,
     SpotifyClient,
     UserRecord,
     backfill_artist_genres,
-    decrypt_refresh_token,
-    encrypt_refresh_token,
+    get_cached_or_refreshed_token,
     spotify_rate_limit_blocked_until,
     sync_currently_playing,
     sync_followed_artists_for_active_users,
@@ -62,9 +60,10 @@ refresh_token_key = os.getenv("REFRESH_TOKEN_KEY", "0123456789abcdef0123456789ab
 # each user's actual cadence is their own `poll_interval_minutes` setting, checked
 # against ingestion_checkpoints.last_polled_at on every tick.
 spotify_interval_minutes = int(os.getenv("WORKER_SPOTIFY_INTERVAL_MINUTES", "1"))
+currently_playing_interval_seconds = int(os.getenv("WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", "30"))
 liked_tracks_interval_minutes = int(os.getenv("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", "30"))
-genre_cache_interval_minutes = int(os.environ.get("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "5"))
-genre_cache_batch_size = int(os.environ.get("WORKER_GENRE_CACHE_BATCH_SIZE", "50"))
+genre_cache_interval_minutes = int(os.environ.get("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "30"))
+genre_cache_batch_size = int(os.environ.get("WORKER_GENRE_CACHE_BATCH_SIZE", "5"))
 # One shared client, so its one-request-a-second spacing holds across runs.
 musicbrainz_client = MusicBrainzClient()
 # Playlist names are low-priority enrichment, not ingestion, so this defaults to a
@@ -342,15 +341,11 @@ def run_genre_cache_backfill() -> None:
         access_token = None
         for user in users:
             try:
-                refresh_token = decrypt_refresh_token(user.refresh_token_cipher, client.refresh_token_key)
-                token, rotated = client.refresh_access_token(refresh_token)
-                if rotated:
-                    user.refresh_token_cipher = encrypt_refresh_token(rotated, client.refresh_token_key)
-                    session.commit()
+                token = get_cached_or_refreshed_token(user, client, session)
+                if not token:
+                    continue
                 access_token = token
                 break
-            except InvalidToken:
-                continue
             except requests.HTTPError as e:
                 if e.response is not None and e.response.status_code in (400, 401, 403):
                     logger.warning("Disabling user %s due to permanent auth error", user.id)
@@ -691,7 +686,7 @@ def start_scheduler() -> None:
             minutes=genre_cache_interval_minutes,
             id="genre_cache_backfill",
             replace_existing=True,
-            next_run_time=datetime.now(timezone.utc),
+            next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
         )
 
     scheduler.start()
@@ -715,7 +710,12 @@ def start_scheduler() -> None:
         scheduler.add_job(run_fixture_ingestion, "interval", minutes=1, id="fixture-ingestion")
     if spotify_enabled:
         scheduler.add_job(run_spotify_ingestion, "interval", minutes=spotify_interval_minutes, id="spotify-ingestion")
-        scheduler.add_job(run_currently_playing_sync, "interval", seconds=10, id="currently-playing-sync")
+        scheduler.add_job(
+            run_currently_playing_sync,
+            "interval",
+            seconds=currently_playing_interval_seconds,
+            id="currently-playing-sync",
+        )
         scheduler.add_job(
             run_liked_tracks_ingestion, "interval", minutes=liked_tracks_interval_minutes, id="liked-tracks-ingestion"
         )

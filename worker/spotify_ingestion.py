@@ -27,8 +27,8 @@ SPOTIFY_SAVED_ALBUMS_URL = "https://api.spotify.com/v1/me/albums"
 SPOTIFY_SAVED_ALBUMS_LIMIT = 50
 # Genre lookups are one request per artist, so a run is capped and spaced out.
 # A large backlog is spread across many 5-minute runs rather than bursting Spotify.
-MAX_GENRE_LOOKUPS_PER_RUN = 20
-GENRE_LOOKUP_SPACING_SECONDS = 0.3
+MAX_GENRE_LOOKUPS_PER_RUN = 5
+GENRE_LOOKUP_SPACING_SECONDS = 1.0
 # MusicBrainz allows about one request a second and each artist can take up to three
 # (Spotify link, name search, genres), so only a few artists are sent its way per run.
 MAX_MUSICBRAINZ_LOOKUPS_PER_RUN = 6
@@ -435,11 +435,15 @@ class SpotifyClient:
         for attempt in range(3):
             response = getattr(requests, method)(url, timeout=10, **kwargs)
             if response.status_code == 429:
-                if attempt < 2:
-                    retry_after = min(float(response.headers.get("Retry-After", "1")), 30)
-                    time.sleep(retry_after)
+                raw_retry_after = response.headers.get("Retry-After")
+                try:
+                    parsed_retry_after = float(raw_retry_after) if raw_retry_after else None
+                except ValueError:
+                    parsed_retry_after = None
+                if attempt < 2 and parsed_retry_after is not None and parsed_retry_after <= 30:
+                    time.sleep(max(parsed_retry_after, 1.0))
                     continue
-                raise SpotifyRateLimitedError(_mark_spotify_rate_limited(response.headers.get("Retry-After")))
+                raise SpotifyRateLimitedError(_mark_spotify_rate_limited(raw_retry_after))
             if response.status_code >= 500 and attempt < 2:
                 time.sleep(2**attempt)
                 continue

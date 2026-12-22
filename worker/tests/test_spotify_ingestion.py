@@ -108,7 +108,9 @@ class FakeSession:
 def test_sync_advances_checkpoint_after_success(monkeypatch):
     monkeypatch.setattr("spotify_ingestion.decrypt_refresh_token", lambda cipher, key: "refresh")
     monkeypatch.setattr("spotify_ingestion.requests.post", lambda *args, **kwargs: FakeResponse())
-    user = UserRecord(id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User")
+    user = UserRecord(
+        id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User"
+    )
     session = FakeSession()
 
     count = sync_user(session, user, FakeClient(), "http://backend", "worker-token")
@@ -120,8 +122,12 @@ def test_sync_advances_checkpoint_after_success(monkeypatch):
 
 def test_sync_does_not_commit_when_backend_submission_fails(monkeypatch):
     monkeypatch.setattr("spotify_ingestion.decrypt_refresh_token", lambda cipher, key: "refresh")
-    monkeypatch.setattr("spotify_ingestion.requests.post", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("backend failed")))
-    user = UserRecord(id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User")
+    monkeypatch.setattr(
+        "spotify_ingestion.requests.post", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("backend failed"))
+    )
+    user = UserRecord(
+        id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User"
+    )
     session = FakeSession()
 
     with pytest.raises(RuntimeError):
@@ -152,9 +158,7 @@ def test_request_marks_app_wide_block_after_exhausting_retries(monkeypatch):
 
 
 def test_request_skips_the_network_call_while_already_blocked(monkeypatch):
-    monkeypatch.setattr(
-        "spotify_ingestion._spotify_blocked_until", datetime.now(timezone.utc) + timedelta(minutes=10)
-    )
+    monkeypatch.setattr("spotify_ingestion._spotify_blocked_until", datetime.now(timezone.utc) + timedelta(minutes=10))
 
     def _fail_if_called(*args, **kwargs):
         raise AssertionError("Spotify should not be contacted during an active rate-limit block")
@@ -164,6 +168,61 @@ def test_request_skips_the_network_call_while_already_blocked(monkeypatch):
 
     with pytest.raises(SpotifyRateLimitedError):
         client.recently_played("access-token")
+
+
+def test_request_fails_fast_on_long_retry_after_429(monkeypatch):
+    monkeypatch.setattr("spotify_ingestion._spotify_blocked_until", None)
+    sleeps = []
+    calls = []
+
+    class LongRateLimitedResponse:
+        status_code = 429
+        headers = {"Retry-After": "28800"}
+
+        def raise_for_status(self):
+            raise AssertionError("raise_for_status should not be reached on a 429")
+
+    monkeypatch.setattr("spotify_ingestion.time.sleep", sleeps.append)
+    monkeypatch.setattr(
+        "spotify_ingestion.requests.get", lambda *args, **kwargs: calls.append(1) or LongRateLimitedResponse()
+    )
+    client = SpotifyClient("client-id", "client-secret", "test-key")
+
+    with pytest.raises(SpotifyRateLimitedError):
+        client.recently_played("access-token")
+
+    assert len(calls) == 1
+    assert sleeps == []
+    blocked_until = spotify_rate_limit_blocked_until()
+    assert blocked_until is not None
+    assert blocked_until > datetime.now(timezone.utc) + timedelta(hours=7)
+
+
+def test_request_retries_short_retry_after_429(monkeypatch):
+    monkeypatch.setattr("spotify_ingestion._spotify_blocked_until", None)
+    sleeps = []
+    responses = [
+        type(
+            "R429", (), {"status_code": 429, "headers": {"Retry-After": "2"}, "raise_for_status": lambda self: None}
+        )(),
+        type(
+            "R200",
+            (),
+            {
+                "status_code": 200,
+                "headers": {},
+                "raise_for_status": lambda self: None,
+                "json": lambda self: {"items": []},
+            },
+        )(),
+    ]
+
+    monkeypatch.setattr("spotify_ingestion.time.sleep", sleeps.append)
+    monkeypatch.setattr("spotify_ingestion.requests.get", lambda *args, **kwargs: responses.pop(0))
+    client = SpotifyClient("client-id", "client-secret", "test-key")
+
+    assert client.recently_played("access-token") == []
+    assert sleeps == [2.0]
 
 
 def _saved_item(track_id, added_at):
@@ -204,7 +263,9 @@ def _liked_settings(**overrides):
 
 
 def _liked_user():
-    return UserRecord(id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User")
+    return UserRecord(
+        id=4, refresh_token_cipher="cipher", is_active=True, spotify_user_id="spotify", display_name="User"
+    )
 
 
 def test_liked_tracks_backfill_continues_across_ticks_on_a_full_page(monkeypatch):
@@ -314,7 +375,3 @@ def test_liked_tracks_more_than_one_page_since_last_check_is_not_lost(monkeypatc
     assert settings.liked_tracks_backfill_offset is None
     assert settings.liked_tracks_last_synced_at != stale_last_synced_at
     assert settings.liked_tracks_watermark == datetime(2026, 2, 5, 0, 0)
-
-
-
-
