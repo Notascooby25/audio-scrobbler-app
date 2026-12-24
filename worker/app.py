@@ -60,9 +60,9 @@ refresh_token_key = os.getenv("REFRESH_TOKEN_KEY", "0123456789abcdef0123456789ab
 # each user's actual cadence is their own `poll_interval_minutes` setting, checked
 # against ingestion_checkpoints.last_polled_at on every tick.
 spotify_interval_minutes = int(os.getenv("WORKER_SPOTIFY_INTERVAL_MINUTES", "1"))
-currently_playing_interval_seconds = int(os.getenv("WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", "30"))
-liked_tracks_interval_minutes = int(os.getenv("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", "30"))
-genre_cache_interval_minutes = int(os.environ.get("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "30"))
+currently_playing_interval_seconds = int(os.getenv("WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", "300"))
+liked_tracks_interval_minutes = int(os.getenv("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", "120"))
+genre_cache_interval_minutes = int(os.environ.get("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "120"))
 genre_cache_batch_size = int(os.environ.get("WORKER_GENRE_CACHE_BATCH_SIZE", "5"))
 # One shared client, so its one-request-a-second spacing holds across runs.
 musicbrainz_client = MusicBrainzClient()
