@@ -23,7 +23,6 @@ from spotify_ingestion import (
     SpotifyClient,
     UserRecord,
     backfill_artist_genres,
-    get_cached_or_refreshed_token,
     spotify_rate_limit_blocked_until,
     sync_currently_playing,
     sync_followed_artists_for_active_users,
@@ -56,14 +55,50 @@ database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://scrobbler:scrobbl
 spotify_client_id = os.getenv("SPOTIFY_CLIENT_ID", "")
 spotify_client_secret = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 refresh_token_key = os.getenv("REFRESH_TOKEN_KEY", "0123456789abcdef0123456789abcdef")
+MIN_SPOTIFY_INTERVAL_MINUTES = 1
+MIN_CURRENTLY_PLAYING_INTERVAL_SECONDS = 60
+MIN_LIKED_TRACKS_INTERVAL_MINUTES = 120
+MIN_GENRE_CACHE_INTERVAL_MINUTES = 120
+MAX_GENRE_CACHE_BATCH_SIZE = 6
+
+
+def _clamped_int_env(
+    name: str,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int | None = None,
+) -> int:
+    raw = os.getenv(name)
+    try:
+        parsed = int(raw) if raw is not None else default
+    except ValueError:
+        logger.warning("Invalid integer %s=%r; falling back to %s", name, raw, default)
+        parsed = default
+    value = max(parsed, minimum)
+    if maximum is not None:
+        value = min(value, maximum)
+    if value != parsed:
+        logger.warning("Clamping %s from %s to %s to protect external API quotas", name, parsed, value)
+    return value
+
+
 # This now means "how often we check who's due," not "the sync cadence" itself —
 # each user's actual cadence is their own `poll_interval_minutes` setting, checked
 # against ingestion_checkpoints.last_polled_at on every tick.
-spotify_interval_minutes = int(os.getenv("WORKER_SPOTIFY_INTERVAL_MINUTES", "1"))
-currently_playing_interval_seconds = int(os.getenv("WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", "300"))
-liked_tracks_interval_minutes = int(os.getenv("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", "120"))
-genre_cache_interval_minutes = int(os.environ.get("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "120"))
-genre_cache_batch_size = int(os.environ.get("WORKER_GENRE_CACHE_BATCH_SIZE", "5"))
+spotify_interval_minutes = _clamped_int_env("WORKER_SPOTIFY_INTERVAL_MINUTES", 1, minimum=MIN_SPOTIFY_INTERVAL_MINUTES)
+currently_playing_interval_seconds = _clamped_int_env(
+    "WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", 300, minimum=MIN_CURRENTLY_PLAYING_INTERVAL_SECONDS
+)
+liked_tracks_interval_minutes = _clamped_int_env(
+    "WORKER_LIKED_TRACKS_INTERVAL_MINUTES", 120, minimum=MIN_LIKED_TRACKS_INTERVAL_MINUTES
+)
+genre_cache_interval_minutes = _clamped_int_env(
+    "WORKER_GENRE_CACHE_INTERVAL_MINUTES", 120, minimum=MIN_GENRE_CACHE_INTERVAL_MINUTES
+)
+genre_cache_batch_size = _clamped_int_env(
+    "WORKER_GENRE_CACHE_BATCH_SIZE", 6, minimum=1, maximum=MAX_GENRE_CACHE_BATCH_SIZE
+)
 # One shared client, so its one-request-a-second spacing holds across runs.
 musicbrainz_client = MusicBrainzClient()
 # Playlist names are low-priority enrichment, not ingestion, so this defaults to a
@@ -328,41 +363,12 @@ def run_genre_cache_backfill() -> None:
         last_genre_cache_sync_processed, \
         last_genre_cache_sync_resolved, \
         last_genre_cache_sync_failures
-    if not spotify_enabled or not spotify_client_id or not spotify_client_secret:
+    if not spotify_enabled:
         return
-    # While Spotify is rate-limiting the app, no Spotify token is requested and genres
-    # come from MusicBrainz alone.
-    blocked_until = spotify_rate_limit_blocked_until()
-    client = SpotifyClient(spotify_client_id, spotify_client_secret, refresh_token_key)
-    engine = create_engine(database_url, pool_pre_ping=True)
-    session = sessionmaker(bind=engine)()
     try:
-        users = [] if blocked_until else session.query(UserRecord).filter(UserRecord.is_active.is_(True)).all()
-        access_token = None
-        for user in users:
-            try:
-                token = get_cached_or_refreshed_token(user, client, session)
-                if not token:
-                    continue
-                access_token = token
-                break
-            except requests.HTTPError as e:
-                if e.response is not None and e.response.status_code in (400, 401, 403):
-                    logger.warning("Disabling user %s due to permanent auth error", user.id)
-                    user.is_active = False
-                    session.commit()
-                continue
-            except Exception:
-                continue
-
-        if not access_token and not blocked_until:
-            logger.warning("Genre cache backfill: no active user token available, using MusicBrainz only")
-
         result = backfill_artist_genres(
-            client,
             backend_url,
             worker_token,
-            access_token,
             musicbrainz=musicbrainz_client,
             max_items=genre_cache_batch_size,
         )
@@ -372,17 +378,14 @@ def run_genre_cache_backfill() -> None:
         last_genre_cache_sync_at = datetime.now(timezone.utc).isoformat()
         if result["processed"] > 0:
             logger.info(
-                "Genre cache backfill: %s processed, %s resolved (%s from Spotify, %s from MusicBrainz), %s failures",
+                "Genre cache backfill: %s processed, %s resolved (%s with genres from MusicBrainz), %s failures",
                 result["processed"],
                 result["resolved"],
-                result["from_spotify"],
                 result["from_musicbrainz"],
                 result["failures"],
             )
     except Exception:
         logger.exception("Genre cache backfill failed")
-    finally:
-        session.close()
 
 
 def run_file_import() -> None:
@@ -512,13 +515,16 @@ def schedule_wrapped_checks(target: BackgroundScheduler) -> None:
 
 
 def run_gig_discovery_sync(user_id: int | None = None) -> None:
-    sync_followed_artists_for_active_users(
-        backend_url=backend_url,
-        worker_token=worker_token,
-        client_id=spotify_client_id,
-        client_secret=spotify_client_secret,
-        user_id=user_id,
-    )
+    if spotify_enabled and spotify_client_id and spotify_client_secret:
+        sync_followed_artists_for_active_users(
+            backend_url=backend_url,
+            worker_token=worker_token,
+            client_id=spotify_client_id,
+            client_secret=spotify_client_secret,
+            refresh_token_key=refresh_token_key,
+            database_url=database_url,
+            user_id=user_id,
+        )
     params = {"user_id": user_id} if user_id is not None else {}
     try:
         # One sync at a time: Skiddle's terms ask for sequential requests, so a user-triggered

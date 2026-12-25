@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    version: "0.69.4",
+    date: "2026-12-25",
+    changes: [
+      "Spotify Quota Protection: switched background artist genre resolution to MusicBrainz only so genre backfill never uses Spotify quota, saved genuine empty genre results so unknown artists no longer jam the backfill queue, and enforced safe minimum worker polling floors.",
+      "Background Sync Efficiency & Replays: stopped walking already-synced Saved Albums pages on daily checks, removed deprecated batch artist lookups, shared cached Spotify access tokens across all sync jobs, wired Followed Artists sync into the app-wide rate-limit guard, fixed Real-time Scrobbling when replaying the same song, and updated Settings copy to reflect the 5-minute check interval.",
+    ],
+  },
+  {
     version: "0.69.3",
     date: "2026-12-22",
     changes: [

@@ -9,8 +9,8 @@ from urllib.parse import quote
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, JSON, BigInteger
-from sqlalchemy.orm import Mapped, declarative_base, mapped_column
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, JSON, String, Text, create_engine, func
+from sqlalchemy.orm import Mapped, declarative_base, mapped_column, sessionmaker
 
 from musicbrainz import MusicBrainzClient, MusicBrainzUnavailableError
 
@@ -25,12 +25,10 @@ SPOTIFY_SAVED_TRACKS_URL = "https://api.spotify.com/v1/me/tracks"
 SPOTIFY_SAVED_TRACKS_LIMIT = 40
 SPOTIFY_SAVED_ALBUMS_URL = "https://api.spotify.com/v1/me/albums"
 SPOTIFY_SAVED_ALBUMS_LIMIT = 50
-# Genre lookups are one request per artist, so a run is capped and spaced out.
-# A large backlog is spread across many 5-minute runs rather than bursting Spotify.
-MAX_GENRE_LOOKUPS_PER_RUN = 5
-GENRE_LOOKUP_SPACING_SECONDS = 1.0
-# MusicBrainz allows about one request a second and each artist can take up to three
-# (Spotify link, name search, genres), so only a few artists are sent its way per run.
+# Genre lookups use MusicBrainz alone (never Spotify), capped to a small batch per run
+# because MusicBrainz allows about one request a second and each artist can take up to
+# three requests (Spotify URL relation, exact name search, genres).
+MAX_GENRE_LOOKUPS_PER_RUN = 6
 MAX_MUSICBRAINZ_LOOKUPS_PER_RUN = 6
 Base = declarative_base()
 
@@ -121,6 +119,15 @@ class ScrobbleSettingsRecord(Base):
     saved_albums_last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     realtime_sync_enabled: Mapped[bool] = mapped_column(Boolean)
     scrobble_threshold_percent: Mapped[int] = mapped_column(Integer)
+
+
+class SavedAlbumRecord(Base):
+    __tablename__ = "saved_albums"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer)
+    spotify_album_id: Mapped[str] = mapped_column(String(255))
+    added_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 def decrypt_refresh_token(ciphertext: str, refresh_token_key: str) -> str:
@@ -483,6 +490,23 @@ def get_cached_or_refreshed_token(
     return access_token
 
 
+def _call_with_cached_token(user: UserRecord, client: SpotifyClient, session, fn):
+    """Calls ``fn(access_token)`` with the user's cached access token, retrying once on HTTP 401."""
+    access_token = get_cached_or_refreshed_token(user, client, session)
+    if not access_token:
+        return False, None
+    try:
+        return True, fn(access_token)
+    except Exception as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        if status_code == 401:
+            access_token = get_cached_or_refreshed_token(user, client, session, force_refresh=True)
+            if not access_token:
+                return False, None
+            return True, fn(access_token)
+        raise
+
+
 def sync_currently_playing(
     session,
     user: UserRecord,
@@ -491,33 +515,35 @@ def sync_currently_playing(
     backend_url: str,
     worker_token: str,
 ) -> bool:
-    access_token = get_cached_or_refreshed_token(user, client, session)
-    if not access_token:
+    has_token, current = _call_with_cached_token(user, client, session, client.currently_playing)
+    if not has_token:
         return False
-
-    try:
-        current = client.currently_playing(access_token)
-    except Exception as e:
-        status_code = getattr(getattr(e, "response", None), "status_code", None)
-        if status_code == 401:
-            access_token = get_cached_or_refreshed_token(user, client, session, force_refresh=True)
-            if not access_token:
-                return False
-            current = client.currently_playing(access_token)
-        else:
-            raise
 
     now = _utc_now()
 
     state = session.query(RealtimePlaybackStateRecord).filter(RealtimePlaybackStateRecord.user_id == user.id).first()
     if not state:
         state = RealtimePlaybackStateRecord(
-            user_id=user.id, track_id="", duration_ms=0, max_progress_ms=0, scrobbled=False
+            user_id=user.id,
+            track_id="",
+            duration_ms=0,
+            max_progress_ms=0,
+            scrobbled=False,
+            is_playing=False,
         )
         session.add(state)
 
-    if not current or not current.get("is_playing") or not current.get("item"):
+    if not current or not current.get("item"):
+        # Playback stopped completely (e.g. HTTP 204 No Content) — clear raw_metadata so
+        # replaying the same track later is treated as a fresh play rather than skipped.
         state.is_playing = False
+        state.raw_metadata = None
+        state.updated_at = now
+    elif not current.get("is_playing"):
+        # Merely paused on an active track — preserve raw_metadata and scrobbled state so
+        # unpausing continues the same play without double-scrobbling.
+        state.is_playing = False
+        state.raw_metadata = current
         state.updated_at = now
     else:
         item = current["item"]
@@ -525,7 +551,12 @@ def sync_currently_playing(
         progress_ms = current.get("progress_ms", 0)
         duration_ms = item.get("duration_ms", 0)
 
-        if track_id != state.track_id:
+        was_stopped = not state.is_playing and (
+            not isinstance(state.raw_metadata, dict) or state.raw_metadata.get("is_playing") is not False
+        )
+        restarted_same_track = progress_ms < state.max_progress_ms
+
+        if track_id != state.track_id or was_stopped or restarted_same_track:
             state.track_id = track_id
             state.duration_ms = duration_ms
             state.max_progress_ms = progress_ms
@@ -581,17 +612,16 @@ def sync_currently_playing(
 
 
 def sync_user(session, user: UserRecord, client: SpotifyClient, backend_url: str, worker_token: str) -> int:
-    try:
-        refresh_token = decrypt_refresh_token(user.refresh_token_cipher, client.refresh_token_key)
-    except InvalidToken:
-        return 0
     checkpoint = session.get(CheckpointRecord, user.id)
     after = checkpoint.last_played_at - timedelta(seconds=60) if checkpoint and checkpoint.last_played_at else None
-    access_token, rotated_refresh_token = client.refresh_access_token(refresh_token)
-    if rotated_refresh_token:
-        user.refresh_token_cipher = encrypt_refresh_token(rotated_refresh_token, client.refresh_token_key)
-        session.commit()
-    items = client.recently_played(access_token, after)
+    has_token, items = _call_with_cached_token(
+        user,
+        client,
+        session,
+        lambda access_token: client.recently_played(access_token, after),
+    )
+    if not has_token or items is None:
+        return 0
     events = []
     for item in items:
         try:
@@ -649,21 +679,20 @@ def sync_liked_tracks_for_user(
         if datetime.now(timezone.utc) - last_synced < timedelta(hours=24):
             return 0
 
-    try:
-        refresh_token = decrypt_refresh_token(user.refresh_token_cipher, client.refresh_token_key)
-    except InvalidToken:
+    offset = liked_settings.liked_tracks_backfill_offset or 0
+    has_token, raw_items = _call_with_cached_token(
+        user,
+        client,
+        session,
+        lambda access_token: client.saved_tracks(access_token, offset=offset),
+    )
+    if not has_token or raw_items is None:
         return 0
-    access_token, rotated_refresh_token = client.refresh_access_token(refresh_token)
-    if rotated_refresh_token:
-        user.refresh_token_cipher = encrypt_refresh_token(rotated_refresh_token, client.refresh_token_key)
-        session.commit()
 
     if starting_new_walk:
         liked_settings.liked_tracks_catch_up_floor = liked_settings.liked_tracks_watermark
     floor = liked_settings.liked_tracks_catch_up_floor
 
-    offset = liked_settings.liked_tracks_backfill_offset or 0
-    raw_items = client.saved_tracks(access_token, offset=offset)
     normalized = [track for track in (normalize_saved_track_item(item) for item in raw_items) if track is not None]
     page_is_full = len(raw_items) == SPOTIFY_SAVED_TRACKS_LIMIT
 
@@ -698,6 +727,27 @@ def sync_liked_tracks_for_user(
     return len(normalized)
 
 
+def _saved_albums_catch_up_floor(session, user_id: int, last_synced_at: datetime | None) -> datetime | None:
+    """Returns the newest ``added_at`` already synced on or before ``last_synced_at``.
+
+    ``saved_albums_last_synced_at`` stays frozen across multi-page catch-up ticks until
+    the walk completes, so rows inserted during earlier ticks of the current walk (or
+    in-app likes created after ``last_synced_at``) are excluded and cannot stop a
+    multi-page catch-up prematurely.
+    """
+    if last_synced_at is None or not hasattr(session, "query"):
+        return None
+    cutoff = last_synced_at + timedelta(seconds=5)
+    return (
+        session.query(func.max(SavedAlbumRecord.added_at))
+        .filter(
+            SavedAlbumRecord.user_id == user_id,
+            SavedAlbumRecord.created_at <= cutoff,
+        )
+        .scalar()
+    )
+
+
 def sync_saved_albums_for_user(
     session,
     user: UserRecord,
@@ -706,56 +756,47 @@ def sync_saved_albums_for_user(
     backend_url: str,
     worker_token: str,
 ) -> int:
-    """Syncs at most one page (<=50 items) of saved albums per call."""
+    """Syncs at most one page (<=50 items) of saved albums per call, stopping early once
+    previously synced albums are reached."""
     starting_new_walk = settings.saved_albums_backfill_offset is None
     if starting_new_walk and settings.saved_albums_last_synced_at is not None:
         last_synced = settings.saved_albums_last_synced_at.replace(tzinfo=timezone.utc)
         if datetime.now(timezone.utc) - last_synced < timedelta(hours=24):
             return 0
 
-    try:
-        refresh_token = decrypt_refresh_token(user.refresh_token_cipher, client.refresh_token_key)
-    except InvalidToken:
-        return 0
-    access_token, rotated_refresh_token = client.refresh_access_token(refresh_token)
-    if rotated_refresh_token:
-        user.refresh_token_cipher = encrypt_refresh_token(rotated_refresh_token, client.refresh_token_key)
-        session.commit()
-
     offset = settings.saved_albums_backfill_offset or 0
-    raw_items = client.saved_albums(access_token, offset=offset)
+    has_token, raw_items = _call_with_cached_token(
+        user,
+        client,
+        session,
+        lambda access_token: client.saved_albums(access_token, offset=offset),
+    )
+    if not has_token or raw_items is None:
+        return 0
 
-    # Collect primary artist IDs to map genres if possible
-    artist_ids = []
-    for item in raw_items:
-        album = item.get("album")
-        if isinstance(album, dict) and isinstance(album.get("artists"), list) and album["artists"]:
-            aid = album["artists"][0].get("id")
-            if isinstance(aid, str) and aid not in artist_ids:
-                artist_ids.append(aid)
-
-    # Batch artist lookup for genres (up to 50)
-    artist_genres_map = {}
-    if artist_ids:
-        try:
-            artists_data = client.artists(access_token, artist_ids[:50])
-            for a in artists_data:
-                if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("genres"), list):
-                    artist_genres_map[a["id"]] = a["genres"]
-        except Exception:
-            logger.warning("Could not resolve artist genres during album sync", exc_info=True)
-
+    # Spotify deprecated artist genres in Development Mode (and removed GET /v1/artists?ids=),
+    # so we never call client.artists() here; genres come from genre_cache via MusicBrainz.
     normalized = [
-        album
-        for album in (normalize_saved_album_item(item, user.id, artist_genres_map) for item in raw_items)
-        if album is not None
+        album for album in (normalize_saved_album_item(item, user.id) for item in raw_items) if album is not None
     ]
     page_is_full = len(raw_items) == SPOTIFY_SAVED_ALBUMS_LIMIT
+
+    floor = _saved_albums_catch_up_floor(session, user.id, settings.saved_albums_last_synced_at)
+    reached_floor = False
+    if floor is not None:
+        kept = []
+        for album in normalized:
+            if datetime.fromisoformat(album["added_at"]) <= floor:
+                reached_floor = True
+                break
+            kept.append(album)
+        normalized = kept
 
     if normalized:
         submit_saved_albums_with_retries(backend_url, worker_token, user.id, normalized)
 
-    if page_is_full:
+    still_more = page_is_full and not reached_floor
+    if still_more:
         settings.saved_albums_backfill_offset = offset + len(raw_items)
     else:
         settings.saved_albums_backfill_offset = None
@@ -806,107 +847,54 @@ def _clean_genres(raw: object) -> list[str]:
     return cleaned
 
 
-def _lookup_spotify_genres(client: SpotifyClient, access_token: str, artist_id: str) -> tuple[str, list[str]]:
-    """Asks Spotify for one artist's genres.
-
-    Returns ("answered", genres) when Spotify replied (genres may be empty, and an artist
-    Spotify no longer has counts as answered), ("rate_limited", []) when Spotify is
-    blocking the app, or ("unavailable", []) for any other error."""
-    try:
-        artist = client.artist(access_token, artist_id)
-    except SpotifyRateLimitedError:
-        return "rate_limited", []
-    except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == 404:
-            return "answered", []
-        return "unavailable", []
-    except requests.RequestException:
-        return "unavailable", []
-    return "answered", _clean_genres(artist.get("genres"))
-
-
 def backfill_artist_genres(
-    client: SpotifyClient,
     backend_url: str,
     worker_token: str,
-    access_token: str | None,
     musicbrainz: MusicBrainzClient | None = None,
-    max_items: int = MAX_GENRE_LOOKUPS_PER_RUN,
-    sleep=time.sleep,
+    max_items: int = MAX_MUSICBRAINZ_LOOKUPS_PER_RUN,
 ) -> dict[str, int]:
-    """Fills genre_cache: Spotify first, MusicBrainz for artists Spotify has no genres for.
+    """Fills genre_cache from MusicBrainz alone so genre backfill never touches Spotify quota.
 
-    Spotify's Development Mode removed the batch artist call, so each artist is a
-    separate request. The run is capped and spaced out. A rate-limit response ends the
-    Spotify lookups for the run (MusicBrainz carries on), and so does having no Spotify
-    token (access_token None). MusicBrainz is capped much lower, because it allows
-    about one request a second, and an outage stops it for the rest of the run.
+    Spotify deprecated artist genres in Development Mode, so every artist lookup goes
+    strictly to MusicBrainz (about one request a second, capped per run).
 
-    An artist is only saved as "no genres" once every source that is switched on has
-    given a real answer. If a source was down, the artist is left to be tried again."""
+    An artist is saved with ``genres=[]`` when MusicBrainz genuinely answers with no
+    genres (re-checked after GENRE_EMPTY_RECHECK_DAYS = 30 days). If MusicBrainz is
+    unavailable (e.g. HTTP 503 or network outage), the run stops without saving
+    ``genres=[]`` so affected artists are retried on a later run.
+    """
     stats = {"processed": 0, "resolved": 0, "failures": 0, "from_spotify": 0, "from_musicbrainz": 0}
-    spotify_usable = access_token is not None
-    musicbrainz_usable = musicbrainz is not None
-    spotify_calls = 0
-    musicbrainz_lookups = 0
+    if musicbrainz is None:
+        return stats
+    limit = max(1, min(max_items, MAX_MUSICBRAINZ_LOOKUPS_PER_RUN))
     try:
-        pending = fetch_pending_genre_artist_ids(
-            backend_url, worker_token, limit=min(max_items, MAX_GENRE_LOOKUPS_PER_RUN)
-        )
+        pending = fetch_pending_genre_artist_ids(backend_url, worker_token, limit=limit)
         if not pending:
             return stats
 
-        resolved_items = []
+        resolved_items: list[dict[str, object]] = []
 
         for item in pending:
-            artist_id = item["artist_spotify_id"]
+            artist_id = str(item["artist_spotify_id"])
             artist_name = item.get("artist_name")
-            spotify_status, genres = "skipped", []
-
-            if spotify_usable:
-                if spotify_calls:
-                    sleep(GENRE_LOOKUP_SPACING_SECONDS)
-                spotify_calls += 1
-                spotify_status, genres = _lookup_spotify_genres(client, access_token, artist_id)
-                if spotify_status == "rate_limited":
-                    spotify_usable = False
-                    logger.warning("Genre cache backfill: Spotify is rate-limiting this app, using MusicBrainz only")
-                    if musicbrainz is None:
-                        break
-
-            musicbrainz_answered = False
-            if genres:
-                stats["from_spotify"] += 1
-            elif musicbrainz_usable:
-                if musicbrainz_lookups >= MAX_MUSICBRAINZ_LOOKUPS_PER_RUN:
-                    # Out of MusicBrainz requests for this run: leave this artist and the rest for the next one.
-                    break
-                musicbrainz_lookups += 1
-                try:
-                    genres = musicbrainz.lookup_genres(artist_id, artist_name)
-                    musicbrainz_answered = True
-                except MusicBrainzUnavailableError as exc:
-                    musicbrainz_usable = False
-                    logger.warning("Genre cache backfill: MusicBrainz unavailable (%s), skipping it for this run", exc)
-                if genres:
-                    stats["from_musicbrainz"] += 1
-            elif not spotify_usable:
-                # Neither source can be asked any more this run.
+            stats["processed"] += 1
+            try:
+                raw_genres = musicbrainz.lookup_genres(artist_id, artist_name if isinstance(artist_name, str) else None)
+            except MusicBrainzUnavailableError as exc:
+                stats["failures"] += 1
+                logger.warning(
+                    "Genre cache backfill: MusicBrainz unavailable (%s), skipping remaining lookups for this run",
+                    exc,
+                )
                 break
 
-            stats["processed"] += 1
+            genres = _clean_genres(raw_genres)
             if genres:
-                resolved_items.append({"artist_spotify_id": artist_id, "genres": genres})
-            elif spotify_status == "answered" and (musicbrainz is None or musicbrainz_answered):
-                # Every source switched on has answered and none has genres: record that, so the
-                # artist isn't asked about again straight away.
-                resolved_items.append({"artist_spotify_id": artist_id, "genres": []})
-            elif spotify_status not in ("rate_limited", "skipped"):
-                # Spotify (or MusicBrainz) had an error, so this artist is tried again next run.
-                stats["failures"] += 1
+                stats["from_musicbrainz"] += 1
+            resolved_items.append({"artist_spotify_id": artist_id, "genres": genres})
 
-        # Only write artists we successfully resolved — do NOT write a fallback
-        # genres=[] for artists where the API call failed.
+        # Only write artists MusicBrainz genuinely answered for — never write a fallback
+        # genres=[] for artists where MusicBrainz was unavailable.
         if resolved_items:
             submit_genre_cache_with_retries(backend_url, worker_token, resolved_items)
         stats["resolved"] = len(resolved_items)
@@ -925,6 +913,10 @@ def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
     after: str | None = None
     headers = {"Authorization": f"Bearer {access_token}"}
     for _ in range(40):  # Up to 2,000 followed artists
+        blocked_until = spotify_rate_limit_blocked_until()
+        if blocked_until:
+            logger.warning("Skipping followed-artists fetch: Spotify rate-limited until %s", blocked_until.isoformat())
+            return None
         params: dict[str, object] = {"type": "artist", "limit": 50}
         if after:
             params["after"] = after
@@ -937,7 +929,11 @@ def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
         if resp.status_code == 403:
             return None
         if resp.status_code == 429:
-            logger.warning("Spotify rate-limited while fetching followed artists")
+            blocked_until = _mark_spotify_rate_limited(resp.headers.get("Retry-After"))
+            logger.warning(
+                "Spotify rate-limited while fetching followed artists; paused until %s",
+                blocked_until.isoformat(),
+            )
             return None
         resp.raise_for_status()
         data = resp.json().get("artists") or {}
@@ -960,50 +956,65 @@ def sync_followed_artists_for_active_users(
     worker_token: str,
     client_id: str,
     client_secret: str,
+    refresh_token_key: str = "",
+    database_url: str | None = None,
     user_id: int | None = None,
+    session=None,
 ) -> int:
     """Sync followed Spotify artists for active users to the backend cache."""
-    if not client_id or not client_secret:
+    if not client_id or not client_secret or not refresh_token_key:
         return 0
-    try:
-        users_resp = requests.get(
-            f"{backend_url}/internal/users",
-            headers={"X-Worker-Token": worker_token},
-            timeout=15,
-        )
-        users_resp.raise_for_status()
-        users = users_resp.json().get("users") or []
-    except Exception:
-        logger.warning("Failed to fetch active Spotify users for followed-artists sync")
+    blocked_until = spotify_rate_limit_blocked_until()
+    if blocked_until:
+        logger.warning("Skipping followed-artists sync: quota rate-limited until %s", blocked_until.isoformat())
+        return 0
+    if session is None and not database_url:
         return 0
 
-    spotify_client = SpotifyClient(client_id=client_id, client_secret=client_secret)
+    owns_session = session is None
+    engine = create_engine(database_url, pool_pre_ping=True) if owns_session else None
+    active_session = sessionmaker(bind=engine)() if owns_session else session
+    spotify_client = SpotifyClient(
+        client_id=client_id,
+        client_secret=client_secret,
+        refresh_token_key=refresh_token_key,
+    )
     synced = 0
-    for user in users:
-        uid = user.get("user_id")
-        if user_id is not None and uid != user_id:
-            continue
-        refresh_token = user.get("refresh_token")
-        if not uid or not refresh_token:
-            continue
-        try:
-            access_token, _ = spotify_client.refresh_access_token(
-                refresh_token=str(refresh_token),
-                user_id=int(uid),
-            )
-            if not access_token:
-                continue
-            artists = fetch_followed_artists(access_token)
-            if artists is None:
-                continue
-            resp = requests.post(
-                f"{backend_url}/setlists/internal/followed-artists",
-                json={"user_id": int(uid), "artists": artists},
-                headers={"X-Worker-Token": worker_token},
-                timeout=30,
-            )
-            resp.raise_for_status()
-            synced += 1
-        except Exception as exc:
-            logger.warning("Followed-artists sync failed for user_id=%s: %s", uid, exc)
+    try:
+        query = active_session.query(UserRecord).filter(UserRecord.is_active.is_(True))
+        if user_id is not None:
+            query = query.filter(UserRecord.id == user_id)
+        users = query.all()
+
+        for user in users:
+            if spotify_rate_limit_blocked_until():
+                break
+            try:
+                has_token, artists = _call_with_cached_token(
+                    user,
+                    spotify_client,
+                    active_session,
+                    fetch_followed_artists,
+                )
+                if not has_token or artists is None:
+                    continue
+                resp = requests.post(
+                    f"{backend_url}/setlists/internal/followed-artists",
+                    json={"user_id": int(user.id), "artists": artists},
+                    headers={"X-Worker-Token": worker_token},
+                    timeout=30,
+                )
+                resp.raise_for_status()
+                synced += 1
+            except SpotifyRateLimitedError as exc:
+                logger.warning("Stopping followed-artists sync due to rate limit: %s", exc)
+                break
+            except Exception as exc:
+                active_session.rollback()
+                logger.warning("Followed-artists sync failed for user_id=%s: %s", user.id, exc)
+    finally:
+        if owns_session:
+            active_session.close()
+            if engine is not None:
+                engine.dispose()
     return synced

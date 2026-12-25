@@ -3,14 +3,20 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from spotify_ingestion import (
+    Base,
     ScrobbleSettingsRecord,
     SpotifyClient,
     SpotifyRateLimitedError,
     UserRecord,
+    _REALTIME_ACCESS_TOKENS,
+    fetch_followed_artists,
     normalize_recent_item,
     spotify_rate_limit_blocked_until,
+    sync_followed_artists_for_active_users,
     sync_liked_tracks_for_user,
     sync_user,
 )
@@ -18,6 +24,7 @@ from spotify_ingestion import (
 
 @pytest.fixture(autouse=True)
 def _reset_spotify_rate_limit(monkeypatch):
+    _REALTIME_ACCESS_TOKENS.clear()
     monkeypatch.setattr("spotify_ingestion._spotify_blocked_until", None)
 
 
@@ -375,3 +382,103 @@ def test_liked_tracks_more_than_one_page_since_last_check_is_not_lost(monkeypatc
     assert settings.liked_tracks_backfill_offset is None
     assert settings.liked_tracks_last_synced_at != stale_last_synced_at
     assert settings.liked_tracks_watermark == datetime(2026, 2, 5, 0, 0)
+
+
+def test_fetch_followed_artists_marks_rate_limit_on_429_and_skips_when_blocked(monkeypatch):
+    class RateLimitResp:
+        status_code = 429
+        headers = {"Retry-After": "3600"}
+
+        def raise_for_status(self):
+            raise AssertionError("raise_for_status should not run on 429")
+
+    calls = []
+    monkeypatch.setattr("spotify_ingestion.requests.get", lambda *args, **kwargs: calls.append(1) or RateLimitResp())
+
+    assert fetch_followed_artists("access-token") is None
+    assert len(calls) == 1
+    blocked_until = spotify_rate_limit_blocked_until()
+    assert blocked_until is not None
+    assert blocked_until > datetime.now(timezone.utc) + timedelta(minutes=50)
+
+    # Subsequent call while blocked must not make any HTTP request.
+    assert fetch_followed_artists("access-token") is None
+    assert len(calls) == 1
+
+
+def test_sync_followed_artists_passes_refresh_token_key_and_syncs_active_db_users(monkeypatch):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False)()
+    try:
+        session.add_all(
+            [
+                UserRecord(
+                    id=10,
+                    spotify_user_id="sp-10",
+                    display_name="Active User",
+                    refresh_token_cipher="cipher-10",
+                    is_active=True,
+                ),
+                UserRecord(
+                    id=11,
+                    spotify_user_id="sp-11",
+                    display_name="Inactive User",
+                    refresh_token_cipher="cipher-11",
+                    is_active=False,
+                ),
+            ]
+        )
+        session.commit()
+
+        monkeypatch.setattr("spotify_ingestion.decrypt_refresh_token", lambda cipher, key: f"plain-{cipher}-{key}")
+
+        posted = []
+
+        class OkResp:
+            status_code = 200
+            headers = {}
+
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        def fake_post(url, data=None, json=None, headers=None, auth=None, timeout=None, **kwargs):
+            if "accounts.spotify.com/api/token" in url:
+                assert data["refresh_token"] == "plain-cipher-10-secret-fernet-key"
+                return OkResp({"access_token": "tok-10"})
+            posted.append((url, json, headers))
+            return OkResp({"stored": 1})
+
+        def fake_get(url, headers=None, params=None, timeout=None, **kwargs):
+            assert headers == {"Authorization": "Bearer tok-10"}
+            return OkResp({"artists": {"items": [{"id": "art-1", "name": "Fontaines D.C."}], "cursors": {}}})
+
+        monkeypatch.setattr("spotify_ingestion.requests.post", fake_post)
+        monkeypatch.setattr("spotify_ingestion.requests.get", fake_get)
+
+        synced = sync_followed_artists_for_active_users(
+            backend_url="http://backend:8000",
+            worker_token="worker-tok",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token_key="secret-fernet-key",
+            session=session,
+        )
+
+        assert synced == 1
+        assert posted == [
+            (
+                "http://backend:8000/setlists/internal/followed-artists",
+                {"user_id": 10, "artists": [{"id": "art-1", "name": "Fontaines D.C."}]},
+                {"X-Worker-Token": "worker-tok"},
+            )
+        ]
+    finally:
+        session.close()
+        engine.dispose()

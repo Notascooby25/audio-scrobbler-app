@@ -102,9 +102,10 @@ export default function UserGuideSection() {
           </li>
           <li>
             <strong>Real-time Scrobbling (Optional):</strong> If you have Spotify Premium and want
-            up-to-the-minute precision, you can turn on Real-time Scrobbling in{" "}
-            <em>Settings → Scrobble</em>. This checks Spotify every 10 seconds and logs a track as
-            soon as you listen past your chosen completion percentage (e.g., 50%).
+            mid-track scrobbling before a song finishes, you can turn on Real-time Scrobbling in{" "}
+            <em>Settings → Scrobble</em>. This checks your current Spotify playback every 5 minutes
+            and logs a track as soon as you listen past your chosen completion percentage (e.g.,
+            50%).
           </li>
           <li>
             <strong>Liked Songs Sync:</strong> Automatically keeps a mirror of your Spotify Liked
