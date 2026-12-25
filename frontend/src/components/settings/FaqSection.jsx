@@ -373,8 +373,8 @@ const FAQ_DATA = [
         <p>
           If you have <strong>Spotify Premium</strong> and want songs to log immediately while
           listening, you can enable <em>Real-time Scrobbling</em> in{" "}
-          <strong>Settings → Scrobble</strong>. This polls every 10 seconds and logs tracks as soon
-          as they reach your completion threshold (e.g. 50%).
+          <strong>Settings → Scrobble</strong>. This checks current playback every 5 minutes and
+          logs tracks as soon as they reach your completion threshold (e.g. 50%).
         </p>
       </>
     ),
