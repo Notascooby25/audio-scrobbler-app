@@ -134,6 +134,7 @@ def test_run_file_import_records_processed_and_failed_counts(monkeypatch):
     assert app.last_file_import_failed == 1
     assert app.last_file_import_at is not None
 
+
 def test_setlist_import_resume_calls_the_backend_with_the_worker_token(monkeypatch):
     class Response:
         def raise_for_status(self):
@@ -262,3 +263,62 @@ def test_wrapped_check_survives_backend_errors(monkeypatch):
 
     monkeypatch.setattr(app.requests, "post", fail)
     app.run_wrapped_check()  # must not raise
+
+
+def test_clamped_int_env_enforces_safe_minimum_and_maximum_bounds(monkeypatch):
+    monkeypatch.setenv("WORKER_GENRE_CACHE_INTERVAL_MINUTES", "5")
+    monkeypatch.setenv("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", "30")
+    monkeypatch.setenv("WORKER_GENRE_CACHE_BATCH_SIZE", "50")
+    monkeypatch.setenv("WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS", "10")
+
+    assert (
+        app._clamped_int_env("WORKER_GENRE_CACHE_INTERVAL_MINUTES", 120, minimum=app.MIN_GENRE_CACHE_INTERVAL_MINUTES)
+        == 120
+    )
+    assert (
+        app._clamped_int_env("WORKER_LIKED_TRACKS_INTERVAL_MINUTES", 120, minimum=app.MIN_LIKED_TRACKS_INTERVAL_MINUTES)
+        == 120
+    )
+    assert (
+        app._clamped_int_env("WORKER_GENRE_CACHE_BATCH_SIZE", 6, minimum=1, maximum=app.MAX_GENRE_CACHE_BATCH_SIZE) == 6
+    )
+    assert (
+        app._clamped_int_env(
+            "WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS",
+            300,
+            minimum=app.MIN_CURRENTLY_PLAYING_INTERVAL_SECONDS,
+        )
+        == 60
+    )
+
+
+def test_run_genre_cache_backfill_uses_musicbrainz_without_touching_spotify_or_db(monkeypatch):
+    calls = []
+    monkeypatch.setattr(app, "spotify_enabled", True)
+    monkeypatch.setattr(
+        app,
+        "create_engine",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("genre backfill must not open DB for tokens")),
+    )
+    monkeypatch.setattr(
+        app,
+        "SpotifyClient",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("genre backfill must not instantiate Spotify")),
+    )
+
+    def fake_backfill(backend_url, worker_token, *, musicbrainz, max_items):
+        calls.append((backend_url, worker_token, musicbrainz, max_items))
+        return {"processed": 2, "resolved": 2, "failures": 0, "from_spotify": 0, "from_musicbrainz": 1}
+
+    monkeypatch.setattr(app, "backfill_artist_genres", fake_backfill)
+
+    app.run_genre_cache_backfill()
+
+    assert len(calls) == 1
+    assert app.last_genre_cache_sync_processed == 2
+    assert app.last_genre_cache_sync_resolved == 2
+    assert app.last_genre_cache_sync_failures == 0
+    monkeypatch.setattr(app, "last_genre_cache_sync_at", "never")
+    monkeypatch.setattr(app, "last_genre_cache_sync_processed", 0)
+    monkeypatch.setattr(app, "last_genre_cache_sync_resolved", 0)
+    monkeypatch.setattr(app, "last_genre_cache_sync_failures", 0)
