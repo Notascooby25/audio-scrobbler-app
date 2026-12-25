@@ -887,7 +887,8 @@ export default function SettingsPage() {
                     changeScrobbleSetting("realtime_sync_enabled", event.target.checked)
                   }
                 />
-                Enable Real-time Scrobbling (requires Spotify Premium, polls every 10s)
+                Enable Real-time Scrobbling (requires Spotify Premium, checks current playback every
+                5 minutes)
               </label>
               {scrobbleSettings.realtime_sync_enabled && (
                 <label style={{ marginLeft: "1.5rem" }}>

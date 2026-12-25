@@ -62,9 +62,9 @@ Every play is stored as a row in `listening_events` and deduplicated by `(user_i
 
 1. **Automatic Spotify polling (`worker/app.py` + `worker/spotify_ingestion.py`):**
    - **Recently Played (`spotify-ingestion`):** The scheduler wakes up every 1 minute (`WORKER_SPOTIFY_INTERVAL_MINUTES=1`) and checks which active users are due based on their personal `poll_interval_minutes` setting (default 5 minutes) and `ingestion_checkpoints.last_polled_at`.
-   - **Real-Time / Now Playing (`currently-playing-sync`):** Runs every 10 seconds for users who enabled real-time sync in Settings. Tracks live playback progress in `realtime_playback_state` and records a scrobble once playback crosses the user's `scrobble_threshold_percent` (default 50%).
-   - **Liked Songs (`liked-tracks-ingestion`):** Runs every 30 minutes (`WORKER_LIKED_TRACKS_INTERVAL_MINUTES=30`) for users who clicked "Sync Liked Songs". Walks their Spotify library one 40-track page per tick during initial backfill, then checks daily for newly liked songs.
-   - **Artist Genre Backfill (`genre_cache_backfill`):** Runs every 5 minutes (`WORKER_GENRE_CACHE_INTERVAL_MINUTES=5`) and resolves artists into `genre_cache` so the **Top Genres** chart never calls Spotify inline during a page load. Spotify's single-artist call is used first (Development Mode apps no longer have the batch call), capped at 20 artists per run (`WORKER_GENRE_CACHE_BATCH_SIZE` can only lower this) and spaced 0.3 s apart. Artists Spotify has no genres for go to MusicBrainz (`worker/musicbrainz.py`: Spotify link, then exact name, then genres), capped at 6 artists per run because it allows about one request a second. If Spotify is rate-limited or no token is available, MusicBrainz carries on alone. An artist is only saved as "no genres" once every source has really answered, and is re-checked after 30 days (`GENRE_EMPTY_RECHECK_DAYS`). No API key is needed. The log line `Genre cache backfill: N processed, N resolved (N from Spotify, N from MusicBrainz), N failures` shows each run.
+   - **Real-Time / Now Playing (`currently-playing-sync`):** Runs every 5 minutes (`WORKER_CURRENTLY_PLAYING_INTERVAL_SECONDS=300`, minimum floor 60s) for users who enabled real-time sync in Settings. Tracks live playback progress in `realtime_playback_state` and records a scrobble once playback crosses the user's `scrobble_threshold_percent` (default 50%).
+   - **Liked Songs & Saved Albums (`liked-tracks-ingestion` / `saved-albums-ingestion`):** Runs every 120 minutes (`WORKER_LIKED_TRACKS_INTERVAL_MINUTES=120`, minimum floor 120 min). Walks a user's Spotify library one page per tick during initial backfill, then checks daily for newly saved tracks or albums and stops on the first page once previously synced items are reached.
+   - **Artist Genre Backfill (`genre_cache_backfill`):** Runs every 120 minutes (`WORKER_GENRE_CACHE_INTERVAL_MINUTES=120`, minimum floor 120 min) and resolves artists into `genre_cache` via **MusicBrainz only** (`worker/musicbrainz.py`: Spotify URL relation, then exact name, then genres; never touches Spotify quota), capped at 6 artists per run (`WORKER_GENRE_CACHE_BATCH_SIZE=6`). An artist is saved with `genres=[]` when MusicBrainz genuinely answers empty (re-checked after 30 days via `GENRE_EMPTY_RECHECK_DAYS`), whereas transient MusicBrainz outages leave the artist uncached for retry. No API key is needed. The log line `Genre cache backfill: N processed, N resolved (N with genres from MusicBrainz), N failures` shows each run.
 2. **Historical file imports (`backend/app/api/imports.py`):**
    - Users can upload **Spotify**, **YouTube**, or **Apple Music** JSON exports from the UI (`POST /import/unified?stream=true`), which normalizes entries, resolves missing artwork via iTunes/Deezer into `artwork_cache`, and streams live progress via Server-Sent Events (SSE).
    - Unattended server-side imports (`file-import` job, every 10 minutes when `WORKER_FILE_IMPORT_ENABLED=true`) process files named `user-<id>-<source>.json` dropped into `/data/imports`.
@@ -80,9 +80,9 @@ Every play is stored as a row in `listening_events` and deduplicated by `(user_i
 | Job ID | Schedule | What it does |
 |---|---|---|
 | `spotify-ingestion` | Every 1 min (checks per-user cadence, default 5 min) | Polls Spotify recently played tracks and submits new scrobbles. |
-| `currently-playing-sync` | Every 10 sec | Updates "Now Playing" state and triggers real-time threshold scrobbles. |
-| `liked-tracks-ingestion` | Every 30 min | Syncs Spotify Liked Songs (opt-in per user, 40 tracks/tick backfill, then daily). |
-| `genre_cache_backfill` | Every 5 min | Backfills artist genres into `genre_cache`: Spotify first (up to 20 artists/tick), MusicBrainz for the rest (up to 6/tick). |
+| `currently-playing-sync` | Every 5 min (`300s`, floor `60s`) | Updates "Now Playing" state and triggers real-time threshold scrobbles. |
+| `liked-tracks-ingestion` / `saved-albums-ingestion` | Every 120 min (floor `120 min`) | Syncs Spotify Liked Songs and Saved Albums (1 page/tick initial backfill, then daily with early-stop). |
+| `genre_cache_backfill` | Every 120 min (floor `120 min`) | Backfills artist genres into `genre_cache` from MusicBrainz only (up to 6 artists/tick; never calls Spotify). |
 | `recaps-generation` | Daily at 08:00 UTC | Generates Daily, Weekly (Mondays), or Monthly (1st of month) listening recap notifications and sends Web Push alerts (`worker/recaps.py`). |
 | `file-import` | Every 10 min (if `WORKER_FILE_IMPORT_ENABLED=true`) | Imports `user-<id>-<source>.json` files from `/data/imports`. |
 
@@ -193,7 +193,7 @@ The chain, end to end:
 | "Sync Liked Songs" button — pressed once per user | `frontend/src/pages/SettingsPage.jsx` |
 | `POST /spotify/sync-liked` | `backend/app/api/spotify_library.py` |
 | Sets `liked_tracks_sync_enabled`, `liked_tracks_backfill_offset = 0` | `backend/app/services/scrobble_settings_service.py` |
-| Worker job, every `WORKER_LIKED_TRACKS_INTERVAL_MINUTES` (30) | `worker/app.py` |
+| Worker job, every `WORKER_LIKED_TRACKS_INTERVAL_MINUTES` (120) | `worker/app.py` |
 | Walks the library one 40-track page per tick, then daily | `worker/spotify_ingestion.py` |
 | Hearts rendered from `is_liked` | `frontend/src/components/LikedHeart.jsx` |
 

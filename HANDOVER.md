@@ -604,6 +604,20 @@ the NAS listing.** The live setup has drifted from the repos before.
   when viewing the `Interested` shortlist). Reworked `DiscoverFilters.jsx` into a
   compact top bar with a `Filters (N)` popover (accessible toggle switches,
   active count badge, reset button) and a collapsible National `UK cities` picker.
+- **v0.69.4 (2026-12-25): Spotify 429 quota protection & MusicBrainz-only genres.**
+  Switched `genre_cache_backfill` to MusicBrainz only (removing Spotify single-artist
+  genre lookups after Development Mode deprecated artist `genres`, and fixing the
+  `genres=[]` condition so genuine empty MusicBrainz replies are cached instead of
+  jamming the head of the queue). Enforced minimum worker interval floors in
+  `worker/app.py` (`120` min for genre cache and liked tracks/saved albums, `60` s for
+  currently playing, max `6` batch size) and updated `docker-compose.prod.yml` and
+  `docker-compose.yml` to match. Removed deprecated `GET /v1/artists?ids=` from
+  `sync_saved_albums_for_user` and added steady-state `added_at` early-stop so daily
+  checks stop on page 0 once already-saved albums are reached. Reused in-memory cached
+  access tokens (`_call_with_cached_token` with 401 retry) across all sync jobs, wired
+  `sync_followed_artists_for_active_users` to active DB users with `refresh_token_key`
+  and app-wide 429 protection, fixed `sync_currently_playing` same-track replay
+  reset, and updated Settings/FAQ/User Guide copy from 10s to 5 minutes.
 - **Dependency updates (2026-11-18, no version bump):** PyJWT 2.15.1 (backend),
   requests 2.34.2 and python-dotenv 1.2.4 (backend and worker). Sign-in tokens
   are unchanged: `backend/app/tests/test_jwt_compat.py` decodes a token minted by
