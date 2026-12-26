@@ -14,6 +14,7 @@ from spotify_ingestion import (
     UserRecord,
     _REALTIME_ACCESS_TOKENS,
     fetch_followed_artists,
+    fetch_followed_artists_pages,
     normalize_recent_item,
     spotify_rate_limit_blocked_until,
     sync_followed_artists_for_active_users,
@@ -22,9 +23,13 @@ from spotify_ingestion import (
 )
 
 
+import spotify_rate_gate
+
+
 @pytest.fixture(autouse=True)
 def _reset_spotify_rate_limit(monkeypatch):
     _REALTIME_ACCESS_TOKENS.clear()
+    spotify_rate_gate.reset_state_for_tests()
     monkeypatch.setattr("spotify_ingestion._spotify_blocked_until", None)
 
 
@@ -225,6 +230,7 @@ def test_request_retries_short_retry_after_429(monkeypatch):
     ]
 
     monkeypatch.setattr("spotify_ingestion.time.sleep", sleeps.append)
+    monkeypatch.setattr("spotify_ingestion.acquire_spotify_slot", lambda **kwargs: None)
     monkeypatch.setattr("spotify_ingestion.requests.get", lambda *args, **kwargs: responses.pop(0))
     client = SpotifyClient("client-id", "client-secret", "test-key")
 
@@ -475,10 +481,128 @@ def test_sync_followed_artists_passes_refresh_token_key_and_syncs_active_db_user
         assert posted == [
             (
                 "http://backend:8000/setlists/internal/followed-artists",
-                {"user_id": 10, "artists": [{"id": "art-1", "name": "Fontaines D.C."}]},
+                {"user_id": 10, "artists": [{"id": "art-1", "name": "Fontaines D.C."}], "replace": True},
                 {"X-Worker-Token": "worker-tok"},
             )
         ]
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_sync_followed_artists_bounds_pages_and_resumes_with_cursor(monkeypatch):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False)()
+    try:
+        session.add(
+            UserRecord(
+                id=20,
+                spotify_user_id="sp-20",
+                display_name="Heavy Follower",
+                refresh_token_cipher="cipher-20",
+                is_active=True,
+            )
+        )
+        session.add(
+            ScrobbleSettingsRecord(
+                id=20,
+                user_id=20,
+                poll_interval_minutes=5,
+                liked_tracks_sync_enabled=False,
+                saved_albums_sync_enabled=False,
+                realtime_sync_enabled=False,
+                scrobble_threshold_percent=50,
+            )
+        )
+        session.commit()
+
+        monkeypatch.setattr("spotify_ingestion.decrypt_refresh_token", lambda cipher, key: "plain-token")
+        monkeypatch.setattr("spotify_ingestion.acquire_spotify_slot", lambda **kwargs: None)
+
+        pages = {
+            None: ([{"id": "a1", "name": "Artist 1"}], "cur-1"),
+            "cur-1": ([{"id": "a2", "name": "Artist 2"}], "cur-2"),
+            "cur-2": ([{"id": "a3", "name": "Artist 3"}], None),
+        }
+        seen_cursors = []
+        posted = []
+
+        class OkResp:
+            status_code = 200
+            headers = {}
+
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        def fake_post(url, data=None, json=None, headers=None, auth=None, timeout=None, **kwargs):
+            if "accounts.spotify.com/api/token" in url:
+                return OkResp({"access_token": "tok-20"})
+            posted.append(json)
+            return OkResp({"stored": len(json["artists"])})
+
+        def fake_get(url, headers=None, params=None, timeout=None, **kwargs):
+            cursor = params.get("after")
+            seen_cursors.append(cursor)
+            items, next_after = pages[cursor]
+            cursors = {"after": next_after} if next_after else {}
+            return OkResp({"artists": {"items": items, "cursors": cursors}})
+
+        monkeypatch.setattr("spotify_ingestion.requests.post", fake_post)
+        monkeypatch.setattr("spotify_ingestion.requests.get", fake_get)
+
+        # Direct check: max_pages=2 stops after 2 requests and returns cur-2.
+        batch, next_after = fetch_followed_artists_pages("tok-20", after=None, max_pages=2)
+        assert batch == [{"id": "a1", "name": "Artist 1"}, {"id": "a2", "name": "Artist 2"}]
+        assert next_after == "cur-2"
+        assert seen_cursors == [None, "cur-1"]
+
+        # Full resumable sync with max_pages=2: first run saves cur-2 with replace=False.
+        seen_cursors.clear()
+        synced_1 = sync_followed_artists_for_active_users(
+            backend_url="http://backend:8000",
+            worker_token="worker-tok",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token_key="secret",
+            session=session,
+            max_pages=2,
+        )
+        assert synced_1 == 1
+        settings_row = session.query(ScrobbleSettingsRecord).filter_by(user_id=20).one()
+        assert settings_row.followed_artists_cursor == "cur-2"
+        assert settings_row.followed_artists_last_synced_at is None
+        assert posted[-1] == {
+            "user_id": 20,
+            "artists": [{"id": "a1", "name": "Artist 1"}, {"id": "a2", "name": "Artist 2"}],
+            "replace": False,
+        }
+
+        # Second run resumes from cur-2, finishes, clears cursor, and records timestamp.
+        synced_2 = sync_followed_artists_for_active_users(
+            backend_url="http://backend:8000",
+            worker_token="worker-tok",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token_key="secret",
+            session=session,
+            max_pages=2,
+        )
+        assert synced_2 == 1
+        session.refresh(settings_row)
+        assert settings_row.followed_artists_cursor is None
+        assert settings_row.followed_artists_last_synced_at is not None
+        assert posted[-1] == {
+            "user_id": 20,
+            "artists": [{"id": "a3", "name": "Artist 3"}],
+            "replace": False,
+        }
     finally:
         session.close()
         engine.dispose()

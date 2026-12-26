@@ -13,6 +13,14 @@ from sqlalchemy import BigInteger, Boolean, DateTime, Integer, JSON, String, Tex
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column, sessionmaker
 
 from musicbrainz import MusicBrainzClient, MusicBrainzUnavailableError
+from spotify_rate_gate import (
+    acquire_spotify_slot,
+    endpoint_label,
+    get_blocked_until,
+    record_spotify_request,
+    record_spotify_retry,
+    set_rate_limited,
+)
 
 # app.py's logging.basicConfig() runs at process start (before the scheduler ever
 # calls into this module), so this propagates to the root logger it configures —
@@ -25,6 +33,9 @@ SPOTIFY_SAVED_TRACKS_URL = "https://api.spotify.com/v1/me/tracks"
 SPOTIFY_SAVED_TRACKS_LIMIT = 40
 SPOTIFY_SAVED_ALBUMS_URL = "https://api.spotify.com/v1/me/albums"
 SPOTIFY_SAVED_ALBUMS_LIMIT = 50
+# Bound followed-artist pagination per run so a refresh spreads across runs instead
+# of bursting through up to 40 back-to-back Spotify calls per user.
+MAX_FOLLOWED_ARTIST_PAGES_PER_RUN = 2
 # Genre lookups use MusicBrainz alone (never Spotify), capped to a small batch per run
 # because MusicBrainz allows about one request a second and each artist can take up to
 # three requests (Spotify URL relation, exact name search, genres).
@@ -38,13 +49,9 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-# Spotify's quota is per-app (client_id), not per-user, so this is process-wide
-# state shared by every SpotifyClient instance and every poll cycle.
+# Spotify's quota is per-app (client_id), not per-user, so this delegates to the
+# shared Postgres-backed gate (with process-local fallback when no DB is configured).
 _spotify_blocked_until: datetime | None = None
-# Spotify doesn't always send Retry-After on a quota (as opposed to per-second
-# rate-limit) rejection; fall back to a conservative pause rather than retrying
-# again next poll cycle.
-DEFAULT_RATE_LIMIT_BACKOFF_SECONDS = 1800.0
 
 
 class SpotifyRateLimitedError(Exception):
@@ -58,21 +65,20 @@ class SpotifyRateLimitedError(Exception):
 def spotify_rate_limit_blocked_until() -> datetime | None:
     """Returns when the current quota block expires, or None if we're clear to call Spotify."""
     global _spotify_blocked_until
-    if _spotify_blocked_until and datetime.now(timezone.utc) < _spotify_blocked_until:
+    now = datetime.now(timezone.utc)
+    if _spotify_blocked_until and now < _spotify_blocked_until:
         return _spotify_blocked_until
     _spotify_blocked_until = None
-    return None
+    return get_blocked_until()
 
 
-def _mark_spotify_rate_limited(retry_after_header: str | None) -> datetime:
+def _mark_spotify_rate_limited(
+    retry_after_header: str | None, *, job: str = "worker", endpoint: str = "unknown"
+) -> datetime:
     global _spotify_blocked_until
-    try:
-        seconds = float(retry_after_header) if retry_after_header else DEFAULT_RATE_LIMIT_BACKOFF_SECONDS
-    except ValueError:
-        seconds = DEFAULT_RATE_LIMIT_BACKOFF_SECONDS
-    seconds = max(seconds, 60.0)
-    _spotify_blocked_until = datetime.now(timezone.utc) + timedelta(seconds=seconds)
-    return _spotify_blocked_until
+    blocked = set_rate_limited(retry_after_header, job=job, endpoint=endpoint)
+    _spotify_blocked_until = blocked
+    return blocked
 
 
 class UserRecord(Base):
@@ -117,6 +123,8 @@ class ScrobbleSettingsRecord(Base):
     saved_albums_sync_enabled: Mapped[bool] = mapped_column(Boolean)
     saved_albums_backfill_offset: Mapped[int | None] = mapped_column(Integer, nullable=True)
     saved_albums_last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    followed_artists_cursor: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    followed_artists_last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     realtime_sync_enabled: Mapped[bool] = mapped_column(Boolean)
     scrobble_threshold_percent: Mapped[int] = mapped_column(Integer)
 
@@ -435,12 +443,19 @@ class SpotifyClient:
         return response.json()
 
     @staticmethod
-    def _request(method: str, url: str, **kwargs):
+    def _request(method: str, url: str, *, job: str = "worker", **kwargs):
+        endpoint = endpoint_label(url)
         blocked_until = spotify_rate_limit_blocked_until()
         if blocked_until:
             raise SpotifyRateLimitedError(blocked_until)
         for attempt in range(3):
+            acquire_spotify_slot(
+                job=job,
+                endpoint=endpoint,
+                rate_limited_exc_cls=SpotifyRateLimitedError,
+            )
             response = getattr(requests, method)(url, timeout=10, **kwargs)
+            record_spotify_request(job=job, endpoint=endpoint, status_code=response.status_code)
             if response.status_code == 429:
                 raw_retry_after = response.headers.get("Retry-After")
                 try:
@@ -448,10 +463,14 @@ class SpotifyClient:
                 except ValueError:
                     parsed_retry_after = None
                 if attempt < 2 and parsed_retry_after is not None and parsed_retry_after <= 30:
+                    record_spotify_retry(job=job, endpoint=endpoint, status_code=429)
                     time.sleep(max(parsed_retry_after, 1.0))
                     continue
-                raise SpotifyRateLimitedError(_mark_spotify_rate_limited(raw_retry_after))
+                raise SpotifyRateLimitedError(
+                    _mark_spotify_rate_limited(raw_retry_after, job=job, endpoint=endpoint)
+                )
             if response.status_code >= 500 and attempt < 2:
+                record_spotify_retry(job=job, endpoint=endpoint, status_code=response.status_code)
                 time.sleep(2**attempt)
                 continue
             response.raise_for_status()
@@ -904,32 +923,50 @@ def backfill_artist_genres(
     return stats
 
 
-def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
-    """Fetch all artists followed by the authenticated Spotify user.
+def fetch_followed_artists_pages(
+    access_token: str,
+    *,
+    after: str | None = None,
+    max_pages: int = MAX_FOLLOWED_ARTIST_PAGES_PER_RUN,
+) -> tuple[list[dict[str, str]], str | None] | None:
+    """Fetch up to `max_pages` pages of followed artists starting from `after`.
 
-    Returns None if the user has not granted user-follow-read (HTTP 403) or if rate-limited.
+    Returns `(artists, next_after)` or `None` if user-follow-read is missing (403)
+    or if Spotify rate-limits the app.
     """
     artists: list[dict[str, str]] = []
-    after: str | None = None
+    cursor = after
     headers = {"Authorization": f"Bearer {access_token}"}
-    for _ in range(40):  # Up to 2,000 followed artists
+    url = "https://api.spotify.com/v1/me/following"
+    endpoint = endpoint_label(url)
+    page_limit = max(1, max_pages)
+
+    for _ in range(page_limit):
         blocked_until = spotify_rate_limit_blocked_until()
         if blocked_until:
             logger.warning("Skipping followed-artists fetch: Spotify rate-limited until %s", blocked_until.isoformat())
             return None
+        acquire_spotify_slot(
+            job="followed_artists",
+            endpoint=endpoint,
+            rate_limited_exc_cls=SpotifyRateLimitedError,
+        )
         params: dict[str, object] = {"type": "artist", "limit": 50}
-        if after:
-            params["after"] = after
+        if cursor:
+            params["after"] = cursor
         resp = requests.get(
-            "https://api.spotify.com/v1/me/following",
+            url,
             headers=headers,
             params=params,
             timeout=15,
         )
+        record_spotify_request(job="followed_artists", endpoint=endpoint, status_code=resp.status_code)
         if resp.status_code == 403:
             return None
         if resp.status_code == 429:
-            blocked_until = _mark_spotify_rate_limited(resp.headers.get("Retry-After"))
+            blocked_until = _mark_spotify_rate_limited(
+                resp.headers.get("Retry-After"), job="followed_artists", endpoint=endpoint
+            )
             logger.warning(
                 "Spotify rate-limited while fetching followed artists; paused until %s",
                 blocked_until.isoformat(),
@@ -946,8 +983,24 @@ def fetch_followed_artists(access_token: str) -> list[dict[str, str]] | None:
         cursors = data.get("cursors") or {}
         next_after = cursors.get("after")
         if not next_after or not items:
-            break
-        after = str(next_after)
+            return artists, None
+        cursor = str(next_after)
+    return artists, cursor
+
+
+def fetch_followed_artists(
+    access_token: str,
+    *,
+    max_pages: int = MAX_FOLLOWED_ARTIST_PAGES_PER_RUN,
+) -> list[dict[str, str]] | None:
+    """Fetch a bounded batch of followed artists for the authenticated Spotify user.
+
+    Returns None if the user has not granted user-follow-read (HTTP 403) or if rate-limited.
+    """
+    result = fetch_followed_artists_pages(access_token, max_pages=max_pages)
+    if result is None:
+        return None
+    artists, _ = result
     return artists
 
 
@@ -960,8 +1013,9 @@ def sync_followed_artists_for_active_users(
     database_url: str | None = None,
     user_id: int | None = None,
     session=None,
+    max_pages: int = MAX_FOLLOWED_ARTIST_PAGES_PER_RUN,
 ) -> int:
-    """Sync followed Spotify artists for active users to the backend cache."""
+    """Sync followed Spotify artists for active users using bounded, resumable pagination."""
     if not client_id or not client_secret or not refresh_token_key:
         return 0
     blocked_until = spotify_rate_limit_blocked_until()
@@ -990,21 +1044,46 @@ def sync_followed_artists_for_active_users(
             if spotify_rate_limit_blocked_until():
                 break
             try:
-                has_token, artists = _call_with_cached_token(
+                settings = (
+                    active_session.query(ScrobbleSettingsRecord)
+                    .filter(ScrobbleSettingsRecord.user_id == user.id)
+                    .first()
+                )
+                start_cursor = settings.followed_artists_cursor if settings is not None else None
+                has_token, result = _call_with_cached_token(
                     user,
                     spotify_client,
                     active_session,
-                    fetch_followed_artists,
+                    lambda token, _after=start_cursor: fetch_followed_artists_pages(
+                        token,
+                        after=_after,
+                        max_pages=max_pages,
+                    ),
                 )
-                if not has_token or artists is None:
+                if not has_token or result is None:
                     continue
+                artists, next_after = result
+                # Replace only when a full cycle completed in a single pass from the beginning.
+                # Partial/resumed pages upsert so existing followed artists are never wiped mid-cycle.
+                replace = start_cursor is None and next_after is None
                 resp = requests.post(
                     f"{backend_url}/setlists/internal/followed-artists",
-                    json={"user_id": int(user.id), "artists": artists},
+                    json={"user_id": int(user.id), "artists": artists, "replace": replace},
                     headers={"X-Worker-Token": worker_token},
                     timeout=30,
                 )
                 resp.raise_for_status()
+                if settings is not None:
+                    settings.followed_artists_cursor = next_after
+                    if next_after is None:
+                        settings.followed_artists_last_synced_at = _utc_now()
+                    active_session.commit()
+                if next_after:
+                    logger.info(
+                        "Followed-artists sync paused for user_id=%s after %s artists (cursor saved for next run)",
+                        user.id,
+                        len(artists),
+                    )
                 synced += 1
             except SpotifyRateLimitedError as exc:
                 logger.warning("Stopping followed-artists sync due to rate limit: %s", exc)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import requests
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -8,11 +9,19 @@ from sqlalchemy.pool import StaticPool
 from backend.app.datetime_utils import utc_now
 from backend.app.db import Base
 from backend.app.models import ListeningEvent, User
-from backend.app.services import spotify_library_service
+from backend.app.services import spotify_library_service, spotify_rate_gate
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestingSession = sessionmaker(bind=engine)
 Base.metadata.create_all(engine)
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_gate(monkeypatch):
+    spotify_rate_gate.reset_state_for_tests()
+    monkeypatch.setattr(spotify_library_service, "acquire_spotify_slot", lambda **kwargs: None)
+    yield
+    spotify_rate_gate.reset_state_for_tests()
 
 
 class FakeResponse:
