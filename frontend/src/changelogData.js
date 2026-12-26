@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.6",
+    date: "2026-12-26",
+    changes: [
+      "Security & Privacy Hardening: locked down live Now Playing to followers only, required mutual following before sharing scrobbles into a friend's history, added server-side sign-out token revocation and OAuth state cookie binding, blocked SSRF and oversized reads in artwork colour extraction, tightened proxy upload limits and internal health endpoints, and upgraded core web dependencies.",
+    ],
+  },
+  {
     version: "0.69.5",
     date: "2026-12-26",
     changes: [
