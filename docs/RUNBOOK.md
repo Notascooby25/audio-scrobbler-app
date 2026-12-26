@@ -83,8 +83,11 @@ Every play is stored as a row in `listening_events` and deduplicated by `(user_i
 | `currently-playing-sync` | Every 5 min (`300s`, floor `60s`) | Updates "Now Playing" state and triggers real-time threshold scrobbles. |
 | `liked-tracks-ingestion` / `saved-albums-ingestion` | Every 120 min (floor `120 min`) | Syncs Spotify Liked Songs and Saved Albums (1 page/tick initial backfill, then daily with early-stop). |
 | `genre_cache_backfill` | Every 120 min (floor `120 min`) | Backfills artist genres into `genre_cache` from MusicBrainz only (up to 6 artists/tick; never calls Spotify). |
+| `gig-discovery-sync` | Every 360 min (jittered ±15 min) | Syncs Spotify followed artists (bounded to `WORKER_FOLLOWED_ARTISTS_MAX_PAGES_PER_RUN`, default 2 pages/run, resuming via `user_scrobble_settings.followed_artists_cursor`) and refreshes upcoming gig discovery. |
 | `recaps-generation` | Daily at 08:00 UTC | Generates Daily, Weekly (Mondays), or Monthly (1st of month) listening recap notifications and sends Web Push alerts (`worker/recaps.py`). |
 | `file-import` | Every 10 min (if `WORKER_FILE_IMPORT_ENABLED=true`) | Imports `user-<id>-<source>.json` files from `/data/imports`. |
+
+All outbound Spotify requests from both `backend` and `worker` share the `spotify_api_state` Postgres row for pacing (`SPOTIFY_MIN_REQUEST_INTERVAL_SECONDS`, default `0.5s`) and HTTP `429` cooldowns, and expose request, retry, and cooldown-skip metrics (`audio_scrobbler_spotify_*`) on `/metrics`.
 
 ---
 

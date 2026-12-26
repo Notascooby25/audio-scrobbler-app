@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.5",
+    date: "2026-12-26",
+    changes: [
+      "Spotify Rate-Limit Protection: coordinated outbound Spotify calls across both the app and background worker behind a shared Postgres pacing gate and cooldown, added request/retry/429 metrics and Prometheus alerts, and bounded Followed Artists sync to 2 resumable pages per run so refreshes cannot burst through dozens of requests at once.",
+    ],
+  },
+  {
     version: "0.69.4",
     date: "2026-12-25",
     changes: [

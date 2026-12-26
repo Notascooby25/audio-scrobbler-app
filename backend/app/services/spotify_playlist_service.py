@@ -61,10 +61,7 @@ def get_user_playlists(db: Session, user: User) -> dict:
 
     while next_url and len(all_playlists) < 200:
         try:
-            resp = requests.get(next_url, headers=headers, timeout=10)
-            if resp.status_code == 403:
-                return {"playlists": [], "needs_scope": True}
-            resp.raise_for_status()
+            resp = _request("GET", next_url, headers=headers, job="playlists")
         except requests.exceptions.HTTPError as e:
             if e.response is not None and e.response.status_code == 403:
                 return {"playlists": [], "needs_scope": True}

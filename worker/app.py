@@ -19,6 +19,7 @@ from musicbrainz import MusicBrainzClient
 from recaps import generate_friend_digests, generate_recaps
 from spotify_ingestion import (
     CheckpointRecord,
+    MAX_FOLLOWED_ARTIST_PAGES_PER_RUN,
     ScrobbleSettingsRecord,
     SpotifyClient,
     UserRecord,
@@ -30,6 +31,7 @@ from spotify_ingestion import (
     sync_saved_albums_for_user,
     sync_user,
 )
+from spotify_rate_gate import configure_rate_gate_database, spotify_metrics_lines
 
 app = FastAPI(title="Audio Scrobbler Worker")
 
@@ -116,6 +118,13 @@ venue_geocode_interval_minutes = int(os.getenv("WORKER_VENUE_GEOCODE_INTERVAL_MI
 venue_geocode_batch_size = int(os.getenv("WORKER_VENUE_GEOCODE_BATCH_SIZE", "60"))
 wrapped_check_interval_minutes = int(os.getenv("WORKER_WRAPPED_CHECK_INTERVAL_MINUTES", "30"))
 gig_discovery_interval_minutes = int(os.getenv("WORKER_GIG_DISCOVERY_INTERVAL_MINUTES", "360"))
+followed_artists_max_pages_per_run = _clamped_int_env(
+    "WORKER_FOLLOWED_ARTISTS_MAX_PAGES_PER_RUN",
+    MAX_FOLLOWED_ARTIST_PAGES_PER_RUN,
+    minimum=1,
+    maximum=5,
+)
+configure_rate_gate_database(database_url if spotify_enabled else None)
 _last_discovery_trigger_by_user: dict[int, datetime] = {}
 _gig_discovery_lock = threading.Lock()
 GIG_DISCOVERY_TRIGGER_COOLDOWN_SECONDS = 120
@@ -524,6 +533,7 @@ def run_gig_discovery_sync(user_id: int | None = None) -> None:
             refresh_token_key=refresh_token_key,
             database_url=database_url,
             user_id=user_id,
+            max_pages=followed_artists_max_pages_per_run,
         )
     params = {"user_id": user_id} if user_id is not None else {}
     try:
@@ -661,6 +671,7 @@ def metrics() -> str:
             "# HELP audio_scrobbler_worker_setlist_artwork_updated Gig scrobbles given artwork in the last run.",
             "# TYPE audio_scrobbler_worker_setlist_artwork_updated gauge",
             f"audio_scrobbler_worker_setlist_artwork_updated {last_setlist_artwork_updated}",
+            *spotify_metrics_lines(source="worker"),
             "",
         ]
     )

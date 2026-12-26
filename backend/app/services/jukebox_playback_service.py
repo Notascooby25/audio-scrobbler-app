@@ -38,6 +38,11 @@ from .spotify_oauth_service import (
     _mark_spotify_rate_limited,
     spotify_rate_limit_blocked_until,
 )
+from .spotify_rate_gate import (
+    acquire_spotify_slot,
+    endpoint_label,
+    record_spotify_request,
+)
 from .spotify_playlist_service import normalize_spotify_uri
 from .text_cleaning import clean_title
 
@@ -145,14 +150,19 @@ def _spotify_get(url: str, access_token: str, params: dict[str, Any] | None = No
     blocked_until = spotify_rate_limit_blocked_until()
     if blocked_until:
         raise SpotifyRateLimitedError(blocked_until)
+    endpoint = endpoint_label(url)
+    acquire_spotify_slot(job="jukebox", endpoint=endpoint)
     resp = requests.get(
         url,
         headers={"Authorization": f"Bearer {access_token}"},
         params=params,
         timeout=10,
     )
+    record_spotify_request(job="jukebox", endpoint=endpoint, status_code=resp.status_code)
     if resp.status_code == 429:
-        raise SpotifyRateLimitedError(_mark_spotify_rate_limited(resp.headers.get("Retry-After")))
+        raise SpotifyRateLimitedError(
+            _mark_spotify_rate_limited(resp.headers.get("Retry-After"), job="jukebox", endpoint=endpoint)
+        )
     return resp
 
 
@@ -165,6 +175,8 @@ def _spotify_put(
     blocked_until = spotify_rate_limit_blocked_until()
     if blocked_until:
         raise SpotifyRateLimitedError(blocked_until)
+    endpoint = endpoint_label(url)
+    acquire_spotify_slot(job="jukebox", endpoint=endpoint)
     resp = requests.put(
         url,
         headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
@@ -172,8 +184,11 @@ def _spotify_put(
         json=json_body,
         timeout=10,
     )
+    record_spotify_request(job="jukebox", endpoint=endpoint, status_code=resp.status_code)
     if resp.status_code == 429:
-        raise SpotifyRateLimitedError(_mark_spotify_rate_limited(resp.headers.get("Retry-After")))
+        raise SpotifyRateLimitedError(
+            _mark_spotify_rate_limited(resp.headers.get("Retry-After"), job="jukebox", endpoint=endpoint)
+        )
     return resp
 
 

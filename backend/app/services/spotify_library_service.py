@@ -21,26 +21,46 @@ from ..schemas.spotify_library import (
     WorkerSavedAlbumItem,
 )
 from ..security import decrypt_refresh_token, encrypt_refresh_token
+from .spotify_rate_gate import (
+    acquire_spotify_slot,
+    endpoint_label,
+    mark_spotify_rate_limited,
+    record_spotify_request,
+    record_spotify_retry,
+)
 
 SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
 SPOTIFY_TRACKS_URL = "https://api.spotify.com/v1/tracks"
 logger = logging.getLogger("audio-scrobbler-api")
 
 
-def _request(method: str, url: str, **kwargs: Any) -> requests.Response:
+def _request(method: str, url: str, *, job: str = "library", **kwargs: Any) -> requests.Response:
     # backfill_scrobble_artwork batches /v1/tracks lookups 50 at a time — a
     # large batch of missing artwork means many sequential calls with no gap
     # between them, which Spotify's rate limiter (HTTP 429) is happy to
-    # interrupt partway through. Mirrors the worker's SpotifyClient._request
-    # retry/backoff (spotify_ingestion.py), which this service never had
-    # despite making the same kind of calls.
+    # interrupt partway through. Coordinates pacing and cooldowns with the
+    # worker via the shared spotify_api_state row in Postgres.
+    endpoint = endpoint_label(url)
     for attempt in range(3):
+        acquire_spotify_slot(job=job, endpoint=endpoint)
         response = requests.request(method, url, timeout=15, **kwargs)
+        record_spotify_request(job=job, endpoint=endpoint, status_code=response.status_code)
         if response.status_code == 429 and attempt < 2:
-            retry_after = min(float(response.headers.get("Retry-After", "1")), 30)
+            raw_retry_after = response.headers.get("Retry-After", "1")
+            try:
+                retry_after = float(raw_retry_after)
+            except ValueError:
+                retry_after = 1.0
+            if retry_after > 30:
+                mark_spotify_rate_limited(raw_retry_after, job=job, endpoint=endpoint)
+                response.raise_for_status()
+            record_spotify_retry(job=job, endpoint=endpoint, status_code=429)
             time.sleep(retry_after)
             continue
+        if response.status_code == 429:
+            mark_spotify_rate_limited(response.headers.get("Retry-After"), job=job, endpoint=endpoint)
         if response.status_code >= 500 and attempt < 2:
+            record_spotify_retry(job=job, endpoint=endpoint, status_code=response.status_code)
             time.sleep(2**attempt)
             continue
         response.raise_for_status()
@@ -242,7 +262,10 @@ def upsert_genre_cache(db: Session, items: list[dict[str, object]]) -> int:
 def _call_user_spotify(db: Session, user: User, method: str, url: str, **kwargs: Any) -> requests.Response:
     token = _refresh_access_token(db, user)
     headers = {"Authorization": f"Bearer {token}", **kwargs.pop("headers", {})}
+    endpoint = endpoint_label(url)
+    acquire_spotify_slot(job="library_user", endpoint=endpoint)
     resp = requests.request(method, url, headers=headers, timeout=15, **kwargs)
+    record_spotify_request(job="library_user", endpoint=endpoint, status_code=resp.status_code)
     if resp.status_code == 403:
         logger.warning(
             "Spotify user call %s %s returned 403 Forbidden for user %s: %s",
@@ -253,6 +276,7 @@ def _call_user_spotify(db: Session, user: User, method: str, url: str, **kwargs:
         )
         raise HTTPException(status_code=403, detail="needs_spotify_reconnect")
     if resp.status_code == 429:
+        mark_spotify_rate_limited(resp.headers.get("Retry-After"), job="library_user", endpoint=endpoint)
         logger.warning("Spotify rate limit reached on %s %s: %s", method, url, resp.text)
         raise HTTPException(status_code=429, detail="Spotify rate limit reached; please try again later")
     if not resp.ok:
@@ -297,12 +321,21 @@ def _resolve_exact_spotify_track(
         f"{raw_track.strip()} {raw_artist.strip()}",
     ]
     for q in queries:
+        search_url = "https://api.spotify.com/v1/search"
+        search_endpoint = endpoint_label(search_url)
+        acquire_spotify_slot(job="library_search", endpoint=search_endpoint)
         search_resp = requests.get(
-            "https://api.spotify.com/v1/search",
+            search_url,
             headers={"Authorization": f"Bearer {token}"},
             params={"type": "track", "limit": 10, "q": q},
             timeout=10,
         )
+        record_spotify_request(job="library_search", endpoint=search_endpoint, status_code=search_resp.status_code)
+        if search_resp.status_code == 429:
+            mark_spotify_rate_limited(
+                search_resp.headers.get("Retry-After"), job="library_search", endpoint=search_endpoint
+            )
+            raise HTTPException(status_code=429, detail="Spotify rate limit reached; please try again later")
         if not search_resp.ok:
             continue
         items = search_resp.json().get("tracks", {}).get("items", [])
@@ -411,12 +444,21 @@ def toggle_like_album(
             q = f"album:{album_name}"
             if artist_name and artist_name != "Unknown Artist":
                 q += f" artist:{artist_name}"
+            search_url = "https://api.spotify.com/v1/search"
+            search_endpoint = endpoint_label(search_url)
+            acquire_spotify_slot(job="library_search", endpoint=search_endpoint)
             search_resp = requests.get(
-                "https://api.spotify.com/v1/search",
+                search_url,
                 headers={"Authorization": f"Bearer {token}"},
                 params={"type": "album", "limit": 1, "q": q},
                 timeout=10,
             )
+            record_spotify_request(job="library_search", endpoint=search_endpoint, status_code=search_resp.status_code)
+            if search_resp.status_code == 429:
+                mark_spotify_rate_limited(
+                    search_resp.headers.get("Retry-After"), job="library_search", endpoint=search_endpoint
+                )
+                raise HTTPException(status_code=429, detail="Spotify rate limit reached; please try again later")
             if search_resp.ok:
                 items = search_resp.json().get("albums", {}).get("items", [])
                 if items and items[0].get("id"):

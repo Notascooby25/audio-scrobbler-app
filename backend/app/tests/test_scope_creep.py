@@ -258,14 +258,16 @@ def test_scope_creep_scrobble_repeat_listen_supported():
 
 
 @patch("backend.app.services.spotify_playlist_service._refresh_access_token")
-@patch("backend.app.services.spotify_playlist_service.requests.get")
-def test_get_user_playlists_service_403_and_pagination(mock_get, mock_refresh):
+@patch("backend.app.services.spotify_library_service.requests.request")
+def test_get_user_playlists_service_403_and_pagination(mock_request, mock_refresh):
     mock_refresh.return_value = "fake-token"
+    mock_get = mock_request
 
     # 1. Test 403 Forbidden handling
     class Fake403Response:
         status_code = 403
         ok = False
+        headers = {}
 
         def raise_for_status(self):
             raise requests.exceptions.HTTPError(response=self)

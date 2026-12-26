@@ -206,6 +206,8 @@ class UserScrobbleSettings(Base):
     saved_albums_sync_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     saved_albums_backfill_offset: Mapped[int | None] = mapped_column(Integer, nullable=True)
     saved_albums_last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    followed_artists_cursor: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    followed_artists_last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     realtime_sync_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     scrobble_threshold_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
@@ -580,3 +582,16 @@ class SpotifyFollowedArtist(Base):
     spotify_artist_id: Mapped[str] = mapped_column(String(128), nullable=False)
     artist_name: Mapped[str] = mapped_column(String(255), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
+
+
+class SpotifyApiState(Base):
+    __tablename__ = "spotify_api_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    next_request_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    blocked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_job: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_endpoint: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
+
