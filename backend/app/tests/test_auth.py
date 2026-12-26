@@ -127,7 +127,10 @@ def test_spotify_callback_denies_non_allowlisted_account():
     monkeypatch_target = auth_module.complete_spotify_callback
     auth_module.complete_spotify_callback = deny
     try:
-        response = client.get("/auth/spotify/callback?state=valid-state&code=some-code")
+        response = client.get(
+            "/auth/spotify/callback?state=valid-state&code=some-code",
+            cookies={"spotify_oauth_state": "nonce"},
+        )
     finally:
         auth_module.complete_spotify_callback = monkeypatch_target
         app.dependency_overrides.clear()
@@ -176,7 +179,10 @@ def test_spotify_callback_returns_429_when_rate_limited(monkeypatch):
     monkeypatch_target = auth_module.complete_spotify_callback
     auth_module.complete_spotify_callback = blocked
     try:
-        response = client.get("/auth/spotify/callback?state=valid-state&code=some-code")
+        response = client.get(
+            "/auth/spotify/callback?state=valid-state&code=some-code",
+            cookies={"spotify_oauth_state": "nonce"},
+        )
     finally:
         auth_module.complete_spotify_callback = monkeypatch_target
 

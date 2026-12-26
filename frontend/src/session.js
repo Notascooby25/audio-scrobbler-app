@@ -7,6 +7,18 @@ export function readSession() {
 }
 
 export function clearSession() {
+  const current = readSession();
+  if (current?.access_token && typeof fetch === "function") {
+    try {
+      fetch("/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${current.access_token}` },
+        keepalive: true,
+      }).catch(() => null);
+    } catch {
+      // ignore
+    }
+  }
   try {
     localStorage.removeItem("audio-scrobbler-session");
   } catch {

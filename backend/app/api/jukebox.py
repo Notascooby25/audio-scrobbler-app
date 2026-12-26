@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..api.deps import get_current_user, security
 from ..db import get_db
 from ..models import ListeningEvent, SavedAlbum, User, UserPreferences
-from ..services.auth_service import decode_access_token
+from ..services.auth_service import decode_access_token_claims
 from ..services.jukebox_playback_service import (
     SHORTCUT_TOKEN_PREFIX,
     SpotifyPlaybackError,
@@ -307,7 +307,7 @@ def _get_jukebox_user(
         )
 
     try:
-        user_id = decode_access_token(token)
+        user_id, token_version = decode_access_token_claims(token)
     except (ValueError, jwt.InvalidTokenError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -316,7 +316,7 @@ def _get_jukebox_user(
         )
 
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-    if user is None:
+    if user is None or getattr(user, "token_version", 1) != token_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials",
