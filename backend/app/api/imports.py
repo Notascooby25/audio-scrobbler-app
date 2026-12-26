@@ -158,6 +158,7 @@ def backfill_missing_artwork(
 def get_cached_artwork(
     track_id: str,
     db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
 ):
     """Retrieves locally cached artwork URL for a track_id."""
     cached = db.query(ArtworkCache).filter(ArtworkCache.track_id == track_id).first()

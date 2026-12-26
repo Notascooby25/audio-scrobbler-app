@@ -600,8 +600,9 @@ const FAQ_DATA = [
     answer: (
       <>
         <p>
-          Yes. Open the profile of someone you follow, click <strong>Share Scrobbles</strong>,
-          choose the <strong>Start Time</strong> and <strong>End Time</strong>, and confirm.
+          Yes. Open the profile of a friend where you both follow each other, click{" "}
+          <strong>Share Scrobbles</strong>, choose the <strong>Start Time</strong> and{" "}
+          <strong>End Time</strong>, and confirm.
         </p>
         <p>
           Your songs from that time window are added to their history, and they get a notification

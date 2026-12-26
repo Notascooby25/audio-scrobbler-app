@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -72,7 +73,8 @@ app.add_middleware(
 
 @app.middleware("http")
 async def request_correlation_middleware(request, call_next):
-    request_id = request.headers.get("X-Request-ID") or str(uuid4())
+    raw_request_id = request.headers.get("X-Request-ID") or ""
+    request_id = re.sub(r"[^A-Za-z0-9._-]", "", raw_request_id)[:64] or str(uuid4())
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     logger.info(

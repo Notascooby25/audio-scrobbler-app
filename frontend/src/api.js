@@ -186,8 +186,9 @@ export async function submitUnifiedImport({ token, entries, source, onProgress }
   }
 }
 
-export function fetchCachedArtwork({ trackId }) {
-  return fetch(`${API_BASE_URL}/artwork/cache/${encodeURIComponent(trackId)}`).then(parseResponse);
+export function fetchCachedArtwork({ trackId, token }) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  return fetch(`${API_BASE_URL}/artwork/cache/${encodeURIComponent(trackId)}`, { headers }).then(parseResponse);
 }
 
 export async function startArtworkBackfill({ token, onProgress, signal }) {
