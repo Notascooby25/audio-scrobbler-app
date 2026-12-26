@@ -1,7 +1,7 @@
 {
   "name": "audio-scrobbler-app",
   "private": true,
-  "version": "0.69.5",
+  "version": "0.69.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,7 @@
     "html-to-image": "^1.11.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

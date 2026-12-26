@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hmac
 from urllib.parse import urlencode
 
 import jwt
@@ -46,15 +47,22 @@ def _mark_spotify_rate_limited(retry_after_header: str | None, *, job: str = "oa
     return mark_spotify_rate_limited(retry_after_header, job=job, endpoint=endpoint)
 
 
-def create_oauth_state() -> str:
+def create_oauth_state(nonce: str | None = None) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
-    return jwt.encode({"purpose": "spotify-oauth", "exp": expires_at}, settings.jwt_secret, algorithm="HS256")
+    claims: dict[str, object] = {"purpose": "spotify-oauth", "exp": expires_at}
+    if nonce is not None:
+        claims["nonce"] = nonce
+    return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
 
 
-def validate_oauth_state(state: str) -> None:
+def validate_oauth_state(state: str, expected_nonce: str | None = None) -> None:
     claims = jwt.decode(state, settings.jwt_secret, algorithms=["HS256"])
     if claims.get("purpose") != "spotify-oauth":
         raise ValueError("Invalid OAuth state")
+    if expected_nonce is not None:
+        token_nonce = claims.get("nonce")
+        if not isinstance(token_nonce, str) or not hmac.compare_digest(token_nonce, expected_nonce):
+            raise ValueError("Invalid OAuth state nonce")
 
 
 def build_authorization_url(state: str, force_dialog: bool = False) -> str:
@@ -70,8 +78,10 @@ def build_authorization_url(state: str, force_dialog: bool = False) -> str:
     return f"{SPOTIFY_AUTHORIZE_URL}?{urlencode(params)}"
 
 
-def complete_spotify_callback(db: Session, code: str, state: str) -> tuple[str, int]:
-    validate_oauth_state(state)
+def complete_spotify_callback(
+    db: Session, code: str, state: str, expected_nonce: str | None = None
+) -> tuple[str, int]:
+    validate_oauth_state(state, expected_nonce=expected_nonce)
     token_endpoint = endpoint_label(SPOTIFY_TOKEN_URL)
     acquire_spotify_slot(job="oauth", endpoint=token_endpoint)
     token_response = requests.post(
@@ -126,4 +136,4 @@ def complete_spotify_callback(db: Session, code: str, state: str) -> tuple[str, 
         user.is_active = True
     db.commit()
     db.refresh(user)
-    return create_access_token(user.id), user.id
+    return create_access_token(user.id, token_version=getattr(user, "token_version", 1)), user.id

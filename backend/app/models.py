@@ -31,6 +31,7 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(255), nullable=False)
     refresh_token_cipher: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    token_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
 
 

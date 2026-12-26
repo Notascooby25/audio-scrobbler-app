@@ -51,6 +51,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      PRE_MIGRATION_BACKUP_DIR: /var/backups/pre_migration
+    volumes:
+      - pre_migration_backups:/var/backups/pre_migration
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
       interval: 10s
@@ -217,7 +220,7 @@ services:
   # for the two to coexist safely; see containrrr.dev/watchtower docs on
   # running multiple instances.
   watchtower:
-    image: containrrr/watchtower:latest
+    image: containrrr/watchtower:1.7.1
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -242,3 +245,4 @@ services:
 volumes:
   postgres_data:
   prometheus_data:
+  pre_migration_backups:

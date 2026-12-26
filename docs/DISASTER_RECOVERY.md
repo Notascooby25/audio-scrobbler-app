@@ -325,7 +325,7 @@ this app has no NAS copy. Then run `scripts/restore_drill.sh nas` to prove it.
 
 ```bash
 curl -s http://localhost:8010/readyz
-curl -s http://localhost:5173/worker-health
+docker exec audio-scrobbler-app-worker-1 python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8001/health').read().decode())"
 docker exec audio-scrobbler-app-db-1 psql -U scrobbler -d scrobbler -tAc \
   'select count(*) from users; select count(*) from listening_events;'
 systemctl --user list-timers audio-scrobbler-backup.timer
@@ -400,7 +400,7 @@ Symptoms: scrobbles stop; `audio_scrobbler_worker_spotify_rate_limited` is 1;
 worker logs show `Skipping ... quota rate-limited until <time>`.
 
 ```bash
-curl -s http://localhost:5173/worker-health   # spotify_rate_limited_until
+docker exec audio-scrobbler-app-worker-1 python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8001/health').read().decode())"   # spotify_rate_limited_until
 docker logs --tail 50 audio-scrobbler-app-worker-1 | grep -i 'rate\|429'
 ```
 

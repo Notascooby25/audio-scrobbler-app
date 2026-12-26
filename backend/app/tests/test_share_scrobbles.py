@@ -34,7 +34,7 @@ class SharerUser:
     username = "sharer"
 
 
-def _seed(db, *, sharer_follows_recipient: bool = True):
+def _seed(db, *, sharer_follows_recipient: bool = True, recipient_follows_sharer: bool = True):
     db.query(Notification).delete()
     db.query(Follow).delete()
     db.query(ListeningEvent).delete()
@@ -82,6 +82,8 @@ def _seed(db, *, sharer_follows_recipient: bool = True):
     )
     if sharer_follows_recipient:
         db.add(Follow(follower_id=1, followee_id=2))
+    if recipient_follows_sharer:
+        db.add(Follow(follower_id=2, followee_id=1))
     db.commit()
 
 
@@ -262,15 +264,27 @@ def test_share_requires_following_the_recipient():
 def test_being_followed_by_the_recipient_is_not_enough():
     db = TestingSession()
     try:
-        _seed(db, sharer_follows_recipient=False)
-        db.add(Follow(follower_id=2, followee_id=1))  # they follow me, I do not follow them
-        db.commit()
+        _seed(db, sharer_follows_recipient=False, recipient_follows_sharer=True)
         _play(db, 1, "car-1", datetime(2026, 11, 26, 18, 30))
         response = _post(db, 2, WHOLE_YEAR)
     finally:
         db.close()
 
     assert response.status_code == 403
+
+
+def test_one_way_follow_from_sharer_is_not_enough():
+    db = TestingSession()
+    try:
+        _seed(db, sharer_follows_recipient=True, recipient_follows_sharer=False)
+        _play(db, 1, "car-1", datetime(2026, 11, 26, 18, 30))
+        response = _post(db, 2, WHOLE_YEAR)
+        theirs = db.query(ListeningEvent).filter(ListeningEvent.user_id == 2).all()
+    finally:
+        db.close()
+
+    assert response.status_code == 403
+    assert theirs == []
 
 
 def test_share_with_yourself_is_rejected():

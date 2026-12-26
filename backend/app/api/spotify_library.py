@@ -117,18 +117,6 @@ def sync_saved_albums_internal(
     return SavedAlbumsUpsertResponse(**upsert_saved_albums(db, user.id, payload.albums))
 
 
-@router.post("/backfill-artwork", response_model=SpotifySyncResponse)
-def backfill_artwork(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> SpotifySyncResponse:
-    try:
-        return SpotifySyncResponse(**backfill_scrobble_artwork(db, current_user))
-    except (KeyError, ValueError, requests.RequestException) as exc:
-        logger.exception("Spotify artwork backfill failed for user %s", current_user.id)
-        raise HTTPException(status_code=502, detail="Spotify artwork backfill failed") from exc
-
-
 @router.post("/internal/backfill-artwork", response_model=SpotifySyncResponse)
 def backfill_artwork_internal(
     payload: WorkerBackfillArtworkRequest,

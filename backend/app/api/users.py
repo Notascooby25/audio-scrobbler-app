@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..api.deps import get_current_user
+from ..api.deps import get_current_user, resolve_viewable_user_id
 from ..datetime_utils import utc_now
 from ..db import get_db
 from ..models import ArtworkCache, Notification, RealtimePlaybackState, ListeningEvent, User
@@ -168,9 +168,7 @@ def now_playing(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> NowPlayingResponse:
-    _get_active_user_or_404(db, user_id)
-    # Check if they allow viewing details (if private profile, etc, handled by social_service later if needed)
-    # For now, just return the state
+    resolve_viewable_user_id(db, current_user, user_id)
     state = db.query(RealtimePlaybackState).filter(RealtimePlaybackState.user_id == user_id).first()
     if not state or not state.is_playing:
         return NowPlayingResponse(is_playing=False)
@@ -227,7 +225,7 @@ def now_playing(
         artwork_color=artwork_color,
         progress_ms=state.max_progress_ms,
         duration_ms=state.duration_ms,
-        raw_metadata=state.raw_metadata,
+        raw_metadata=None,
     )
 
 
@@ -259,12 +257,17 @@ def share_scrobbles_endpoint(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ShareScrobblesResponse:
-    """Adds the signed-in user's plays in a time range to someone they follow."""
+    """Adds the signed-in user's plays in a time range to a mutual follower."""
     recipient = _get_active_user_or_404(db, user_id)
     if recipient.id == current_user.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot share scrobbles with yourself")
-    if not social_service.is_following(db, current_user.id, recipient.id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Must follow user to share scrobbles with them")
+    if not social_service.is_following(db, current_user.id, recipient.id) or not social_service.is_following(
+        db, recipient.id, current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Both users must follow each other to share scrobbles",
+        )
 
     shared = social_service.share_scrobbles(
         db=db,
