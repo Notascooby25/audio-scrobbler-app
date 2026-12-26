@@ -1,0 +1,257 @@
+{
+  "changelog": [
+    {
+      "description": "Personal and Business tier introductions, Search additions, playlist-access corrections, and restored Personal endpoints and fields.",
+      "title": "Web API Changelog - December 2026",
+      "url": "https://developer.spotify.com/personal/documentation/web-api/references/changes/december-2026.md"
+    },
+    {
+      "description": "The app limit increased to 25 apps, per-account quota counting and a new 429 response for exceeded quotas.",
+      "title": "Web API Changelog - July 2026",
+      "url": "https://developer.spotify.com/personal/documentation/web-api/references/changes/july-2026.md"
+    },
+    {
+      "description": "The new account_id field on the current user's profile.",
+      "title": "Web API Changelog - May 2026",
+      "url": "https://developer.spotify.com/personal/documentation/web-api/references/changes/may-2026.md"
+    },
+    {
+      "description": "The external_ids field is restored on albums and tracks after its removal in February 2026.",
+      "title": "Web API Changelog - March 2026",
+      "url": "https://developer.spotify.com/personal/documentation/web-api/references/changes/march-2026.md"
+    },
+    {
+      "description": "Removed and changed Web API endpoints and fields from the February 2026 platform security update.",
+      "title": "Web API Changelog - February 2026",
+      "url": "https://developer.spotify.com/personal/documentation/web-api/references/changes/february-2026.md"
+    }
+  ],
+  "info_version": "1.0.0",
+  "openapi_version": "3.0.3",
+  "operations": {
+    "DELETE /me/library": {
+      "deprecated": false,
+      "operation_id": "remove-library-items"
+    },
+    "DELETE /playlists/{playlist_id}/items": {
+      "deprecated": false,
+      "operation_id": "remove-items-playlist"
+    },
+    "GET /albums": {
+      "deprecated": false,
+      "operation_id": "get-multiple-albums"
+    },
+    "GET /albums/{id}": {
+      "deprecated": false,
+      "operation_id": "get-an-album"
+    },
+    "GET /albums/{id}/tracks": {
+      "deprecated": false,
+      "operation_id": "get-an-albums-tracks"
+    },
+    "GET /artists": {
+      "deprecated": false,
+      "operation_id": "get-multiple-artists"
+    },
+    "GET /artists/{id}": {
+      "deprecated": false,
+      "operation_id": "get-an-artist"
+    },
+    "GET /artists/{id}/albums": {
+      "deprecated": false,
+      "operation_id": "get-an-artists-albums"
+    },
+    "GET /audiobooks": {
+      "deprecated": false,
+      "operation_id": "get-multiple-audiobooks"
+    },
+    "GET /audiobooks/{id}": {
+      "deprecated": false,
+      "operation_id": "get-an-audiobook"
+    },
+    "GET /audiobooks/{id}/chapters": {
+      "deprecated": false,
+      "operation_id": "get-audiobook-chapters"
+    },
+    "GET /chapters": {
+      "deprecated": false,
+      "operation_id": "get-several-chapters"
+    },
+    "GET /chapters/{id}": {
+      "deprecated": false,
+      "operation_id": "get-a-chapter"
+    },
+    "GET /episodes": {
+      "deprecated": false,
+      "operation_id": "get-multiple-episodes"
+    },
+    "GET /episodes/{id}": {
+      "deprecated": false,
+      "operation_id": "get-an-episode"
+    },
+    "GET /me": {
+      "deprecated": false,
+      "operation_id": "get-current-users-profile"
+    },
+    "GET /me/albums": {
+      "deprecated": false,
+      "operation_id": "get-users-saved-albums"
+    },
+    "GET /me/audiobooks": {
+      "deprecated": false,
+      "operation_id": "get-users-saved-audiobooks"
+    },
+    "GET /me/episodes": {
+      "deprecated": false,
+      "operation_id": "get-users-saved-episodes"
+    },
+    "GET /me/following": {
+      "deprecated": false,
+      "operation_id": "get-followed"
+    },
+    "GET /me/library/contains": {
+      "deprecated": false,
+      "operation_id": "check-library-contains"
+    },
+    "GET /me/player": {
+      "deprecated": false,
+      "operation_id": "get-information-about-the-users-current-playback"
+    },
+    "GET /me/player/currently-playing": {
+      "deprecated": false,
+      "operation_id": "get-the-users-currently-playing-track"
+    },
+    "GET /me/player/devices": {
+      "deprecated": false,
+      "operation_id": "get-a-users-available-devices"
+    },
+    "GET /me/player/queue": {
+      "deprecated": false,
+      "operation_id": "get-queue"
+    },
+    "GET /me/player/recently-played": {
+      "deprecated": false,
+      "operation_id": "get-recently-played"
+    },
+    "GET /me/playlists": {
+      "deprecated": false,
+      "operation_id": "get-a-list-of-current-users-playlists"
+    },
+    "GET /me/shows": {
+      "deprecated": false,
+      "operation_id": "get-users-saved-shows"
+    },
+    "GET /me/top/{type}": {
+      "deprecated": false,
+      "operation_id": "get-users-top-artists-and-tracks"
+    },
+    "GET /me/tracks": {
+      "deprecated": false,
+      "operation_id": "get-users-saved-tracks"
+    },
+    "GET /playlists/{playlist_id}": {
+      "deprecated": false,
+      "operation_id": "get-playlist"
+    },
+    "GET /playlists/{playlist_id}/images": {
+      "deprecated": false,
+      "operation_id": "get-playlist-cover"
+    },
+    "GET /playlists/{playlist_id}/items": {
+      "deprecated": false,
+      "operation_id": "get-playlists-items"
+    },
+    "GET /search": {
+      "deprecated": false,
+      "operation_id": "search"
+    },
+    "GET /shows": {
+      "deprecated": false,
+      "operation_id": "get-multiple-shows"
+    },
+    "GET /shows/{id}": {
+      "deprecated": false,
+      "operation_id": "get-a-show"
+    },
+    "GET /shows/{id}/episodes": {
+      "deprecated": false,
+      "operation_id": "get-a-shows-episodes"
+    },
+    "GET /tracks": {
+      "deprecated": false,
+      "operation_id": "get-several-tracks"
+    },
+    "GET /tracks/{id}": {
+      "deprecated": false,
+      "operation_id": "get-track"
+    },
+    "POST /me/player/next": {
+      "deprecated": false,
+      "operation_id": "skip-users-playback-to-next-track"
+    },
+    "POST /me/player/previous": {
+      "deprecated": false,
+      "operation_id": "skip-users-playback-to-previous-track"
+    },
+    "POST /me/player/queue": {
+      "deprecated": false,
+      "operation_id": "add-to-queue"
+    },
+    "POST /me/playlists": {
+      "deprecated": false,
+      "operation_id": "create-playlist"
+    },
+    "POST /playlists/{playlist_id}/items": {
+      "deprecated": false,
+      "operation_id": "add-items-to-playlist"
+    },
+    "PUT /me/library": {
+      "deprecated": false,
+      "operation_id": "save-library-items"
+    },
+    "PUT /me/player": {
+      "deprecated": false,
+      "operation_id": "transfer-a-users-playback"
+    },
+    "PUT /me/player/pause": {
+      "deprecated": false,
+      "operation_id": "pause-a-users-playback"
+    },
+    "PUT /me/player/play": {
+      "deprecated": false,
+      "operation_id": "start-a-users-playback"
+    },
+    "PUT /me/player/repeat": {
+      "deprecated": false,
+      "operation_id": "set-repeat-mode-on-users-playback"
+    },
+    "PUT /me/player/seek": {
+      "deprecated": false,
+      "operation_id": "seek-to-position-in-currently-playing-track"
+    },
+    "PUT /me/player/shuffle": {
+      "deprecated": false,
+      "operation_id": "toggle-shuffle-for-users-playback"
+    },
+    "PUT /me/player/volume": {
+      "deprecated": false,
+      "operation_id": "set-volume-for-users-playback"
+    },
+    "PUT /playlists/{playlist_id}": {
+      "deprecated": false,
+      "operation_id": "change-playlist-details"
+    },
+    "PUT /playlists/{playlist_id}/images": {
+      "deprecated": false,
+      "operation_id": "upload-custom-playlist-cover"
+    },
+    "PUT /playlists/{playlist_id}/items": {
+      "deprecated": false,
+      "operation_id": "reorder-or-replace-playlists-items"
+    }
+  },
+  "sources": {
+    "llms_txt": "https://developer.spotify.com/llms.txt",
+    "openapi_personal": "https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml"
+  }
+}
