@@ -11,7 +11,13 @@ COPY app ./app
 COPY alembic.ini .
 COPY migrations ./migrations
 COPY scripts ./scripts
-RUN chmod +x ./scripts/pre_migration_backup.sh
+RUN chmod +x ./scripts/pre_migration_backup.sh \
+    && addgroup --system appuser \
+    && adduser --system --ingroup appuser appuser \
+    && mkdir -p /var/backups/pre_migration \
+    && chown -R appuser:appuser /app /var/backups/pre_migration
+
+USER appuser
 
 EXPOSE 8000
 
