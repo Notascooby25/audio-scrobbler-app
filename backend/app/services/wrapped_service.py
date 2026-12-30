@@ -27,7 +27,7 @@ from .wrapped_music_stats import LONDON, MIN_PLAYS, build_music_stats, to_london
 
 logger = logging.getLogger(__name__)
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 FIRST_LIVE_YEAR = 2026
 STAGES = ("preview", "unlock", "final")
 PREVIEW_AT = (12, 30, 8, 0)  # month, day, hour, minute in London time

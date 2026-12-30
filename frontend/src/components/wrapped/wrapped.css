@@ -198,17 +198,9 @@
 }
 
 /* Section title cards. */
-.wrapped-part-number {
-  margin: 0;
-  font-size: 11em;
-  font-weight: 900;
-  letter-spacing: -0.05em;
-  line-height: 0.85;
-}
-
 .wrapped-part-title {
   margin: 0;
-  font-size: 3em;
+  font-size: 4em;
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1;
