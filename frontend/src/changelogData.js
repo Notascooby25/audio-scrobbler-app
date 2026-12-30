@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.9",
+    date: "2026-12-30",
+    changes: [
+      "Live Radio & BBC Sounds: added a fallback to BBC programme version tracklists when a show is still live on air or its catch-up player page returns 404, and stopped caching in-progress live windows or partial episode errors.",
+    ],
+  },
+  {
     version: "0.69.8",
     date: "2026-12-30",
     changes: [
