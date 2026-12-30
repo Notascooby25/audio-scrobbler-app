@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.7",
+    date: "2026-12-30",
+    changes: [
+      "Wrapped Artwork & Section Cards: filled missing song, album, and artist artwork from later plays, ArtworkCache, and matching scrobbles (automatically refreshing existing 2026 preview snapshots), reset image error state when covers change, and removed the large section numbers from the Your music and Your gigs title cards.",
+    ],
+  },
+  {
     version: "0.69.6",
     date: "2026-12-26",
     changes: [

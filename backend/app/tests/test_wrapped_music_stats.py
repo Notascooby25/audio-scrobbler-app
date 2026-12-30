@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from backend.app.db import Base
-from backend.app.models import BlockedItem, GenreCache, ListeningEvent
+from backend.app.models import ArtworkCache, BlockedItem, GenreCache, ListeningEvent
 from backend.app.services.wrapped_music_stats import build_music_stats
 
 START = datetime(2025, 12, 31, 0, 0)  # naive UTC; London is GMT in winter
@@ -226,3 +226,86 @@ def test_synthetic_live_at_gig_albums_are_excluded_from_top_albums(db_session):
     album_names = [a["name"] for a in stats["top_albums"]]
     assert "Live at Brixton" not in album_names
     assert "Real Album" in album_names
+
+
+def test_song_and_album_artwork_picked_up_from_later_plays(db_session):
+    for i, track in enumerate(["Track 1", "Track 2", "Track 3"]):
+        for j in range(10):
+            db_session.add(
+                ListeningEvent(
+                    user_id=1,
+                    track_id=f"tid-{i}",
+                    track_name=track,
+                    artist_name="Band",
+                    album_name="Debut",
+                    artwork_url=None,
+                    played_at=datetime(2026, 2, 1, 10, i) + timedelta(days=j),
+                    duration_ms=180_000,
+                    source="spotify_export",
+                    play_id=f"import-{i}-{j}",
+                )
+            )
+    # A later live play in the year has the artwork
+    db_session.add(
+        ListeningEvent(
+            user_id=1,
+            track_id="tid-0",
+            track_name="Track 1",
+            artist_name="Band",
+            album_name="Debut",
+            artwork_url="https://img/debut.jpg",
+            played_at=datetime(2026, 11, 1, 12, 0),
+            duration_ms=180_000,
+            source="spotify",
+            play_id="live-1",
+        )
+    )
+    db_session.commit()
+
+    stats = build_music_stats(db_session, 1, START, END)
+    assert stats["top_songs"][0]["artwork_url"] == "https://img/debut.jpg"
+    assert stats["top_albums"][0]["artwork_url"] == "https://img/debut.jpg"
+
+
+def test_missing_artwork_falls_back_to_artwork_cache_and_other_events(db_session):
+    for i, track in enumerate(["Song A", "Song B", "Song C"]):
+        for j in range(10):
+            db_session.add(
+                ListeningEvent(
+                    user_id=1,
+                    track_id=f"cached-{i}" if i == 0 else f"uncached-{i}",
+                    track_name=track,
+                    artist_name="Imported Artist",
+                    album_name="Imported Album",
+                    artwork_url=None,
+                    played_at=datetime(2026, 3, 1, 10, i) + timedelta(days=j),
+                    duration_ms=180_000,
+                    source="spotify_export",
+                    play_id=f"imp-{i}-{j}",
+                )
+            )
+    db_session.add(ArtworkCache(track_id="cached-0", artwork_url="https://img/cached-song.jpg"))
+    # Another user (or earlier play) has artwork for Song B and artist artwork
+    db_session.add(
+        ListeningEvent(
+            user_id=2,
+            track_id="other-user-track",
+            track_name="Song B",
+            artist_name="Imported Artist",
+            album_name="Imported Album",
+            artwork_url="https://img/other-user-album.jpg",
+            artist_artwork_url="https://img/imported-artist.jpg",
+            played_at=datetime(2025, 6, 1, 12, 0),
+            duration_ms=180_000,
+            source="spotify",
+            play_id="other-1",
+        )
+    )
+    db_session.commit()
+
+    stats = build_music_stats(db_session, 1, START, END)
+    assert stats["top_artists"][0]["artwork_url"] == "https://img/imported-artist.jpg"
+    songs_by_name = {s["name"]: s["artwork_url"] for s in stats["top_songs"]}
+    assert songs_by_name["Song A"] == "https://img/cached-song.jpg"
+    assert songs_by_name["Song B"] == "https://img/other-user-album.jpg"
+    assert stats["top_albums"][0]["artwork_url"] == "https://img/cached-song.jpg"
