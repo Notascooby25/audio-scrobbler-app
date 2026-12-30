@@ -47,9 +47,15 @@ def test_registry_has_expected_stations_and_default():
         "absolute_indie_disco",
         "absolute_havent_heard",
     ]
+    assert [s["slug"] for s in groups[0]["stations"]] == [
+        "bbc_6music",
+        "bbc_radio_six_indie_forever",
+        "bbc_radio_one_anthems",
+    ]
     assert DEFAULT_STATION_SLUG == "absolute_90s"
     assert get_station("absolute_90s").is_default is True
     assert get_station("bbc_6music").upstream_id == "bbc_6music"
+    assert get_station("bbc_radio_six_indie_forever").upstream_id == "bbc_radio_six_indie_forever"
     assert get_station("bbc_radio_one_anthems").upstream_id == "bbc_radio_one_anthems"
 
     with pytest.raises(ValueError, match="Unknown radio station"):

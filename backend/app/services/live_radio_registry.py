@@ -29,6 +29,13 @@ LIVE_RADIO_STATIONS: tuple[LiveRadioStation, ...] = (
         upstream_id="bbc_6music",
     ),
     LiveRadioStation(
+        slug="bbc_radio_six_indie_forever",
+        name="BBC Radio 6 Music Indie Forever",
+        group="BBC Radio",
+        provider="bbc",
+        upstream_id="bbc_radio_six_indie_forever",
+    ),
+    LiveRadioStation(
         slug="bbc_radio_one_anthems",
         name="BBC Radio 1 Anthems",
         group="BBC Radio",
