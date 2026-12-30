@@ -688,7 +688,8 @@ const FAQ_DATA = [
   {
     id: "live-radio-scrobbler",
     category: "BBC Sounds & Radio",
-    question: "How do I scrobble Absolute Radio, BBC Radio 6 Music, or BBC Radio 1 Anthems?",
+    question:
+      "How do I scrobble Absolute Radio, BBC Radio 6 Music, BBC Radio 6 Music Indie Forever, or BBC Radio 1 Anthems?",
     answer: (
       <p>
         Open <strong>Settings → Scrobble</strong> and choose the <strong>Live Radio</strong> tab.

@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.69.8",
+    date: "2026-12-30",
+    changes: [
+      "Live Radio: added BBC Radio 6 Music Indie Forever (home of Indie Cloudbusters) to the Live Radio station list.",
+    ],
+  },
+  {
     version: "0.69.7",
     date: "2026-12-30",
     changes: [

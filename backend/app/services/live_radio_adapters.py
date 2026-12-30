@@ -260,7 +260,7 @@ class AbsoluteRadioAdapter(LiveRadioAdapter):
 
 
 class BBCLiveRadioAdapter(LiveRadioAdapter):
-    """Fetches broadcast tracklists for BBC Radio 6 Music and BBC Radio 1 Anthems via BBC RMS."""
+    """Fetches broadcast tracklists for BBC Radio stations via BBC RMS."""
 
     SCHEDULE_URL = "https://rms.api.bbc.co.uk/v2/experience/inline/schedules"
 
