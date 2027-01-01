@@ -148,10 +148,13 @@ Sections in page order:
     `UnboundLocalError`.
 - **Removed:** the Playlists tab (`2acb98b`). `playlist_cache` and its migration
   remain.
-- **Year Wrapped (v0.55.0):** a **Wrapped** tab, after Gigs, on your own Reports
+- **Year Wrapped (v0.55.0, shareable links v0.70.0):** a **Wrapped** tab, after Gigs, on your own Reports
   holds the "Your year in review" cards (`WrappedYearsCard`, reads `GET /year-reviews`). Each year opens
   at `/wrapped/:year` (`WrappedPage` → `WrappedStory`, tap-only slides, Share
-  makes a 1080 x 1920 picture). A banner (`WrappedBanner`, in `Layout`) shows
+  makes a 1080 x 1920 picture). Non-sample years can be shared as a whole story via **Share link**
+  (`POST /year-reviews/{year}/share`) and revoked via **Stop sharing** (`DELETE /year-reviews/{year}/share`),
+  opening read-only without sign-in at `/wrapped/share/:token` (`SharedWrappedPage` → `GET /year-reviews/shared/{token}`).
+  A banner (`WrappedBanner`, in `Layout`) shows
   until the story is opened or dismissed. Snapshots live in `year_reviews`
   (stages `preview`, `unlock`, `final`), made by the backend's `run_due` which the
   worker calls every 30 minutes (`wrapped-check`). Previews and the sample year
