@@ -322,6 +322,7 @@ class YearReview(Base):
     generated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     dismissed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
 
 
 class MusicRecommendation(Base):

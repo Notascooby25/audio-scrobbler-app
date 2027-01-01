@@ -39,3 +39,29 @@ export function dismissWrapped({ token, year }) {
     method: "POST",
   });
 }
+
+export function shareWrapped({ token, year }) {
+  return wrappedRequest(`/year-reviews/${encodeURIComponent(year)}/share`, {
+    token,
+    method: "POST",
+  });
+}
+
+export function revokeWrappedShare({ token, year }) {
+  return wrappedRequest(`/year-reviews/${encodeURIComponent(year)}/share`, {
+    token,
+    method: "DELETE",
+  });
+}
+
+export async function fetchSharedWrapped({ shareToken }) {
+  const response = await fetch(
+    `${API_BASE_URL}/year-reviews/shared/${encodeURIComponent(shareToken)}`
+  );
+  if (!response.ok) {
+    const error = new Error(`Request failed with HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}

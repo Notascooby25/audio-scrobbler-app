@@ -553,7 +553,10 @@
   bottom: 4cqw;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 0.5rem;
+  padding: 0 4cqw;
 }
 
 .wrapped-actions .wrapped-share {
@@ -567,6 +570,7 @@
   bottom: 18cqw;
   z-index: 3;
   margin: 0;
+  text-align: center;
   font-size: 0.9rem;
 }
 
@@ -656,6 +660,37 @@
   display: inline-flex;
   align-items: center;
   font-weight: 600;
+}
+
+.wrapped-year-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.wrapped-year-card__btn {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.wrapped-year-card__btn:hover:not(:disabled) {
+  background: var(--color-surface-subtle, rgba(0, 0, 0, 0.05));
+}
+
+.wrapped-year-card__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -300,10 +300,12 @@ export default function UserGuideSection() {
             and a notification tell you your Wrapped is ready. Tap the right side of the screen to
             go on and the left to go back. It covers your music, then your gigs: how many, the miles
             travelled there and back as the crow flies, and which months you went. The Share button
-            turns the slide you are on into a picture. Past years, back to 2020, are kept in the
-            Wrapped tab on Reports, after Gigs. Earlier years have no banner or notification and
-            don&apos;t change once made. Minutes are estimated from track length, and miles need a
-            home city set in <em>Settings → General</em>.
+            turns the slide you are on into a picture, and <strong>Share link</strong> creates a
+            private link so anyone can tap through the whole story without signing in (use{" "}
+            <strong>Stop sharing</strong> anytime to turn the link off). Past years, back to 2020,
+            are kept in the Wrapped tab on Reports, after Gigs. Earlier years have no banner or
+            notification and don&apos;t change once made. Minutes are estimated from track length,
+            and miles need a home city set in <em>Settings → General</em>.
           </li>
           <li>
             <strong>Hints on Reports:</strong> Tap the ⓘ next to a chart or card title to see a

@@ -146,8 +146,11 @@ const FAQ_DATA = [
         </p>
         <p>
           Every slide has a <strong>Share</strong> button. It makes a picture, which your phone
-          offers to send through its share menu, or which downloads on a computer. A year that
-          starts part way through your records says so, for example <em>From 14 March</em>.
+          offers to send through its share menu, or which downloads on a computer. To share the
+          whole story, tap <strong>Share link</strong> on the Wrapped card or inside the
+          story—anyone with that link can tap through all the slides without signing in, and you can
+          tap <strong>Stop sharing</strong> anytime to turn the link off. A year that starts part
+          way through your records says so, for example <em>From 14 March</em>.
         </p>
       </>
     ),

@@ -7,8 +7,15 @@ import { useDialogAccessibility } from "../ModalDialog";
 
 // The full-screen story. Tap the right side (or press the right arrow) to go on, the left side to go back.
 // Slides never move on by themselves, so there is nothing to pause.
-export default function WrappedStory({ snapshot, onClose }) {
-  const slides = useMemo(() => buildSlides(snapshot), [snapshot]);
+export default function WrappedStory({
+  snapshot,
+  ownerName = null,
+  isShared = false,
+  onShareLink = null,
+  onRevokeShare = null,
+  onClose,
+}) {
+  const slides = useMemo(() => buildSlides(snapshot, { ownerName }), [snapshot, ownerName]);
   const updated = useMemo(() => changedSlideIds(snapshot.changed), [snapshot.changed]);
   // The progress bar is split in two (music, then gigs), so the two parts are clear at a glance.
   const groups = useMemo(() => {
@@ -20,9 +27,14 @@ export default function WrappedStory({ snapshot, onClose }) {
     return [...byPart.values()];
   }, [slides]);
   const [index, setIndex] = useState(0);
+  const [linkStatus, setLinkStatus] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
   const rootRef = useRef(null);
   const last = slides.length - 1;
   const slide = slides[index];
+  const storyLabel = ownerName
+    ? `${ownerName}'s ${snapshot.year} Wrapped`
+    : `Your ${snapshot.year} Wrapped`;
 
   useDialogAccessibility(rootRef, { isOpen: true, onClose });
 
@@ -54,13 +66,41 @@ export default function WrappedStory({ snapshot, onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
+  async function handleShareLink() {
+    if (!onShareLink || linkBusy) return;
+    setLinkBusy(true);
+    setLinkStatus("");
+    try {
+      const status = await onShareLink();
+      if (status) setLinkStatus(status);
+    } catch {
+      setLinkStatus("Couldn't share link");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  async function handleRevokeShare() {
+    if (!onRevokeShare || linkBusy) return;
+    setLinkBusy(true);
+    setLinkStatus("");
+    try {
+      await onRevokeShare();
+      setLinkStatus("Sharing stopped");
+    } catch {
+      setLinkStatus("Couldn't stop sharing");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
   return (
     <div
       ref={rootRef}
       className={`wrapped-story wrapped-tone-${slide.tone}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Your ${snapshot.year} Wrapped`}
+      aria-label={storyLabel}
       tabIndex={-1}
     >
       <div className={`wrapped-frame wrapped-tone-${slide.tone}`}>
@@ -119,7 +159,32 @@ export default function WrappedStory({ snapshot, onClose }) {
             tone={slide.tone}
             filename={`wrapped-${snapshot.year}-${slide.id}.png`}
           />
+          {onShareLink && (
+            <button
+              type="button"
+              className="wrapped-share"
+              disabled={linkBusy}
+              onClick={handleShareLink}
+            >
+              {linkBusy ? "Sharing…" : "Share link"}
+            </button>
+          )}
+          {isShared && onRevokeShare && (
+            <button
+              type="button"
+              className="wrapped-share"
+              disabled={linkBusy}
+              onClick={handleRevokeShare}
+            >
+              Stop sharing
+            </button>
+          )}
         </div>
+        {linkStatus && (
+          <p className="wrapped-share-message" role="status">
+            {linkStatus}
+          </p>
+        )}
       </div>
     </div>
   );

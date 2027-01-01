@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.70.0",
+    date: "2027-01-01",
+    changes: [
+      "Shareable Year Wrapped Links: added Share link and Stop sharing controls on Wrapped cards and inside the story so you can share a private link to your full interactive Wrapped (with your display name) that anyone can tap through without signing in, and revoke it anytime.",
+    ],
+  },
+  {
     version: "0.69.9",
     date: "2026-12-30",
     changes: [
