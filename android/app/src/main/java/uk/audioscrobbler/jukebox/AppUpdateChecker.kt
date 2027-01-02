@@ -1,5 +1,8 @@
 package uk.audioscrobbler.jukebox
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -7,6 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 data class AppUpdateInfo(
@@ -15,6 +19,7 @@ data class AppUpdateInfo(
     val commit: String,
     val apkUrl: String,
     val releaseUrl: String,
+    val sha256: String = "",
 )
 
 sealed class UpdateCheckResult {
@@ -60,11 +65,12 @@ class AppUpdateChecker(
     fun downloadApk(
         rawUrl: String,
         destFile: File,
+        expectedSha256: String = "",
         enforceTrustedHost: Boolean = true,
         onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): ApkDownloadResult {
         val targetUrl = if (enforceTrustedHost) {
-            sanitizeGithubReleaseUrl(rawUrl, DEFAULT_APK_URL)
+            sanitizeInitialGithubUrl(rawUrl, DEFAULT_APK_URL)
         } else {
             rawUrl.trim()
         }
@@ -101,6 +107,7 @@ class AppUpdateChecker(
             partFile.delete()
 
             var downloaded = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
             try {
                 body.byteStream().use { input ->
                     FileOutputStream(partFile).use { output ->
@@ -109,6 +116,7 @@ class AppUpdateChecker(
                             val read = input.read(buffer)
                             if (read < 0) break
                             output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             downloaded += read
                             onProgress(downloaded, totalBytes)
                         }
@@ -135,6 +143,15 @@ class AppUpdateChecker(
                 return@use ApkDownloadResult.Failed("Downloaded file is not a valid APK package.")
             }
 
+            val normalizedExpectedSha = expectedSha256.trim().lowercase()
+            if (normalizedExpectedSha.isNotEmpty()) {
+                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actualSha != normalizedExpectedSha) {
+                    partFile.delete()
+                    return@use ApkDownloadResult.Failed("Downloaded APK checksum did not match release metadata.")
+                }
+            }
+
             if (destFile.exists()) {
                 destFile.delete()
             }
@@ -156,6 +173,8 @@ class AppUpdateChecker(
             "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$RELEASE_TAG/ScrobblerJukebox.apk"
         const val DEFAULT_VERSION_JSON_URL =
             "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$RELEASE_TAG/version.json"
+
+        private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
@@ -180,6 +199,55 @@ class AppUpdateChecker(
             }
         }
 
+        fun matchesInstalledAppSignature(context: Context, apkFile: File): Boolean {
+            return try {
+                val pm = context.packageManager
+                val installedCerts = getInstalledPackageCertSha256s(pm, context.packageName)
+                val archiveCerts = getArchiveCertSha256s(pm, apkFile.absolutePath)
+                installedCerts.isNotEmpty() && archiveCerts.any { it in installedCerts }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun getInstalledPackageCertSha256s(pm: PackageManager, packageName: String): Set<String> {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signingInfo = info.signingInfo ?: return emptySet()
+                val signers = if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+                signers.map { MediaCallerValidator.sha256Hex(it.toByteArray()) }.toSet()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                @Suppress("DEPRECATION")
+                info.signatures?.map { MediaCallerValidator.sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+            }
+        }
+
+        private fun getArchiveCertSha256s(pm: PackageManager, apkPath: String): Set<String> {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES)
+                    ?: return emptySet()
+                val signingInfo = info.signingInfo ?: return emptySet()
+                val signers = if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+                signers.map { MediaCallerValidator.sha256Hex(it.toByteArray()) }.toSet()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES)
+                    ?: return emptySet()
+                @Suppress("DEPRECATION")
+                info.signatures?.map { MediaCallerValidator.sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+            }
+        }
+
         fun parseVersionPayload(rawBody: String, currentVersionCode: Int): UpdateCheckResult {
             val json = try {
                 JSONObject(rawBody)
@@ -194,8 +262,10 @@ class AppUpdateChecker(
 
             val versionName = json.optString("versionName", "").trim().ifEmpty { "latest" }
             val commit = json.optString("commit", "").trim()
-            val apkUrl = sanitizeGithubReleaseUrl(json.optString("apkUrl", ""), DEFAULT_APK_URL)
-            val releaseUrl = sanitizeGithubReleaseUrl(json.optString("releaseUrl", ""), DEFAULT_RELEASE_URL)
+            val rawSha = json.optString("sha256", "").trim().lowercase()
+            val sha256 = if (SHA256_HEX_REGEX.matches(rawSha)) rawSha else ""
+            val apkUrl = sanitizeInitialGithubUrl(json.optString("apkUrl", ""), DEFAULT_APK_URL)
+            val releaseUrl = sanitizeInitialGithubUrl(json.optString("releaseUrl", ""), DEFAULT_RELEASE_URL)
 
             return if (remoteCode > currentVersionCode) {
                 UpdateCheckResult.UpdateAvailable(
@@ -205,6 +275,7 @@ class AppUpdateChecker(
                         commit = commit,
                         apkUrl = apkUrl,
                         releaseUrl = releaseUrl,
+                        sha256 = sha256,
                     )
                 )
             } else {
@@ -215,7 +286,7 @@ class AppUpdateChecker(
             }
         }
 
-        fun isTrustedGithubReleaseUrl(rawUrl: String?): Boolean {
+        fun isTrustedInitialGithubUrl(rawUrl: String?): Boolean {
             val trimmed = rawUrl?.trim().orEmpty()
             if (trimmed.isEmpty()) return false
             val uri = try {
@@ -229,11 +300,30 @@ class AppUpdateChecker(
             if (scheme != "https" || !uri.rawUserInfo.isNullOrEmpty()) {
                 return false
             }
-            val isRepoGithubUrl = host == "github.com" &&
-                path.startsWith("/$REPO_OWNER/$REPO_NAME/")
-            val isGithubAssetHost = host == "objects.githubusercontent.com" ||
+            return host == "github.com" && path.startsWith("/$REPO_OWNER/$REPO_NAME/")
+        }
+
+        fun isTrustedGithubReleaseUrl(rawUrl: String?): Boolean {
+            if (isTrustedInitialGithubUrl(rawUrl)) return true
+            val trimmed = rawUrl?.trim().orEmpty()
+            if (trimmed.isEmpty()) return false
+            val uri = try {
+                URI(trimmed).normalize()
+            } catch (_: Exception) {
+                return false
+            }
+            val scheme = uri.scheme?.lowercase() ?: ""
+            val host = uri.host?.lowercase() ?: ""
+            if (scheme != "https" || !uri.rawUserInfo.isNullOrEmpty()) {
+                return false
+            }
+            return host == "objects.githubusercontent.com" ||
                 host == "release-assets.githubusercontent.com"
-            return isRepoGithubUrl || isGithubAssetHost
+        }
+
+        fun sanitizeInitialGithubUrl(rawUrl: String?, fallback: String): String {
+            val trimmed = rawUrl?.trim().orEmpty()
+            return if (isTrustedInitialGithubUrl(trimmed)) trimmed else fallback
         }
 
         fun sanitizeGithubReleaseUrl(rawUrl: String?, fallback: String): String {

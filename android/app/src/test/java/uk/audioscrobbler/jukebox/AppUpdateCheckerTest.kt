@@ -242,4 +242,59 @@ class AppUpdateCheckerTest {
             )
         )
     }
+
+    @Test
+    fun sanitizeInitialGithubUrl_rejectsSharedAssetHostsAsInitialUrl() {
+        val assetUrl = "https://objects.githubusercontent.com/github-production-release-asset/12345"
+        assertFalse(AppUpdateChecker.isTrustedInitialGithubUrl(assetUrl))
+        assertEquals(
+            AppUpdateChecker.DEFAULT_APK_URL,
+            AppUpdateChecker.sanitizeInitialGithubUrl(assetUrl, AppUpdateChecker.DEFAULT_APK_URL),
+        )
+    }
+
+    @Test
+    fun downloadApk_verifiesExpectedSha256() {
+        val apkBytes = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x01, 0x02)
+        val expectedSha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(apkBytes)
+            .joinToString("") { "%02x".format(it) }
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/vnd.android.package-archive")
+                .setBody(Buffer().write(apkBytes))
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/vnd.android.package-archive")
+                .setBody(Buffer().write(apkBytes))
+        )
+
+        val tempDir = Files.createTempDirectory("apk-download-sha").toFile()
+        try {
+            val destFile = File(tempDir, "updates/ScrobblerJukebox.apk")
+            val badResult = checker.downloadApk(
+                rawUrl = server.url("/ScrobblerJukebox.apk").toString(),
+                destFile = destFile,
+                expectedSha256 = "0".repeat(64),
+                enforceTrustedHost = false,
+            )
+            assertTrue(badResult is ApkDownloadResult.Failed)
+            assertFalse(destFile.exists())
+
+            val okResult = checker.downloadApk(
+                rawUrl = server.url("/ScrobblerJukebox.apk").toString(),
+                destFile = destFile,
+                expectedSha256 = expectedSha,
+                enforceTrustedHost = false,
+            )
+            assertTrue(okResult is ApkDownloadResult.Success)
+            assertTrue(destFile.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
