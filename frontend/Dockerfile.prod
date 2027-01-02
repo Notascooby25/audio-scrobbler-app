@@ -4,7 +4,7 @@
 # overlays, an HMR websocket, and none of it is meant to be
 # internet-reachable. frontend/Dockerfile (the dev-server image) is
 # unchanged and still what docker-compose.yml and local dev use.
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
