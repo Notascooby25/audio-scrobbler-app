@@ -31,6 +31,7 @@ fi
 pg_conn_url="${db_url/postgresql+psycopg:\/\//postgresql:\/\/}"
 pg_conn_url="${pg_conn_url/postgresql+asyncpg:\/\//postgresql:\/\/}"
 
+umask 077
 backup_dir="${PRE_MIGRATION_BACKUP_DIR:-/tmp/pre_migration_backups}"
 mkdir -p "$backup_dir"
 

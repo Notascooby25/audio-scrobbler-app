@@ -148,10 +148,13 @@ Sections in page order:
     `UnboundLocalError`.
 - **Removed:** the Playlists tab (`2acb98b`). `playlist_cache` and its migration
   remain.
-- **Year Wrapped (v0.55.0):** a **Wrapped** tab, after Gigs, on your own Reports
+- **Year Wrapped (v0.55.0, shareable links v0.70.0):** a **Wrapped** tab, after Gigs, on your own Reports
   holds the "Your year in review" cards (`WrappedYearsCard`, reads `GET /year-reviews`). Each year opens
   at `/wrapped/:year` (`WrappedPage` → `WrappedStory`, tap-only slides, Share
-  makes a 1080 x 1920 picture). A banner (`WrappedBanner`, in `Layout`) shows
+  makes a 1080 x 1920 picture). Non-sample years can be shared as a whole story via **Share link**
+  (`POST /year-reviews/{year}/share`) and revoked via **Stop sharing** (`DELETE /year-reviews/{year}/share`),
+  opening read-only without sign-in at `/wrapped/share/:token` (`SharedWrappedPage` → `GET /year-reviews/shared/{token}`).
+  A banner (`WrappedBanner`, in `Layout`) shows
   until the story is opened or dismissed. Snapshots live in `year_reviews`
   (stages `preview`, `unlock`, `final`), made by the backend's `run_due` which the
   worker calls every 30 minutes (`wrapped-check`). Previews and the sample year
@@ -171,6 +174,7 @@ Sections in page order:
 - The list of people you follow: `GET /users/me/following`.
 - "Discover Users" search: `GET /users/search`. Follow and unfollow via
   `FollowButton`.
+- Compact **Recommendations** link to `/friend-recommendations` alongside the `Following` / `Leaderboard` tabs.
 
 ## 7. Settings: `/settings`
 
@@ -237,6 +241,17 @@ Setlist.fm-style concert diary (`<h1>Gigs</h1>` or `<h1>@username's Gigs</h1>`).
 - Gig scrobbles (source `setlistfm`) reuse artwork from the user's own plays;
   the worker's `setlist-artwork-backfill` job fills the rest. Artwork the user
   cleared is stored as `""` and not refilled.
+
+---
+
+## 8b. Recommendations: `/friend-recommendations`
+
+Dedicated history view (`<h1>Recommendations</h1>`) for friend music recommendations, reached via "View all" on `FriendRecommendationsCard` or **Account menu → Recommendations** (kept off `/recommendations`, which nginx and Vite proxy to the backend API).
+
+- **Tabs (`?tab=received|sent`):** `Received` and `Sent`.
+- **Summary stats:** `Total`, `Thumbs up`, `Thumbs down`, and `Hit rate` (`thumbs_up / (thumbs_up + thumbs_down)`).
+- **Received actions:** Play on Spotify (transitions `pending` → `listened`), toggle **Thumbs up** / **Thumbs down**, and add or edit a **reply note** (`PATCH /recommendations/{id}/feedback`, which notifies the sender).
+- **Sent view:** Shows recipient, status badge, thumbs up/down rating pill, and friend's reply note (`GET /recommendations/history?direction=sent`).
 
 ---
 

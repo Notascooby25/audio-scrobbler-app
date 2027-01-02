@@ -16,6 +16,8 @@ def test_music_recommendation_model_attributes():
         spotify_url="https://open.spotify.com/track/12345",
         note="Listen to the guitar riff!",
         status="pending",
+        rating="up",
+        reply_note="Loved it!",
     )
     assert rec.sender_id == 1
     assert rec.receiver_id == 2
@@ -28,6 +30,8 @@ def test_music_recommendation_model_attributes():
     assert rec.spotify_url == "https://open.spotify.com/track/12345"
     assert rec.note == "Listen to the guitar riff!"
     assert rec.status == "pending"
+    assert rec.rating == "up"
+    assert rec.reply_note == "Loved it!"
 
 
 def test_notification_model_link_attribute():

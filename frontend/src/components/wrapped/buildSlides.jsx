@@ -26,11 +26,17 @@ import SummarySlide from "./SummarySlide";
 // The slides for a snapshot, in order, in two parts (music, then gigs). A slide with nothing to show is left
 // out, and so is any slide whose data an older snapshot doesn't have, so an old snapshot never crashes a
 // newer design. Each slide says which part it belongs to and what colour tone it uses.
-export function buildSlides(snapshot) {
+export function buildSlides(snapshot, { ownerName } = {}) {
   const { music, gigs } = snapshot;
   const both = Boolean(music && gigs);
   const slides = [
-    { id: "intro", part: 1, label: "", tone: "dark", node: <IntroSlide snapshot={snapshot} /> },
+    {
+      id: "intro",
+      part: 1,
+      label: "",
+      tone: "dark",
+      node: <IntroSlide snapshot={snapshot} ownerName={ownerName} />,
+    },
   ];
   const add = (id, part, tone, node, label) => slides.push({ id, part, tone, label, node });
 

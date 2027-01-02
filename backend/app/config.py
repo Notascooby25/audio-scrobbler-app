@@ -37,6 +37,9 @@ class Settings:
     # tailnet/LAN, since Spotify OAuth alone does not vet who's allowed
     # to create an account, only that they have a Spotify login.
     allowed_spotify_user_ids: str = os.getenv("ALLOWED_SPOTIFY_USER_IDS", "")
+    spotify_min_request_interval_seconds: float = max(
+        float(os.getenv("SPOTIFY_MIN_REQUEST_INTERVAL_SECONDS", "0.5")), 0.0
+    )
     enable_deezer_artwork_lookup: bool = os.getenv("ENABLE_DEEZER_LOOKUP", "true").lower() == "true"
     vapid_public_key: str = os.getenv("VAPID_PUBLIC_KEY", "")
     vapid_private_key: str = os.getenv("VAPID_PRIVATE_KEY", "")

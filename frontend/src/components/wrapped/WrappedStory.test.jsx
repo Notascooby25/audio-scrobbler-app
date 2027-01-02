@@ -108,5 +108,34 @@ describe("WrappedStory", () => {
     render(<WrappedStory snapshot={sampleSnapshot()} onClose={() => {}} />);
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop sharing" })).not.toBeInTheDocument();
+  });
+
+  it("shows the owner's name when viewing a shared story", () => {
+    render(<WrappedStory snapshot={sampleSnapshot()} ownerName="Andy" onClose={() => {}} />);
+    expect(screen.getByRole("dialog", { name: "Andy's 2026 Wrapped" })).toBeInTheDocument();
+    expect(screen.getByText("Andy's year in music and gigs")).toBeInTheDocument();
+  });
+
+  it("renders Share link and Stop sharing when handlers are provided", async () => {
+    const onShareLink = vi.fn().mockResolvedValue("Link copied");
+    const onRevokeShare = vi.fn().mockResolvedValue(undefined);
+    render(
+      <WrappedStory
+        snapshot={sampleSnapshot()}
+        isShared
+        onShareLink={onShareLink}
+        onRevokeShare={onRevokeShare}
+        onClose={() => {}}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Share link" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(onShareLink).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop sharing" }));
+    expect(await screen.findByText("Sharing stopped")).toBeInTheDocument();
+    expect(onRevokeShare).toHaveBeenCalledTimes(1);
   });
 });

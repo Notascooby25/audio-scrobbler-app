@@ -1,0 +1,91 @@
+name: Spotify API Watch
+
+on:
+  schedule:
+    # Daily at 09:00 UTC. Public repo = free/unlimited standard runner minutes (~10s/run).
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: spotify-api-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-spotify-api:
+    name: Check Spotify Web API spec and changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compare live Spotify docs against committed baseline
+        id: check
+        run: |
+          python3 scripts/check_spotify_api_changes.py \
+            --report-file "${RUNNER_TEMP}/spotify-api-report.md" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Ensure label exists and open issue if changes are new
+        if: steps.check.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+          PRIORITY: ${{ steps.check.outputs.priority }}
+          REPORT_FILE: ${{ runner.temp }}/spotify-api-report.md
+        run: |
+          set -euo pipefail
+
+          gh label create "spotify-api-watch" \
+            --color "1DB954" \
+            --description "Automated alerts for Spotify Web API spec or changelog changes" \
+            --force
+
+          marker="spotify-api-watch-fingerprint: ${FINGERPRINT}"
+          existing="$(gh issue list \
+            --state open \
+            --label "spotify-api-watch" \
+            --search "${marker} in:body" \
+            --json number \
+            --jq 'length')"
+
+          if [ "${existing}" -gt 0 ]; then
+            echo "An open issue already exists for fingerprint ${FINGERPRINT}; skipping duplicate."
+            exit 0
+          fi
+
+          if [ "${PRIORITY}" = "high" ]; then
+            title="Spotify API change affects watched endpoints (${FINGERPRINT})"
+          else
+            title="Spotify Web API docs or changelog updated (${FINGERPRINT})"
+          fi
+
+          gh issue create \
+            --title "${title}" \
+            --label "spotify-api-watch" \
+            --body-file "${REPORT_FILE}"
+
+      - name: Write workflow summary
+        if: always()
+        env:
+          HAS_CHANGES: ${{ steps.check.outputs.has_changes }}
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+          WATCHED_COUNT: ${{ steps.check.outputs.watched_count }}
+          CHANGELOG_COUNT: ${{ steps.check.outputs.changelog_count }}
+        run: |
+          {
+            echo "### Spotify API Watch"
+            echo "- Changes detected: \`${HAS_CHANGES:-unknown}\`"
+            echo "- Fingerprint: \`${FINGERPRINT:-n/a}\`"
+            echo "- Watched endpoint changes: \`${WATCHED_COUNT:-0}\`"
+            echo "- Changelog updates: \`${CHANGELOG_COUNT:-0}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

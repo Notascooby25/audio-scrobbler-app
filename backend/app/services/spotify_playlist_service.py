@@ -11,15 +11,21 @@ SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 def normalize_spotify_uri(uri: str) -> str | None:
     if not uri:
         return None
-    if uri.startswith("spotify:track:"):
-        return uri
+    cleaned = uri.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("spotify:track:"):
+        track_part = cleaned[len("spotify:track:") :]
+        if not track_part or track_part.startswith("local-"):
+            return None
+        return cleaned
     # Match open.spotify.com/track/<id>
-    match = re.search(r"track/([a-zA-Z0-9]+)", uri)
+    match = re.search(r"track/([a-zA-Z0-9]+)", cleaned)
     if match:
         return f"spotify:track:{match.group(1)}"
     # Match bare Spotify track ID (e.g. 22 base-62 chars or alphanumeric 15-30 chars)
-    if re.fullmatch(r"[a-zA-Z0-9]{15,30}", uri):
-        return f"spotify:track:{uri}"
+    if re.fullmatch(r"[a-zA-Z0-9]{15,30}", cleaned):
+        return f"spotify:track:{cleaned}"
     return None
 
 
@@ -55,10 +61,7 @@ def get_user_playlists(db: Session, user: User) -> dict:
 
     while next_url and len(all_playlists) < 200:
         try:
-            resp = requests.get(next_url, headers=headers, timeout=10)
-            if resp.status_code == 403:
-                return {"playlists": [], "needs_scope": True}
-            resp.raise_for_status()
+            resp = _request("GET", next_url, headers=headers, job="playlists")
         except requests.exceptions.HTTPError as e:
             if e.response is not None and e.response.status_code == 403:
                 return {"playlists": [], "needs_scope": True}

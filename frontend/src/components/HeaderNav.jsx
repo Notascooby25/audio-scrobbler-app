@@ -208,6 +208,17 @@ export default function HeaderNav() {
                   Friends
                 </NavLink>
                 <NavLink
+                  to="/friend-recommendations"
+                  role="menuitem"
+                  className="nav-account-item"
+                  onClick={() => {
+                    setIsAccountMenuOpen(false);
+                    setIsMenuOpen(false);
+                  }}
+                >
+                  Recommendations
+                </NavLink>
+                <NavLink
                   to="/settings"
                   role="menuitem"
                   className="nav-account-item"

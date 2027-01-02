@@ -55,7 +55,12 @@ def test_metrics_exposes_prometheus_counters_without_sensitive_data():
     response = client.get("/metrics")
     assert response.status_code == 200
     assert "audio_scrobbler_ingestion_events_total" in response.text
-    assert "spotify" not in response.text.lower()
+    assert "audio_scrobbler_spotify_rate_limited" in response.text
+    lower = response.text.lower()
+    assert "refresh_token" not in lower
+    assert "access_token" not in lower
+    assert "authorization" not in lower
+    assert "secret" not in lower
 
 
 def test_readiness_reports_ready(monkeypatch):

@@ -1028,25 +1028,54 @@ def upsert_spotify_followed_artists(
     db: Session = Depends(get_db),
     _: None = Depends(require_worker_token),
 ) -> dict[str, int]:
-    """Called by the worker: replaces cached followed Spotify artists for a user."""
+    """Called by the worker: replaces or incrementally upserts cached followed Spotify artists for a user."""
     user_id = int(payload["user_id"])
     artists = payload.get("artists") or []
+    replace = bool(payload.get("replace", True))
     now = utc_now()
-    db.query(SpotifyFollowedArtist).filter(SpotifyFollowedArtist.user_id == user_id).delete()
+    if replace:
+        db.query(SpotifyFollowedArtist).filter(SpotifyFollowedArtist.user_id == user_id).delete()
+        count = 0
+        for item in artists:
+            artist_id = str(item.get("id") or "").strip()
+            artist_name = str(item.get("name") or "").strip()
+            if not artist_id or not artist_name:
+                continue
+            db.add(
+                SpotifyFollowedArtist(
+                    user_id=user_id,
+                    spotify_artist_id=artist_id[:128],
+                    artist_name=artist_name[:255],
+                    updated_at=now,
+                )
+            )
+            count += 1
+        db.commit()
+        return {"stored": count}
+
+    existing_by_id = {
+        row.spotify_artist_id: row
+        for row in db.query(SpotifyFollowedArtist).filter(SpotifyFollowedArtist.user_id == user_id).all()
+    }
     count = 0
     for item in artists:
-        artist_id = str(item.get("id") or "").strip()
-        artist_name = str(item.get("name") or "").strip()
+        artist_id = str(item.get("id") or "").strip()[:128]
+        artist_name = str(item.get("name") or "").strip()[:255]
         if not artist_id or not artist_name:
             continue
-        db.add(
-            SpotifyFollowedArtist(
+        existing = existing_by_id.get(artist_id)
+        if existing is not None:
+            existing.artist_name = artist_name
+            existing.updated_at = now
+        else:
+            row = SpotifyFollowedArtist(
                 user_id=user_id,
-                spotify_artist_id=artist_id[:128],
-                artist_name=artist_name[:255],
+                spotify_artist_id=artist_id,
+                artist_name=artist_name,
                 updated_at=now,
             )
-        )
+            db.add(row)
+            existing_by_id[artist_id] = row
         count += 1
     db.commit()
     return {"stored": count}

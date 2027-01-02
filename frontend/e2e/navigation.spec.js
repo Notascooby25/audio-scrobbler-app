@@ -6,6 +6,7 @@ const PAGES = [
   ["/reports", "Reports"],
   ["/gigs", "Gigs"],
   ["/profile", "Profile"],
+  ["/friend-recommendations", "Recommendations"],
   ["/connect", "Connect"],
 ];
 

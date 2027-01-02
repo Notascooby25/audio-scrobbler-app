@@ -186,8 +186,9 @@ export async function submitUnifiedImport({ token, entries, source, onProgress }
   }
 }
 
-export function fetchCachedArtwork({ trackId }) {
-  return fetch(`${API_BASE_URL}/artwork/cache/${encodeURIComponent(trackId)}`).then(parseResponse);
+export function fetchCachedArtwork({ trackId, token }) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  return fetch(`${API_BASE_URL}/artwork/cache/${encodeURIComponent(trackId)}`, { headers }).then(parseResponse);
 }
 
 export async function startArtworkBackfill({ token, onProgress, signal }) {
@@ -681,6 +682,29 @@ export async function updateRecommendationStatus({ token, recommendationId, stat
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ status }),
+  });
+  return parseResponse(res);
+}
+
+export async function fetchRecommendationHistory({ token, direction = "received" }) {
+  const params = new URLSearchParams({ direction });
+  const res = await fetch(`${API_BASE_URL}/recommendations/history?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse(res);
+}
+
+export async function updateRecommendationFeedback({ token, recommendationId, rating, replyNote }) {
+  const body = {};
+  if (rating !== undefined) body.rating = rating;
+  if (replyNote !== undefined) body.reply_note = replyNote;
+  const res = await fetch(`${API_BASE_URL}/recommendations/${recommendationId}/feedback`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
   });
   return parseResponse(res);
 }

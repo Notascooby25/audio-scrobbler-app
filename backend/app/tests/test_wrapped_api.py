@@ -101,10 +101,10 @@ def test_own_year_is_readable_and_shaped():
     assert body["data"]["music"]["top_artists"][0]["name"] == "Artist A"
 
 
-def test_preview_hidden_without_early_access():
+def test_preview_visible_to_everyone():
     _row(stage="preview")
-    assert client.get("/year-reviews/2026").status_code == 404
-    assert client.get("/year-reviews").json()["years"] == []
+    assert client.get("/year-reviews/2026").json()["stage"] == "preview"
+    assert [y["year"] for y in client.get("/year-reviews").json()["years"]] == [2026]
 
 
 def test_sample_hidden_without_early_access():

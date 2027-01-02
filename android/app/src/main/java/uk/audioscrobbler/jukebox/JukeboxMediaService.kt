@@ -70,8 +70,8 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         }
         val extras = Bundle().apply {
             putBoolean(CONTENT_STYLE_SUPPORTED, true)
-            putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
-            putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE)
+            putInt(CONTENT_STYLE_BROWSABLE_HINT, JukeboxMenuTree.browsableStyleForParent(JukeboxMenuTree.ROOT_ID).hintValue)
+            putInt(CONTENT_STYLE_PLAYABLE_HINT, MenuContentStyle.GRID.hintValue)
         }
         return BrowserRoot(JukeboxMenuTree.ROOT_ID, extras)
     }
@@ -85,7 +85,11 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         val standardPresets = prefs.loadStandardPresets()
         val needsRemoteRefresh =
             config.isConfigured() &&
-                (parentId == JukeboxMenuTree.TAB_SPIN_ID || parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID) &&
+                (
+                    parentId == JukeboxMenuTree.TAB_CUSTOM_ID ||
+                        parentId == JukeboxMenuTree.TAB_SPIN_ID ||
+                        parentId == JukeboxMenuTree.TAB_FORGOTTEN_ID
+                    ) &&
                 (cachedMenu == null || System.currentTimeMillis() - cachedAtMs > CACHE_TTL_MS)
 
         if (!needsRemoteRefresh) {
@@ -118,11 +122,11 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         standardPresets: List<CustomPreset>,
     ): MutableList<MediaBrowserCompat.MediaItem> {
         return JukeboxMenuTree.getChildren(parentId, isConfigured, carMenu, customPresets, standardPresets)
-            .map { entry -> toMediaItem(entry) }
+            .map { entry -> toMediaItem(parentId, entry) }
             .toMutableList()
     }
 
-    private fun toMediaItem(entry: MenuEntry): MediaBrowserCompat.MediaItem {
+    private fun toMediaItem(parentId: String, entry: MenuEntry): MediaBrowserCompat.MediaItem {
         val iconRes = when (entry.icon) {
             MenuIconKind.DISC -> R.drawable.ic_disc
             MenuIconKind.DECADE -> R.drawable.ic_decade
@@ -135,6 +139,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             MenuIconKind.ITEM_DAILY -> R.drawable.ic_item_daily
             MenuIconKind.ITEM_SONG -> R.drawable.ic_item_song
             MenuIconKind.ITEM_GIG -> R.drawable.ic_item_gig
+            MenuIconKind.ITEM_GIG_NEXT -> R.drawable.ic_item_gig_next
             MenuIconKind.ITEM_RADIO -> R.drawable.ic_item_radio
             MenuIconKind.ITEM_FRIENDS -> R.drawable.ic_item_friends
         }
@@ -145,11 +150,30 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
             .appendPath(resources.getResourceEntryName(iconRes))
             .build()
 
+        val itemExtras = Bundle().apply {
+            if (entry.browsable) {
+                putInt(
+                    CONTENT_STYLE_BROWSABLE_HINT,
+                    JukeboxMenuTree.browsableStyleForParent(entry.mediaId).hintValue,
+                )
+                putInt(
+                    CONTENT_STYLE_PLAYABLE_HINT,
+                    JukeboxMenuTree.playableStyleForParent(entry.mediaId).hintValue,
+                )
+            } else {
+                putInt(
+                    CONTENT_STYLE_SINGLE_ITEM_HINT,
+                    JukeboxMenuTree.playableStyleForParent(parentId).hintValue,
+                )
+            }
+        }
+
         val desc = MediaDescriptionCompat.Builder()
             .setMediaId(entry.mediaId)
             .setTitle(entry.title)
             .setSubtitle(entry.subtitle)
             .setIconUri(iconUri)
+            .setExtras(itemExtras)
             .build()
 
         val flags = if (entry.browsable) {
@@ -204,6 +228,7 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, res.title)
                     .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, res.artist)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, res.album ?: res.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, "Tap Open Spotify · Next to re-roll")
                 if (!res.artworkUrl.isNullOrBlank()) {
                     metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, res.artworkUrl)
                     metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_ART_URI, res.artworkUrl)
@@ -293,7 +318,8 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
 
         override fun onPlayFromSearch(query: String?, extras: Bundle?) {
             val customPresets = prefs.loadCustomPresets()
-            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets))
+            val standardPresets = prefs.loadStandardPresets()
+            triggerRoll(JukeboxMenuTree.resolveVoiceQuery(query, customPresets, standardPresets))
         }
 
         override fun onCustomAction(action: String?, extras: Bundle?) {
@@ -319,6 +345,6 @@ class JukeboxMediaService : MediaBrowserServiceCompat() {
         private const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
         private const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
         private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
-        private const val CONTENT_STYLE_LIST_ITEM_HINT_VALUE = 1
+        private const val CONTENT_STYLE_SINGLE_ITEM_HINT = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT"
     }
 }

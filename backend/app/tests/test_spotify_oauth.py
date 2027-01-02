@@ -9,12 +9,12 @@ import pytest
 from backend.app.config import settings
 from backend.app.models import User
 from backend.app.security import decrypt_refresh_token
-from backend.app.services import spotify_oauth_service
+from backend.app.services import spotify_oauth_service, spotify_rate_gate
 
 
 @pytest.fixture(autouse=True)
-def _reset_spotify_rate_limit(monkeypatch):
-    monkeypatch.setattr(spotify_oauth_service, "_spotify_blocked_until", None)
+def _reset_spotify_rate_limit():
+    spotify_rate_gate.reset_state_for_tests()
 
 
 class Query:
@@ -166,7 +166,7 @@ def test_callback_marks_rate_limited_on_429_token_exchange(monkeypatch):
 
 def test_callback_skips_request_when_already_blocked(monkeypatch):
     monkeypatch.setattr(
-        spotify_oauth_service, "_spotify_blocked_until", datetime.now(timezone.utc) + timedelta(minutes=10)
+        spotify_rate_gate, "_spotify_blocked_until", datetime.now(timezone.utc) + timedelta(minutes=10)
     )
 
     def _fail_if_called(*args, **kwargs):

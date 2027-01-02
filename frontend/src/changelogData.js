@@ -1,5 +1,128 @@
 export const CHANGELOG = [
   {
+    version: "0.70.1",
+    date: "2027-01-02",
+    changes: [
+      "Security Audit & Build Tooling: completed a full-system security audit across backend, worker, proxy, and frontend (no production vulnerabilities found) and upgraded frontend build and test tooling (Vite, Vitest, and jsdom) to clear all npm audit advisories.",
+    ],
+  },
+  {
+    version: "0.70.0",
+    date: "2027-01-01",
+    changes: [
+      "Shareable Year Wrapped Links: added Share link and Stop sharing controls on Wrapped cards and inside the story so you can share a private link to your full interactive Wrapped (with your display name) that anyone can tap through without signing in, and revoke it anytime.",
+    ],
+  },
+  {
+    version: "0.69.9",
+    date: "2026-12-30",
+    changes: [
+      "Live Radio & BBC Sounds: added a fallback to BBC programme version tracklists when a show is still live on air or its catch-up player page returns 404, and stopped caching in-progress live windows or partial episode errors.",
+    ],
+  },
+  {
+    version: "0.69.8",
+    date: "2026-12-30",
+    changes: [
+      "Live Radio: added BBC Radio 6 Music Indie Forever (home of Indie Cloudbusters) to the Live Radio station list.",
+    ],
+  },
+  {
+    version: "0.69.7",
+    date: "2026-12-30",
+    changes: [
+      "Wrapped Artwork & Section Cards: filled missing song, album, and artist artwork from later plays, ArtworkCache, and matching scrobbles (automatically refreshing existing 2026 preview snapshots), reset image error state when covers change, and removed the large section numbers from the Your music and Your gigs title cards.",
+    ],
+  },
+  {
+    version: "0.69.6",
+    date: "2026-12-26",
+    changes: [
+      "Security & Privacy Hardening: locked down live Now Playing to followers only, required mutual following before sharing scrobbles into a friend's history, added server-side sign-out token revocation and OAuth state cookie binding, blocked SSRF and oversized reads in artwork colour extraction, tightened proxy upload limits and internal health endpoints, and upgraded core web dependencies.",
+    ],
+  },
+  {
+    version: "0.69.5",
+    date: "2026-12-26",
+    changes: [
+      "Spotify Rate-Limit Protection: coordinated outbound Spotify calls across both the app and background worker behind a shared Postgres pacing gate and cooldown, added request/retry/429 metrics and Prometheus alerts, and bounded Followed Artists sync to 2 resumable pages per run so refreshes cannot burst through dozens of requests at once.",
+    ],
+  },
+  {
+    version: "0.69.4",
+    date: "2026-12-25",
+    changes: [
+      "Spotify Quota Protection: switched background artist genre resolution to MusicBrainz only so genre backfill never uses Spotify quota, saved genuine empty genre results so unknown artists no longer jam the backfill queue, and enforced safe minimum worker polling floors.",
+      "Background Sync Efficiency & Replays: stopped walking already-synced Saved Albums pages on daily checks, removed deprecated batch artist lookups, shared cached Spotify access tokens across all sync jobs, wired Followed Artists sync into the app-wide rate-limit guard, fixed Real-time Scrobbling when replaying the same song, and updated Settings copy to reflect the 5-minute check interval.",
+    ],
+  },
+  {
+    version: "0.69.3",
+    date: "2026-12-22",
+    changes: [
+      "Spotify Reliability: cut background Spotify API traffic by polling currently-playing every 30 seconds instead of every 10 seconds, slowing genre cache backfill (5 artists every 30 minutes), reusing cached access tokens, and failing fast on long Spotify rate-limit windows so scrobbling stays protected.",
+    ],
+  },
+  {
+    version: "0.69.2",
+    date: "2026-12-22",
+    changes: [
+      "Wrapped Preview: everyone now gets a notification and can open a preview of their Year Wrapped on 30 December. It is marked as a preview, and the final version with accurate data for the whole year arrives on 1 January.",
+    ],
+  },
+  {
+    version: "0.69.1",
+    date: "2026-12-19",
+    changes: [
+      "Recommendations Links: added a permanent compact Recommendations strip on Play (even when you have 0 new picks) and a Recommendations link on the Friends page, plus a Back to Play header link in Sleeve and Timeline skins.",
+    ],
+  },
+  {
+    version: "0.69.0",
+    date: "2026-12-19",
+    changes: [
+      "Friend Recommendations: receivers can now rate recommendations with Thumbs up or Thumbs down and leave a reply note (from the Recommendations card on Play or anytime later), sending an alert back to the friend who shared it.",
+      "Recommendations History (/friend-recommendations): added a dedicated Received & Sent history page (via View all on the Recommendations card or Account menu → Recommendations) with summary counts for total picks, thumbs up, thumbs down, and hit rate.",
+    ],
+  },
+  {
+    version: "0.68.7",
+    date: "2026-12-19",
+    changes: [
+      "Album Jukebox API & Android Auto: renamed Gig Prep to Gig Prep All and added Gig Prep Next to show your next upcoming Going headliner gig and queue songs solely from that artist; switched Android Auto browse tabs (Jukeboxes, Spin, Decades) to grid tiles with concise titles and a distinct Gig Prep Next badge icon while keeping Forgotten as a list.",
+      "Scrobbler Jukebox Android app: polished accessibility and layout (48dp touch targets, WCAG AA danger text contrast, wrapping card action buttons, virtualised RecyclerView preset lists, and wide-screen padding).",
+    ],
+  },
+  {
+    version: "0.68.6",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: fixed Time Capsule (and Forgotten Favourites) Singles queueing only one track when older scrobbles came from file imports or unlinked tracks—now resolves Spotify URIs from imported metadata, local library/history matches, and capped Spotify track search while rejecting unplayable local-only placeholders, and widens sparse weeks (±7 days) with nearby month-in-history tracks (±30 days) while keeping exact-week tracks first.",
+    ],
+  },
+  {
+    version: "0.68.5",
+    date: "2026-12-18",
+    changes: [
+      "Scrobbler Jukebox Android app: stopped app updates from re-adding older or previously deleted standard profiles into Standard Jukeboxes alongside matching custom mixes, and deduplicated stored profile IDs.",
+    ],
+  },
+  {
+    version: "0.68.4",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API: wired real scrobble play counts into 1001 Albums and Rough Trade rankings, added Rough Trade release-year filtering and a dry-run match preview endpoint, enforced blocked-item exclusions across Library and Daily Picks, raised History/Time Capsule scan caps so deep-cut gems are included, added spin cooldowns with weighted variety, interleaved single queues by artist while deduplicating remasters, and expanded Gig Prep artist rotation plus Friends' Recs queue generation.",
+      "Scrobbler Jukebox Android app & Auto: added Rough Trade by Year, History Singles by Decade, and Liked Songs by Decade browse folders, added Check matches previewing, source-aware mode filtering, Rough Trade year chips, and preset reorder/duplicate buttons in the Customiser, preserved custom edits when new standard presets arrive, and improved Android Auto voice query matching.",
+    ],
+  },
+  {
+    version: "0.68.3",
+    date: "2026-12-18",
+    changes: [
+      "Album Jukebox API & Android Help: increased single-track Jukebox playback queues from 75 to up to 125 tracks across standard and custom profiles, and widened Gig Prep Spotify searches to pull tracks for more upcoming Going gig artists.",
+    ],
+  },
+  {
     version: "0.68.2",
     date: "2026-12-18",
     changes: [

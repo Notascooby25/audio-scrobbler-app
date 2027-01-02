@@ -13,10 +13,12 @@ const FollowingPage = lazy(() => import("./pages/FollowingPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const WrappedPage = lazy(() => import("./pages/WrappedPage"));
+const SharedWrappedPage = lazy(() => import("./pages/SharedWrappedPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
 const SetlistsPage = lazy(() => import("./components/setlists/SetlistsPage"));
 const SetlistGigPage = lazy(() => import("./components/setlists/SetlistGigPage"));
+const RecommendationsPage = lazy(() => import("./pages/RecommendationsPage"));
 
 function RedirectWithSearch({ to }) {
   const location = useLocation();
@@ -77,10 +79,12 @@ export default function App() {
             {/* Not under /setlists/: that prefix is proxied to the API by nginx and Vite */}
             <Route path="/gigs/:concertId" element={<SetlistGigPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/wrapped/share/:token" element={<SharedWrappedPage />} />
             <Route path="/wrapped/:year" element={<WrappedPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/:userId" element={<ProfilePage />} />
             <Route path="/following" element={<FollowingPage />} />
+            <Route path="/friend-recommendations" element={<RecommendationsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/changelog" element={<ChangelogPage />} />
           </Route>

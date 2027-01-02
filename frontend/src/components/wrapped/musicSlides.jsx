@@ -2,16 +2,17 @@ import Cover from "./Cover";
 import { Big, Chip, CoverList, playsDetail, sizeClass } from "./Pieces";
 import { MONTH_NAMES, WEEKDAY_NAMES, formatDay, formatHour, formatNumber, plural } from "./format";
 
-export function IntroSlide({ snapshot }) {
+export function IntroSlide({ snapshot, ownerName }) {
   const { year, date_to: dateTo, partial_from: partialFrom, music, gigs } = snapshot;
   const range = partialFrom
     ? `From ${formatDay(partialFrom, { withYear: true })} to ${formatDay(dateTo, { withYear: true })}`
     : `1 January to ${formatDay(dateTo, { withYear: true })}`;
   const about = music && gigs ? "music and gigs" : music ? "music" : "gigs";
+  const heading = ownerName ? `${ownerName}'s year in ${about}` : `Your year in ${about}`;
   return (
     <>
       <p className="wrapped-year-mark">{year}</p>
-      <Chip>Your year in {about}</Chip>
+      <Chip>{heading}</Chip>
       <p className="wrapped-line">{range}</p>
       <p className="wrapped-note">Tap the right side to go on.</p>
     </>

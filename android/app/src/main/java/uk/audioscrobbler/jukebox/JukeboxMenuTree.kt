@@ -12,8 +12,14 @@ enum class MenuIconKind {
     ITEM_DAILY,
     ITEM_SONG,
     ITEM_GIG,
+    ITEM_GIG_NEXT,
     ITEM_RADIO,
     ITEM_FRIENDS,
+}
+
+enum class MenuContentStyle(val hintValue: Int) {
+    LIST(1),
+    GRID(2),
 }
 
 data class MenuEntry(
@@ -32,16 +38,68 @@ object JukeboxMenuTree {
     const val TAB_FORGOTTEN_ID = "__TAB_FORGOTTEN__"
     const val DECADES_1001_ID = "__DECADES_1001__"
     const val DECADES_LIBRARY_ID = "__DECADES_LIBRARY__"
+    const val DECADES_SINGLES_HISTORY_ID = "__DECADES_SINGLES_HISTORY__"
+    const val DECADES_SINGLES_LIKED_ID = "__DECADES_SINGLES_LIKED__"
+    const val YEARS_ROUGH_TRADE_ID = "__YEARS_ROUGH_TRADE__"
     const val SETUP_REQUIRED_ID = "__SETUP_REQUIRED__"
     const val CUSTOM_EMPTY_ID = "__CUSTOM_EMPTY__"
     const val STANDARD_EMPTY_ID = "__STANDARD_EMPTY__"
 
     val DECADES_1001 = CustomPreset.AVAILABLE_DECADES_1001
     val DECADES_LIBRARY = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
+    val DECADES_SINGLES = CustomPreset.AVAILABLE_DECADES
+    val YEARS_ROUGH_TRADE = CustomPreset.AVAILABLE_YEARS_ROUGH_TRADE
+
+    private val CAR_TYPE_SUFFIX_REGEX = Regex("""\s*-\s*\((?:Album|Singles)\)\s*$""", RegexOption.IGNORE_CASE)
+
+    fun carDisplayTitle(rawTitle: String): String {
+        val stripped = rawTitle.replace(CAR_TYPE_SUFFIX_REGEX, "").trim()
+        return stripped.ifEmpty { rawTitle.trim() }
+    }
+
+    fun browsableStyleForParent(parentId: String): MenuContentStyle = when (parentId) {
+        ROOT_ID, TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
+        else -> MenuContentStyle.GRID
+    }
+
+    fun playableStyleForParent(parentId: String): MenuContentStyle = when (parentId) {
+        TAB_FORGOTTEN_ID -> MenuContentStyle.LIST
+        else -> MenuContentStyle.GRID
+    }
+
+    fun formatNextGigSubtitle(nextGig: NextGigItem?): String? {
+        if (nextGig == null || nextGig.artistName.isBlank()) return null
+        val formattedDate = try {
+            val date = java.time.LocalDate.parse(nextGig.eventDate.trim())
+            date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK))
+        } catch (_: Exception) {
+            nextGig.eventDate.trim()
+        }
+        return if (formattedDate.isNotBlank()) {
+            "${nextGig.artistName.trim()} · $formattedDate"
+        } else {
+            nextGig.artistName.trim()
+        }
+    }
+
+    private fun presetSubtitle(preset: CustomPreset, carMenu: CarMenuResult?): String {
+        return when (preset.source) {
+            "daily" -> carMenu?.dailyPick?.let {
+                if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
+            } ?: "Play today's album pick"
+            "gig_prep_next" -> if (carMenu != null) {
+                formatNextGigSubtitle(carMenu.nextGig) ?: "No upcoming Going gig"
+            } else {
+                preset.summaryLabel()
+            }
+            else -> preset.summaryLabel()
+        }
+    }
 
     private fun presetIconKind(preset: CustomPreset): MenuIconKind = when {
         preset.source == "daily" -> MenuIconKind.ITEM_DAILY
         preset.source == "forgotten" -> MenuIconKind.ITEM_FORGOTTEN
+        preset.source == "gig_prep_next" -> MenuIconKind.ITEM_GIG_NEXT
         preset.source == "gig_prep" -> MenuIconKind.ITEM_GIG
         preset.source == "bbc_6music" -> MenuIconKind.ITEM_RADIO
         preset.source == "friends_recs" -> MenuIconKind.ITEM_FRIENDS
@@ -93,7 +151,7 @@ object JukeboxMenuTree {
                     MenuEntry(
                         mediaId = TAB_DECADES_ID,
                         title = "Decades",
-                        subtitle = "Spin by release era",
+                        subtitle = "Spin albums & singles by era",
                         browsable = true,
                         icon = MenuIconKind.DECADE,
                     ),
@@ -123,8 +181,8 @@ object JukeboxMenuTree {
                     visibleCustom.map { preset ->
                         MenuEntry(
                             mediaId = "custom:${preset.id}",
-                            title = preset.title,
-                            subtitle = preset.summaryLabel(),
+                            title = carDisplayTitle(preset.title),
+                            subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),
                         )
@@ -146,17 +204,10 @@ object JukeboxMenuTree {
                     )
                 } else {
                     visibleStandard.map { preset ->
-                        val subtitle = if (preset.source == "daily") {
-                            carMenu?.dailyPick?.let {
-                                if (it.artist.isNotBlank()) "${it.title} — ${it.artist}" else it.title
-                            } ?: "Play today's album pick"
-                        } else {
-                            preset.summaryLabel()
-                        }
                         MenuEntry(
                             mediaId = "std:${preset.id}",
-                            title = preset.title,
-                            subtitle = subtitle,
+                            title = carDisplayTitle(preset.title),
+                            subtitle = presetSubtitle(preset, carMenu),
                             browsable = false,
                             icon = presetIconKind(preset),
                         )
@@ -179,6 +230,27 @@ object JukeboxMenuTree {
                     browsable = true,
                     icon = MenuIconKind.ITEM_DECADE,
                 ),
+                MenuEntry(
+                    mediaId = YEARS_ROUGH_TRADE_ID,
+                    title = "Rough Trade by Year",
+                    subtitle = "Albums of the Year (2026 back to 2020)",
+                    browsable = true,
+                    icon = MenuIconKind.ITEM_DECADE,
+                ),
+                MenuEntry(
+                    mediaId = DECADES_SINGLES_HISTORY_ID,
+                    title = "History Singles by Decade",
+                    subtitle = "Played tracks from 2020s back to 1950s",
+                    browsable = true,
+                    icon = MenuIconKind.ITEM_SONG,
+                ),
+                MenuEntry(
+                    mediaId = DECADES_SINGLES_LIKED_ID,
+                    title = "Liked Songs by Decade",
+                    subtitle = "Liked tracks from 2020s back to 1950s",
+                    browsable = true,
+                    icon = MenuIconKind.ITEM_SONG,
+                ),
             )
 
             DECADES_1001_ID -> DECADES_1001.map { dec ->
@@ -198,6 +270,36 @@ object JukeboxMenuTree {
                     subtitle = "Spin a ${dec}s album from your library",
                     browsable = false,
                     icon = MenuIconKind.ITEM_DECADE,
+                )
+            }
+
+            YEARS_ROUGH_TRADE_ID -> YEARS_ROUGH_TRADE.map { yr ->
+                MenuEntry(
+                    mediaId = "spin_year:rough_trade:any:$yr",
+                    title = "$yr (Rough Trade)",
+                    subtitle = "Spin a Rough Trade pick from $yr",
+                    browsable = false,
+                    icon = MenuIconKind.ITEM_DECADE,
+                )
+            }
+
+            DECADES_SINGLES_HISTORY_ID -> DECADES_SINGLES.map { dec ->
+                MenuEntry(
+                    mediaId = "spin_decade:history:any:$dec",
+                    title = "${dec}s (History Singles)",
+                    subtitle = "Queue ${dec}s tracks from your listening history",
+                    browsable = false,
+                    icon = MenuIconKind.ITEM_SONG,
+                )
+            }
+
+            DECADES_SINGLES_LIKED_ID -> DECADES_SINGLES.map { dec ->
+                MenuEntry(
+                    mediaId = "spin_decade:song:any:$dec",
+                    title = "${dec}s (Liked Songs)",
+                    subtitle = "Queue ${dec}s tracks from your Liked Songs",
+                    browsable = false,
+                    icon = MenuIconKind.ITEM_SONG,
                 )
             }
 
@@ -273,6 +375,16 @@ object JukeboxMenuTree {
                     decades = if (decade != null) listOf(decade) else emptyList(),
                 )
             }
+            "spin_year" -> {
+                val source = parts.getOrNull(1) ?: "rough_trade"
+                val mode = parts.getOrNull(2) ?: "any"
+                val year = parts.getOrNull(3)?.toIntOrNull()
+                RollRequest(
+                    source = source,
+                    mode = mode,
+                    years = if (year != null) listOf(year) else emptyList(),
+                )
+            }
             "forgotten_track" -> {
                 val index = parts.getOrNull(1)?.toIntOrNull() ?: return null
                 val track = carMenu?.forgottenFavorites?.getOrNull(index) ?: return null
@@ -291,11 +403,13 @@ object JukeboxMenuTree {
     fun resolveVoiceQuery(
         query: String?,
         customPresets: List<CustomPreset> = emptyList(),
+        standardPresets: List<CustomPreset> = CustomPreset.defaultStandardPresets(),
     ): RollRequest {
         val text = query.orEmpty().trim().lowercase()
         if (text.isEmpty()) return RollRequest(source = "library", mode = "any")
 
-        val matchedPreset = customPresets.firstOrNull { preset ->
+        val visiblePresets = customPresets.filter { !it.hidden } + standardPresets.filter { !it.hidden }
+        val matchedPreset = visiblePresets.firstOrNull { preset ->
             val name = preset.title.trim().lowercase()
             name.length >= 3 && (text.contains(name) || (text.length >= 3 && name.contains(text)))
         }
@@ -303,101 +417,129 @@ object JukeboxMenuTree {
             return matchedPreset.toRollRequest()
         }
 
-        val decadeMatch = Regex("""\b(19[5-9]0|20[0-2]0|50|60|70|80|90|00|10|20)s?\b""").find(text)
-        val parsedDecade = decadeMatch?.groupValues?.getOrNull(1)?.let { digits ->
-            when (digits.length) {
-                4 -> digits.toIntOrNull()
-                2 -> {
-                    val num = digits.toIntOrNull()
-                    if (num != null) {
-                        if (num <= 29) 2000 + num else 1900 + num
-                    } else null
+        val parsedDecades = Regex("""\b(19[5-9]0|20[0-2]0|50|60|70|80|90|00|10|20)s?\b""")
+            .findAll(text)
+            .mapNotNull { m ->
+                val digits = m.groupValues.getOrNull(1) ?: return@mapNotNull null
+                when (digits.length) {
+                    4 -> digits.toIntOrNull()
+                    2 -> digits.toIntOrNull()?.let { num -> if (num <= 29) 2000 + num else 1900 + num }
+                    else -> null
                 }
-                else -> null
             }
-        }
+            .distinct()
+            .sorted()
+            .toList()
+
         val parsedGenres = CustomPreset.AVAILABLE_GENRES.filter { g ->
             text.contains(g.lowercase())
+        }
+
+        val parsedMode = when {
+            text.contains("unplayed") -> "unplayed"
+            text.contains("least") -> "least"
+            text.contains("heavy") || text.contains("most played") -> "heavy"
+            text.contains("one-hit") || text.contains("one hit") || text.contains("hidden gem") -> "hidden_gems"
+            text.contains("recent obsession") -> "recent"
+            else -> null
         }
 
         return when {
             text.contains("daily") || text.contains("today") -> RollRequest(source = "daily")
             text.contains("time capsule") || text.contains("on this day") -> RollRequest(
                 source = "on_this_day",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
+                genres = parsedGenres,
+            )
+            text.contains("gig prep next") || text.contains("next gig") -> RollRequest(
+                source = "gig_prep_next",
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("gig prep") || text.contains("upcoming gig") -> RollRequest(
                 source = "gig_prep",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("bbc") || text.contains("6 music") -> RollRequest(
                 source = "bbc_6music",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("friend") || text.contains("recommend") -> RollRequest(
                 source = "friends_recs",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
+                genres = parsedGenres,
+            )
+            text.contains("history") -> RollRequest(
+                source = "history",
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("heavy") || text.contains("most played") -> RollRequest(
                 source = "history",
                 mode = "heavy",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("one-hit") || text.contains("one hit") || text.contains("hidden gem") -> RollRequest(
                 source = "history",
                 mode = "hidden_gems",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("recent obsession") -> RollRequest(
                 source = "history",
                 mode = "recent",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("forgotten") || text.contains("rediscover") -> RollRequest(
                 source = "forgotten",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("rough trade") -> RollRequest(
                 source = "rough_trade",
-                mode = if (text.contains("unplayed")) "unplayed" else "any",
-                decades = listOfNotNull(parsedDecade),
+                mode = if (parsedMode == "heavy") "most" else (parsedMode ?: "any"),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             text.contains("1001") -> RollRequest(
                 source = "1001",
-                mode = if (text.contains("unplayed")) "unplayed" else "any",
-                decades = listOfNotNull(parsedDecade),
+                mode = if (parsedMode == "heavy") "most" else (parsedMode ?: "any"),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
-            text.contains("song") || text.contains("track") || text.contains("single") -> RollRequest(
+            text.contains("song") || text.contains("track") || text.contains("single") || text.contains("liked") -> RollRequest(
                 source = "song",
-                decades = listOfNotNull(parsedDecade),
+                mode = parsedMode ?: "any",
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
-            text.contains("unplayed") -> RollRequest(
+            parsedMode == "unplayed" -> RollRequest(
                 source = "library",
                 mode = "unplayed",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
-            text.contains("least") -> RollRequest(
+            parsedMode == "least" -> RollRequest(
                 source = "library",
                 mode = "least",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
             else -> RollRequest(
                 source = "library",
                 mode = "any",
-                decades = listOfNotNull(parsedDecade),
+                decades = parsedDecades,
                 genres = parsedGenres,
             )
         }

@@ -58,7 +58,13 @@ class JukeboxApiClientTest {
                           "context_badge": "10 plays · Last played Feb 2025",
                           "spotify_uri": "spotify:track:trk1"
                         }
-                      ]
+                      ],
+                      "next_gig": {
+                        "artist_name": "Pulp",
+                        "venue_name": "O2 Arena",
+                        "city": "London",
+                        "event_date": "2026-12-22"
+                      }
                     }
                     """.trimIndent()
                 )
@@ -75,6 +81,8 @@ class JukeboxApiClientTest {
         assertEquals("Blue Lines", menu.dailyPick?.title)
         assertEquals(1, menu.forgottenFavorites.size)
         assertEquals("Glory Box", menu.forgottenFavorites[0].trackName)
+        assertEquals("Pulp", menu.nextGig?.artistName)
+        assertEquals("2026-12-22", menu.nextGig?.eventDate)
     }
 
     @Test
@@ -162,5 +170,39 @@ class JukeboxApiClientTest {
         assertEquals(404, exc.statusCode)
         assertTrue(exc.message.contains("site root"))
         assertTrue(exc.message.contains("/jukebox/roll-and-play"))
+    }
+
+    @Test
+    fun previewSelection_postsYearsAndParsesMatchCountAndSample() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "source": "rough_trade",
+                      "kind": "album",
+                      "match_count": 12,
+                      "sample": [
+                        {"title": "Romance", "artist": "Fontaines D.C.", "year": 2024}
+                      ]
+                    }
+                    """.trimIndent()
+                )
+        )
+
+        val preview = client.previewSelection(
+            testConfig(),
+            RollRequest(source = "rough_trade", mode = "any", years = listOf(2024)),
+        )
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("/jukebox/preview", recorded.path)
+        val body = org.json.JSONObject(recorded.body.readUtf8())
+        assertEquals(2024, body.getJSONArray("years").getInt(0))
+        assertEquals(12, preview.matchCount)
+        assertEquals("Romance", preview.sample.first().title)
+        assertEquals(2024, preview.sample.first().year)
     }
 }

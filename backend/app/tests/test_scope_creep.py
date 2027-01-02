@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import pytest
 import requests
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -12,7 +13,7 @@ from backend.app.api.deps import get_current_user
 from backend.app.db import Base, get_db
 from backend.app.main import app
 from backend.app.models import FollowedShow, ListeningEvent, User
-from backend.app.services.bbc_sounds_service import _normalize_spotify_uri
+from backend.app.services.bbc_sounds_service import _normalize_spotify_uri, fetch_bbc_playlist
 from backend.app.services.spotify_playlist_service import _extract_playlist_id, get_user_playlists
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
@@ -258,14 +259,16 @@ def test_scope_creep_scrobble_repeat_listen_supported():
 
 
 @patch("backend.app.services.spotify_playlist_service._refresh_access_token")
-@patch("backend.app.services.spotify_playlist_service.requests.get")
-def test_get_user_playlists_service_403_and_pagination(mock_get, mock_refresh):
+@patch("backend.app.services.spotify_library_service.requests.request")
+def test_get_user_playlists_service_403_and_pagination(mock_request, mock_refresh):
     mock_refresh.return_value = "fake-token"
+    mock_get = mock_request
 
     # 1. Test 403 Forbidden handling
     class Fake403Response:
         status_code = 403
         ok = False
+        headers = {}
 
         def raise_for_status(self):
             raise requests.exceptions.HTTPError(response=self)
@@ -422,3 +425,121 @@ def test_scope_creep_fetch_brand_info(mock_fetch):
     data2 = res2.json()
     assert data2["brand_info"]["is_followed"] is True
 
+
+def test_fetch_bbc_playlist_falls_back_to_versions_segments_on_404():
+    play_404 = MagicMock(status_code=404)
+    prog_200 = MagicMock(status_code=200)
+    prog_200.json.return_value = {
+        "programme": {
+            "pid": "m0035tjc",
+            "title": "Indie Mover",
+            "display_title": {"title": "Indie Cloudbusters", "subtitle": "Indie Mover"},
+            "parent": {
+                "programme": {
+                    "pid": "m002zttd",
+                    "title": "Indie Cloudbusters",
+                    "short_synopsis": "24/7 Indie",
+                    "image": {"pid": "p0nyxbzk"},
+                }
+            },
+            "versions": [{"canonical": 1, "pid": "m0035tjb"}],
+        }
+    }
+    seg_200 = MagicMock(status_code=200)
+    seg_200.json.return_value = {
+        "data": [
+            {
+                "type": "segment_item",
+                "id": "p0pwp65b",
+                "segment_type": "music",
+                "titles": {"primary": "The Killers", "secondary": "Mr Brightside"},
+                "offset": {"start": 41, "end": 258},
+                "image_url": None,
+                "uris": [
+                    {
+                        "id": "commercial-music-service-spotify",
+                        "uri": "https://open.spotify.com/track/7d8GetOsjbxYnlo6Y9e5Kw",
+                    }
+                ],
+            },
+            {
+                "type": "segment_item",
+                "id": "p0speech",
+                "segment_type": "speech",
+                "titles": {"primary": "News", "secondary": "Bulletin"},
+                "offset": {"start": 300, "end": 360},
+                "uris": [],
+            },
+        ]
+    }
+
+    with patch(
+        "backend.app.services.bbc_sounds_service.requests.get",
+        side_effect=[play_404, prog_200, seg_200],
+    ) as mock_get:
+        result = fetch_bbc_playlist("m0035tjc")
+
+    assert result["title"] == "Indie Cloudbusters - Indie Mover"
+    assert result["brand_info"]["brand_id"] == "m002zttd"
+    assert len(result["tracks"]) == 1
+    assert result["tracks"][0]["artist"] == "The Killers"
+    assert result["tracks"][0]["title"] == "Mr Brightside"
+    assert result["tracks"][0]["offset_seconds"] == 41
+    assert result["tracks"][0]["duration_seconds"] == 217
+    assert result["spotify_uris"] == ["spotify:track:7d8GetOsjbxYnlo6Y9e5Kw"]
+    assert "versions/m0035tjb/segments?limit=200" in mock_get.call_args_list[2].args[0]
+
+
+def test_fetch_bbc_playlist_falls_back_to_web_segments_json():
+    play_404 = MagicMock(status_code=404)
+    prog_200 = MagicMock(status_code=200)
+    prog_200.json.return_value = {
+        "programme": {
+            "pid": "m0035tjc",
+            "title": "Indie Mover",
+            "versions": [{"canonical": 1, "pid": "m0035tjb"}],
+        }
+    }
+    rms_seg_404 = MagicMock(status_code=404)
+    web_seg_200 = MagicMock(status_code=200)
+    web_seg_200.json.return_value = {
+        "segment_events": [
+            {
+                "pid": "p0evt1",
+                "version_offset": 120,
+                "segment": {
+                    "type": "music",
+                    "artist": "Bloc Party",
+                    "track_title": "Banquet",
+                    "duration": 192,
+                },
+            }
+        ]
+    }
+
+    with patch(
+        "backend.app.services.bbc_sounds_service.requests.get",
+        side_effect=[play_404, prog_200, rms_seg_404, web_seg_200],
+    ):
+        result = fetch_bbc_playlist("m0035tjc")
+
+    assert result["title"] == "Indie Mover"
+    assert len(result["tracks"]) == 1
+    assert result["tracks"][0]["artist"] == "Bloc Party"
+    assert result["tracks"][0]["title"] == "Banquet"
+    assert result["tracks"][0]["offset_seconds"] == 120
+
+
+def test_fetch_bbc_playlist_raises_when_episode_not_found_anywhere():
+    resp_404 = MagicMock(status_code=404)
+    with patch(
+        "backend.app.services.bbc_sounds_service.requests.get",
+        side_effect=[resp_404, resp_404, resp_404],
+    ):
+        with pytest.raises(requests.HTTPError):
+            fetch_bbc_playlist("doesnotexist")
+
+
+def test_fetch_bbc_playlist_rejects_invalid_pid():
+    with pytest.raises(ValueError):
+        fetch_bbc_playlist("m0035tjc/../secret")

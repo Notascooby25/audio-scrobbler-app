@@ -102,9 +102,10 @@ export default function UserGuideSection() {
           </li>
           <li>
             <strong>Real-time Scrobbling (Optional):</strong> If you have Spotify Premium and want
-            up-to-the-minute precision, you can turn on Real-time Scrobbling in{" "}
-            <em>Settings → Scrobble</em>. This checks Spotify every 10 seconds and logs a track as
-            soon as you listen past your chosen completion percentage (e.g., 50%).
+            mid-track scrobbling before a song finishes, you can turn on Real-time Scrobbling in{" "}
+            <em>Settings → Scrobble</em>. This checks your current Spotify playback every 5 minutes
+            and logs a track as soon as you listen past your chosen completion percentage (e.g.,
+            50%).
           </li>
           <li>
             <strong>Liked Songs Sync:</strong> Automatically keeps a mirror of your Spotify Liked
@@ -214,8 +215,9 @@ export default function UserGuideSection() {
         <p>
           Go to <strong>Settings → Scrobble tab</strong> and scroll down to the bottom tools
           section. Use the segmented toggle to switch between <strong>Radio / BBC Sounds</strong>,{" "}
-          <strong>Live Radio</strong> (Absolute Radio Network, BBC Radio 6 Music, and BBC Radio 1
-          Anthems by UK date and time window), and <strong>YouTube Concerts</strong>.
+          <strong>Live Radio</strong> (Absolute Radio Network, BBC Radio 6 Music, BBC Radio 6 Music
+          Indie Forever, and BBC Radio 1 Anthems by UK date and time window), and{" "}
+          <strong>YouTube Concerts</strong>.
         </p>
 
         <h4>Using the YouTube Scrobbler:</h4>
@@ -298,10 +300,12 @@ export default function UserGuideSection() {
             and a notification tell you your Wrapped is ready. Tap the right side of the screen to
             go on and the left to go back. It covers your music, then your gigs: how many, the miles
             travelled there and back as the crow flies, and which months you went. The Share button
-            turns the slide you are on into a picture. Past years, back to 2020, are kept in the
-            Wrapped tab on Reports, after Gigs. Earlier years have no banner or notification and
-            don&apos;t change once made. Minutes are estimated from track length, and miles need a
-            home city set in <em>Settings → General</em>.
+            turns the slide you are on into a picture, and <strong>Share link</strong> creates a
+            private link so anyone can tap through the whole story without signing in (use{" "}
+            <strong>Stop sharing</strong> anytime to turn the link off). Past years, back to 2020,
+            are kept in the Wrapped tab on Reports, after Gigs. Earlier years have no banner or
+            notification and don&apos;t change once made. Minutes are estimated from track length,
+            and miles need a home city set in <em>Settings → General</em>.
           </li>
           <li>
             <strong>Hints on Reports:</strong> Tap the ⓘ next to a chart or card title to see a
@@ -310,8 +314,10 @@ export default function UserGuideSection() {
           <li>
             <strong>Recommend Music to Friends:</strong> Tap the share icon next to the heart on a
             track or album, pick a friend you follow, add an optional note, and send. Your friend
-            sees it at the top of their Play page, and gets a phone alert if notifications are on.
-            Use <em>Clear read notifications</em> to tidy your notification list.
+            sees it at the top of their Play page, can rate it with a thumbs up or down and send a
+            reply, and gets a phone alert if notifications are on. Use <em>View all</em> (or{" "}
+            <em>Account menu → Recommendations</em>) to browse all Received and Sent recommendations
+            and track your thumbs up / down success rate.
           </li>
           <li>
             <strong>Theme & Accent Colour Personalization:</strong> Make the site feel like yours by
@@ -335,14 +341,14 @@ export default function UserGuideSection() {
             pick in Spotify. Lucky Dip gives you up to three rolls (Re-roll shows how many are
             left), and the button at the bottom of the Jukebox switches between the Flat and Arcade
             views. In the Flat view, you can also tap <strong>Play on Spotify</strong> to start
-            playback on your active Spotify Connect device, or generate a personal shortcut token in{" "}
-            <em>Settings → General → Album Jukebox</em> to spin hands-free while driving (either via
-            phone shortcuts or the Android Auto companion app—including standard and customisable
-            profiles clearly labelled as <em>(Album)</em> or <em>(Singles)</em> for Library, 1001,
-            Rough Trade, Listening History, Time Capsule, Gig Prep, BBC 6 Music Finds, Friends&apos;
+            playback on your active Spotify Connect device, or generate a personal token in{" "}
+            <em>Settings → General → Album Jukebox</em> for the <strong>Scrobbler Jukebox</strong>{" "}
+            Android Auto companion app—including standard and customisable profiles clearly labelled
+            as <em>(Album)</em> or <em>(Singles)</em> for Library, 1001, Rough Trade, Listening
+            History, Time Capsule, Gig Prep All, Gig Prep Next, BBC 6 Music Finds, Friends&apos;
             Recommendations, Singles count modes, Queue Order, Decades, Genres, Daily Pick, and
             Forgotten Favourites, Hide/Unhide profile management, an in-app Help &amp; Guide, plus
-            automatic GitHub update alerts inside the phone app).
+            automatic GitHub update alerts inside the phone app.
           </li>
           <li>
             <strong>Customisable Visible Amounts & Pagination:</strong> In the Library, you can

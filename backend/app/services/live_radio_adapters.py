@@ -62,6 +62,7 @@ class LiveRadioFetchResult:
     window_end_utc: datetime
     tracks: list[LiveRadioTrack] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    cacheable: bool = True
 
 
 def clean_query_title(title: str) -> str:
@@ -260,7 +261,7 @@ class AbsoluteRadioAdapter(LiveRadioAdapter):
 
 
 class BBCLiveRadioAdapter(LiveRadioAdapter):
-    """Fetches broadcast tracklists for BBC Radio 6 Music and BBC Radio 1 Anthems via BBC RMS."""
+    """Fetches broadcast tracklists for BBC Radio stations via BBC RMS."""
 
     SCHEDULE_URL = "https://rms.api.bbc.co.uk/v2/experience/inline/schedules"
 
@@ -329,11 +330,13 @@ class BBCLiveRadioAdapter(LiveRadioAdapter):
         collected: list[LiveRadioTrack] = []
         seen_tracks: set[tuple[str, str, int]] = set()
         used_estimated = False
+        had_episode_error = False
 
         for ep in all_broadcasts:
             try:
                 playlist = fetch_bbc_playlist(ep["play_id"])
             except Exception as exc:
+                had_episode_error = True
                 warnings.append(f"Could not load tracklist for '{ep['title']}': {exc}")
                 continue
 
@@ -406,6 +409,7 @@ class BBCLiveRadioAdapter(LiveRadioAdapter):
             window_end_utc=window_end_utc,
             tracks=collected,
             warnings=warnings,
+            cacheable=not had_episode_error,
         )
 
 
@@ -454,9 +458,11 @@ def fetch_live_radio_window(
         window_end_utc=window_end_utc,
     )
 
-    # Never cache empty tracklists to avoid negative cache poisoning
-    if result.tracks:
-        is_recent = window_end_utc >= datetime.now(timezone.utc) - timedelta(hours=2)
+    # Never cache empty tracklists, partial episode errors, or live in-progress windows
+    now_utc = datetime.now(timezone.utc)
+    window_completed = window_end_utc <= now_utc - timedelta(minutes=1)
+    if result.tracks and result.cacheable and window_completed:
+        is_recent = window_end_utc >= now_utc - timedelta(hours=2)
         ttl_seconds = 300 if is_recent else 1800
         with _CACHE_LOCK:
             if len(_CACHE) >= _MAX_CACHE_ENTRIES:

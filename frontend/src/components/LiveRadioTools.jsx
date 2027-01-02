@@ -10,6 +10,11 @@ const FALLBACK_GROUPS = [
     group: "BBC Radio",
     stations: [
       { slug: "bbc_6music", name: "BBC Radio 6 Music", is_default: false },
+      {
+        slug: "bbc_radio_six_indie_forever",
+        name: "BBC Radio 6 Music Indie Forever",
+        is_default: false,
+      },
       { slug: "bbc_radio_one_anthems", name: "BBC Radio 1 Anthems", is_default: false },
     ],
   },
@@ -254,7 +259,10 @@ export default function LiveRadioTools() {
       const data = await parseResponse(res, "Failed to scrobble radio tracks");
       setScrobbleResult(data);
     } catch (err) {
-      if (err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      if (
+        err instanceof TypeError ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)
+      ) {
         queueForOffline();
       } else {
         setError(err.message);
@@ -296,8 +304,9 @@ export default function LiveRadioTools() {
   return (
     <div className="live-radio-tools">
       <p className="muted-copy" style={{ marginTop: 0, marginBottom: "1rem" }}>
-        Fetch what played on Absolute Radio, BBC Radio 6 Music, or BBC Radio 1 Anthems during a UK
-        time window (Europe/London), review the tracks, and scrobble them without duplicates.
+        Fetch what played on Absolute Radio, BBC Radio 6 Music, BBC Radio 6 Music Indie Forever, or
+        BBC Radio 1 Anthems during a UK time window (Europe/London), review the tracks, and scrobble
+        them without duplicates.
       </p>
 
       <form

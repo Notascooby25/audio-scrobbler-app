@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -47,9 +47,15 @@ def test_registry_has_expected_stations_and_default():
         "absolute_indie_disco",
         "absolute_havent_heard",
     ]
+    assert [s["slug"] for s in groups[0]["stations"]] == [
+        "bbc_6music",
+        "bbc_radio_six_indie_forever",
+        "bbc_radio_one_anthems",
+    ]
     assert DEFAULT_STATION_SLUG == "absolute_90s"
     assert get_station("absolute_90s").is_default is True
     assert get_station("bbc_6music").upstream_id == "bbc_6music"
+    assert get_station("bbc_radio_six_indie_forever").upstream_id == "bbc_radio_six_indie_forever"
     assert get_station("bbc_radio_one_anthems").upstream_id == "bbc_radio_one_anthems"
 
     with pytest.raises(ValueError, match="Unknown radio station"):
@@ -269,3 +275,104 @@ def test_cache_skips_empty_results_and_caches_non_empty():
         assert len(res3.tracks) == 1
         assert len(res4.tracks) == 1
         assert mock_get.call_count == 2  # 2 calls for res3 pagination, 0 calls for cached res4
+
+
+def test_cache_skips_partial_errors_and_live_windows():
+    station = get_station("bbc_radio_six_indie_forever")
+    s_loc, e_loc, s_utc, e_utc = parse_london_window("2026-12-03", "16:00", "18:00")
+
+    schedule_resp = MagicMock(status_code=200)
+    schedule_resp.json.return_value = {
+        "data": [
+            {
+                "data": [
+                    {
+                        "type": "broadcast_summary",
+                        "urn": "urn:bbc:radio:episode:ep_ok",
+                        "start": "2026-12-03T16:00:00Z",
+                        "end": "2026-12-03T17:00:00Z",
+                        "titles": {"primary": "Show A"},
+                    },
+                    {
+                        "type": "broadcast_summary",
+                        "urn": "urn:bbc:radio:episode:ep_err",
+                        "start": "2026-12-03T17:00:00Z",
+                        "end": "2026-12-03T18:00:00Z",
+                        "titles": {"primary": "Show B"},
+                    },
+                ]
+            }
+        ]
+    }
+
+    def partial_playlist(play_id: str):
+        if play_id == "ep_err":
+            raise requests.HTTPError("503 Server Error")
+        return {
+            "tracks": [
+                {
+                    "segment_id": "s1",
+                    "artist": "The Killers",
+                    "title": "Mr Brightside",
+                    "offset_seconds": 120,
+                    "duration_seconds": 220,
+                    "spotify_uri": None,
+                    "image_url": None,
+                }
+            ]
+        }
+
+    with (
+        patch("backend.app.services.live_radio_adapters.requests.get", return_value=schedule_resp) as mock_get,
+        patch("backend.app.services.live_radio_adapters.fetch_bbc_playlist", side_effect=partial_playlist),
+    ):
+        r1 = fetch_live_radio_window(station, s_loc, e_loc, s_utc, e_utc)
+        r2 = fetch_live_radio_window(station, s_loc, e_loc, s_utc, e_utc)
+        assert len(r1.tracks) == 1
+        assert len(r2.tracks) == 1
+        assert r1.cacheable is False
+        assert mock_get.call_count == 2  # Not cached when an episode errored
+
+    # Live in-progress window (ending in the future) should not be cached either
+    clear_live_radio_cache()
+    now_utc = datetime.now(timezone.utc)
+    live_start_utc = now_utc - timedelta(minutes=30)
+    live_end_utc = now_utc + timedelta(minutes=30)
+    live_schedule_resp = MagicMock(status_code=200)
+    live_schedule_resp.json.return_value = {
+        "data": [
+            {
+                "data": [
+                    {
+                        "type": "broadcast_summary",
+                        "urn": "urn:bbc:radio:episode:ep_live",
+                        "start": (live_start_utc - timedelta(minutes=10)).isoformat().replace("+00:00", "Z"),
+                        "end": (live_end_utc + timedelta(minutes=10)).isoformat().replace("+00:00", "Z"),
+                        "titles": {"primary": "Live Show"},
+                    }
+                ]
+            }
+        ]
+    }
+    live_playlist = {
+        "tracks": [
+            {
+                "segment_id": "s_live",
+                "artist": "Bloc Party",
+                "title": "Banquet",
+                "offset_seconds": 1200,
+                "duration_seconds": 192,
+                "spotify_uri": None,
+                "image_url": None,
+            }
+        ]
+    }
+
+    with (
+        patch("backend.app.services.live_radio_adapters.requests.get", return_value=live_schedule_resp) as mock_get,
+        patch("backend.app.services.live_radio_adapters.fetch_bbc_playlist", return_value=live_playlist),
+    ):
+        fetch_live_radio_window(station, live_start_utc, live_end_utc, live_start_utc, live_end_utc)
+        fetch_live_radio_window(station, live_start_utc, live_end_utc, live_start_utc, live_end_utc)
+        assert mock_get.call_count >= 2  # Live window was not served from cache
+

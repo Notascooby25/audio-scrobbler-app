@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 from ..api.deps import get_current_user, security
 from ..db import get_db
 from ..models import ListeningEvent, SavedAlbum, User, UserPreferences
-from ..services.auth_service import decode_access_token
+from ..services.auth_service import decode_access_token_claims
 from ..services.jukebox_playback_service import (
     SHORTCUT_TOKEN_PREFIX,
     SpotifyPlaybackError,
     get_car_menu,
+    preview_jukebox_selection,
     resolve_user_by_shortcut_token,
     roll_and_play,
 )
@@ -195,6 +196,7 @@ class RollAndPlayRequest(BaseModel):
             "forgotten",
             "on_this_day",
             "gig_prep",
+            "gig_prep_next",
             "bbc_6music",
             "friends_recs",
         ]
@@ -204,6 +206,8 @@ class RollAndPlayRequest(BaseModel):
     queue_order: Literal["random", "most_played", "least_played", "newest"] = "random"
     decade: int | str | None = None
     decades: list[int | str] | int | str | None = None
+    year: int | str | None = None
+    years: list[int | str] | int | str | None = None
     genre: str | None = None
     genres: list[str] | str | None = None
     device_id: str | None = None
@@ -211,6 +215,19 @@ class RollAndPlayRequest(BaseModel):
     title: str | None = None
     artist: str | None = None
     artwork_url: str | None = None
+
+
+class PreviewSampleItem(BaseModel):
+    title: str
+    artist: str
+    year: int | None = None
+
+
+class JukeboxPreviewResponse(BaseModel):
+    source: str
+    kind: str
+    match_count: int
+    sample: list[PreviewSampleItem]
 
 
 class RollAndPlayResponse(BaseModel):
@@ -243,9 +260,17 @@ class CarMenuForgottenTrack(BaseModel):
     spotify_uri: str | None = None
 
 
+class CarMenuNextGig(BaseModel):
+    artist_name: str
+    venue_name: str = ""
+    city: str = ""
+    event_date: str
+
+
 class CarMenuResponse(BaseModel):
     daily_pick: CarMenuDailyPick | None = None
     forgotten_favorites: list[CarMenuForgottenTrack]
+    next_gig: CarMenuNextGig | None = None
 
 
 def _get_jukebox_user(
@@ -282,7 +307,7 @@ def _get_jukebox_user(
         )
 
     try:
-        user_id = decode_access_token(token)
+        user_id, token_version = decode_access_token_claims(token)
     except (ValueError, jwt.InvalidTokenError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -291,7 +316,7 @@ def _get_jukebox_user(
         )
 
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-    if user is None:
+    if user is None or getattr(user, "token_version", 1) != token_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials",
@@ -310,6 +335,32 @@ def get_car_menu_endpoint(
     return CarMenuResponse(**data)
 
 
+@router.post("/preview", response_model=JukeboxPreviewResponse)
+def preview_jukebox_endpoint(
+    payload: RollAndPlayRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_get_jukebox_user),
+) -> JukeboxPreviewResponse:
+    req = payload or RollAndPlayRequest()
+    try:
+        result = preview_jukebox_selection(
+            db,
+            current_user,
+            source=req.source,
+            mode=req.mode,
+            queue_order=req.queue_order,
+            decade=req.decade,
+            decades=req.decades,
+            year=req.year,
+            years=req.years,
+            genre=req.genre,
+            genres=req.genres,
+        )
+    except SpotifyPlaybackError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return JukeboxPreviewResponse(**result)
+
+
 @router.post("/roll-and-play", response_model=RollAndPlayResponse)
 def roll_and_play_endpoint(
     payload: RollAndPlayRequest | None = None,
@@ -326,6 +377,8 @@ def roll_and_play_endpoint(
             queue_order=req.queue_order,
             decade=req.decade,
             decades=req.decades,
+            year=req.year,
+            years=req.years,
             genre=req.genre,
             genres=req.genres,
             device_id=req.device_id,

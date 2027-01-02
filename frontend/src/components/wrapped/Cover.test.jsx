@@ -28,4 +28,13 @@ describe("Cover", () => {
     const { container } = render(<Cover src={null} name="" />);
     expect(container.querySelector(".wrapped-cover-initial")).toHaveTextContent("?");
   });
+
+  it("retries loading when src changes after an error", () => {
+    const { container, rerender } = render(<Cover src="https://img/broken.jpg" name="Oasis" />);
+    fireEvent.error(container.querySelector("img"));
+    expect(container.querySelector("img")).toBeNull();
+
+    rerender(<Cover src="https://img/fixed.jpg" name="Oasis" />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://img/fixed.jpg");
+  });
 });

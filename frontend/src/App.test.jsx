@@ -27,6 +27,10 @@ vi.mock("./api", () => ({
   fetchJukeboxAlbums: vi.fn().mockResolvedValue({ albums: [], source: "spotify_saved" }),
   recordJukeboxPick: vi.fn().mockResolvedValue({ status: "ok" }),
   fetchActiveRecommendations: vi.fn().mockResolvedValue([]),
+  fetchRecommendationHistory: vi.fn().mockResolvedValue({
+    items: [],
+    stats: { total: 0, thumbs_up: 0, thumbs_down: 0, unrated: 0, hit_rate_pct: null },
+  }),
 }));
 
 import {
@@ -112,6 +116,16 @@ describe("App", () => {
     render(<App />);
     expect(window.location.pathname).toBe("/gigs");
     expect(await screen.findByRole("heading", { name: "Gigs" })).toBeInTheDocument();
+  });
+
+  it("renders the Recommendations page at /friend-recommendations when authenticated", async () => {
+    localStorage.setItem(
+      "audio-scrobbler-session",
+      JSON.stringify({ userId: 1, accessToken: "token-123" })
+    );
+    window.history.pushState({}, "", "/friend-recommendations");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Recommendations" })).toBeInTheDocument();
   });
 
   it("shows an error after Spotify authorization is cancelled", () => {

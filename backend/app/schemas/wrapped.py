@@ -14,6 +14,7 @@ class WrappedYearEntry(BaseModel):
     updated: bool = False
     seen: bool = False
     is_sample: bool = False
+    is_shared: bool = False
     top_artist: str | None = None
     top_artist_artwork: str | None = None
     date_from: str | None = None
@@ -34,5 +35,11 @@ class WrappedDetailResponse(BaseModel):
     stage: str
     is_sample: bool
     updated: bool
+    is_shared: bool = False
+    owner_name: str | None = None
     format_version: int
     data: dict[str, Any]
+
+
+class WrappedShareResponse(BaseModel):
+    share_token: str

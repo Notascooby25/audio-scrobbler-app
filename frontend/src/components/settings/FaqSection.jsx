@@ -146,8 +146,11 @@ const FAQ_DATA = [
         </p>
         <p>
           Every slide has a <strong>Share</strong> button. It makes a picture, which your phone
-          offers to send through its share menu, or which downloads on a computer. A year that
-          starts part way through your records says so, for example <em>From 14 March</em>.
+          offers to send through its share menu, or which downloads on a computer. To share the
+          whole story, tap <strong>Share link</strong> on the Wrapped card or inside the
+          story—anyone with that link can tap through all the slides without signing in, and you can
+          tap <strong>Stop sharing</strong> anytime to turn the link off. A year that starts part
+          way through your records says so, for example <em>From 14 March</em>.
         </p>
       </>
     ),
@@ -283,9 +286,10 @@ const FAQ_DATA = [
         </p>
         <p>
           Your friend sees it at the top of their <strong>Play</strong> page under{" "}
-          <em>Recommendations</em>, with a button to play it, and gets a phone alert if they have
-          notifications on. Use <em>Clear read notifications</em> to tidy your own notification
-          list.
+          <em>Recommendations</em>, with buttons to play it, rate it with a thumbs up or down, and
+          leave a quick reply. Both of you can also open <em>View all</em> (or{" "}
+          <strong>Account menu → Recommendations</strong>) to browse past Received and Sent picks
+          and see your thumbs up / down hit rate.
         </p>
       </>
     ),
@@ -320,15 +324,15 @@ const FAQ_DATA = [
           The button at the bottom of the Jukebox switches between the clean <strong>Flat</strong>{" "}
           view and the retro <strong>Arcade</strong> view. Both use the same filters and picks. In
           the Flat view, <em>Play on Spotify</em> starts playback on your active Spotify Connect
-          device, and you can also generate a Voice &amp; Phone Shortcut token in{" "}
-          <em>Settings → General → Album Jukebox</em> for hands-free spins while driving (using HTTP
-          Shortcuts / Apple Shortcuts or the companion Android Auto APK, which tucks connection
-          details behind a <em>Setup</em> button, includes an in-app <em>Help</em> guide, labels
-          standard profiles as <em>(Album)</em> or <em>(Singles)</em>, lets you hide or unhide
-          profiles, provides a tap-to-select Jukebox Customiser for sources such as Listening
-          History, Time Capsule, Gig Prep, BBC 6 Music Finds, and Friends&apos; Recommendations with
-          single count modes and queue order, and notifies you inside the phone app when a newer APK
-          build is released on GitHub).
+          device, and you can also generate a personal token in{" "}
+          <em>Settings → General → Album Jukebox</em> for the companion{" "}
+          <strong>Scrobbler Jukebox</strong> Android Auto APK, which tucks connection details behind
+          a <em>Setup</em> button, includes an in-app <em>Help</em> guide, labels standard profiles
+          as <em>(Album)</em> or <em>(Singles)</em>, lets you hide or unhide profiles, provides a
+          tap-to-select Jukebox Customiser for sources such as Listening History, Time Capsule, Gig
+          Prep, BBC 6 Music Finds, and Friends&apos; Recommendations with single count modes and
+          queue order, and notifies you inside the phone app when a newer APK build is released on
+          GitHub.
         </p>
       </>
     ),
@@ -372,8 +376,8 @@ const FAQ_DATA = [
         <p>
           If you have <strong>Spotify Premium</strong> and want songs to log immediately while
           listening, you can enable <em>Real-time Scrobbling</em> in{" "}
-          <strong>Settings → Scrobble</strong>. This polls every 10 seconds and logs tracks as soon
-          as they reach your completion threshold (e.g. 50%).
+          <strong>Settings → Scrobble</strong>. This checks current playback every 5 minutes and
+          logs tracks as soon as they reach your completion threshold (e.g. 50%).
         </p>
       </>
     ),
@@ -599,8 +603,9 @@ const FAQ_DATA = [
     answer: (
       <>
         <p>
-          Yes. Open the profile of someone you follow, click <strong>Share Scrobbles</strong>,
-          choose the <strong>Start Time</strong> and <strong>End Time</strong>, and confirm.
+          Yes. Open the profile of a friend where you both follow each other, click{" "}
+          <strong>Share Scrobbles</strong>, choose the <strong>Start Time</strong> and{" "}
+          <strong>End Time</strong>, and confirm.
         </p>
         <p>
           Your songs from that time window are added to their history, and they get a notification
@@ -686,7 +691,8 @@ const FAQ_DATA = [
   {
     id: "live-radio-scrobbler",
     category: "BBC Sounds & Radio",
-    question: "How do I scrobble Absolute Radio, BBC Radio 6 Music, or BBC Radio 1 Anthems?",
+    question:
+      "How do I scrobble Absolute Radio, BBC Radio 6 Music, BBC Radio 6 Music Indie Forever, or BBC Radio 1 Anthems?",
     answer: (
       <p>
         Open <strong>Settings → Scrobble</strong> and choose the <strong>Live Radio</strong> tab.
