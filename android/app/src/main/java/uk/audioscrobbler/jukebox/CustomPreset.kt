@@ -324,8 +324,11 @@ data class CustomPreset(
             return parts.joinToString(" ")
         }
 
+        private const val MAX_TITLE_LENGTH = 120
+        private const val MAX_ID_LENGTH = 64
+
         fun fromJson(obj: JSONObject): CustomPreset? {
-            val title = obj.optString("title", "").trim()
+            val title = obj.optString("title", "").trim().take(MAX_TITLE_LENGTH)
             if (title.isEmpty()) return null
             val mediaType = if (obj.optString("mediaType") == MEDIA_SINGLES) MEDIA_SINGLES else MEDIA_ALBUMS
             val defaultSource = if (mediaType == MEDIA_SINGLES) "song" else "library"
@@ -345,7 +348,7 @@ data class CustomPreset(
             val decadesArr = obj.optJSONArray("decades") ?: JSONArray()
             val decades = mutableListOf<Int>()
             if (source != "daily") {
-                for (i in 0 until decadesArr.length()) {
+                for (i in 0 until minOf(decadesArr.length(), AVAILABLE_DECADES.size)) {
                     val dec = decadesArr.optInt(i, -1)
                     if (dec in 1900..2099 && dec !in decades) {
                         decades.add(dec)
@@ -356,16 +359,17 @@ data class CustomPreset(
             val genresArr = obj.optJSONArray("genres") ?: JSONArray()
             val genres = mutableListOf<String>()
             if (source != "daily") {
-                for (i in 0 until genresArr.length()) {
+                for (i in 0 until minOf(genresArr.length(), AVAILABLE_GENRES.size)) {
                     val g = genresArr.optString(i, "").trim()
-                    if (g.isNotEmpty() && g !in genres) {
+                    if (g in AVAILABLE_GENRES && g !in genres) {
                         genres.add(g)
                     }
                 }
             }
 
+            val rawId = obj.optString("id", "").trim().take(MAX_ID_LENGTH)
             return CustomPreset(
-                id = obj.optString("id", "").ifBlank { UUID.randomUUID().toString() },
+                id = rawId.ifBlank { UUID.randomUUID().toString() },
                 title = title,
                 mediaType = mediaType,
                 source = source,

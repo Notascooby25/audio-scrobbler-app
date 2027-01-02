@@ -190,4 +190,25 @@ class CustomPresetTest {
         assertEquals(true, merged.first { it.id == "c1" }.hidden)
         assertEquals("Keep Me", merged.first { it.id == "c2" }.title)
     }
+
+    @Test
+    fun fromJson_boundsLengthAndFiltersUnknownGenres() {
+        val longTitle = "A".repeat(200)
+        val longId = "id_".repeat(40)
+        val obj = org.json.JSONObject(
+            """
+            {
+              "id": "$longId",
+              "title": "$longTitle",
+              "mediaType": "singles",
+              "source": "song",
+              "genres": ["Rock", "InvalidInjectedGenre", "Jazz"]
+            }
+            """.trimIndent()
+        )
+        val parsed = CustomPreset.fromJson(obj)!!
+        assertEquals(120, parsed.title.length)
+        assertEquals(64, parsed.id.length)
+        assertEquals(listOf("Rock", "Jazz"), parsed.genres)
+    }
 }
