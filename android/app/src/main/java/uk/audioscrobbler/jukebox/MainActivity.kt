@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -89,6 +90,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE,
+        )
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -1018,6 +1023,7 @@ class MainActivity : AppCompatActivity() {
     private fun startInAppApkUpdate() {
         if (downloadingApk) return
         val url = pendingUpdate?.apkUrl ?: AppUpdateChecker.DEFAULT_APK_URL
+        val expectedSha256 = pendingUpdate?.sha256.orEmpty()
         val versionLabel = pendingUpdate?.versionName?.let { "v$it" } ?: "latest"
         val destFile = File(File(cacheDir, "updates"), "ScrobblerJukebox.apk")
 
@@ -1032,7 +1038,11 @@ class MainActivity : AppCompatActivity() {
                 var lastReportedPercent = -1
                 var lastReportedMbTenths = -1L
                 val result = withContext(Dispatchers.IO) {
-                    updateChecker.downloadApk(url, destFile) { downloaded, total ->
+                    updateChecker.downloadApk(
+                        rawUrl = url,
+                        destFile = destFile,
+                        expectedSha256 = expectedSha256,
+                    ) { downloaded, total ->
                         if (total > 0L) {
                             val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                             if (pct == 100 || pct - lastReportedPercent >= 5) {
@@ -1056,8 +1066,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 when (result) {
                     is ApkDownloadResult.Success -> {
-                        showStatus("Download complete. Opening Android installer…")
-                        promptAndLaunchApkInstaller(result.apkFile)
+                        if (!AppUpdateChecker.matchesInstalledAppSignature(this@MainActivity, result.apkFile)) {
+                            result.apkFile.delete()
+                            showStatus("Update blocked: APK signing certificate does not match this app.")
+                        } else {
+                            showStatus("Download complete. Opening Android installer…")
+                            promptAndLaunchApkInstaller(result.apkFile)
+                        }
                     }
                     is ApkDownloadResult.Failed -> {
                         showStatus("Update download failed: ${result.reason}\nYou can also tap GitHub Release.")
@@ -1142,7 +1157,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openBrowserUrl(rawUrl: String) {
-        val safeUrl = AppUpdateChecker.sanitizeGithubReleaseUrl(
+        val safeUrl = AppUpdateChecker.sanitizeInitialGithubUrl(
             rawUrl,
             AppUpdateChecker.DEFAULT_RELEASE_URL,
         )

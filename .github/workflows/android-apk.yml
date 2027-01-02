@@ -76,6 +76,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           python3 - <<'PY'
+          import hashlib
           import json
           import os
           import pathlib
@@ -88,10 +89,14 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           commit = os.environ["GITHUB_SHA"][:7]
 
+          apk_path = pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "ScrobblerJukebox.apk"
+          apk_sha256 = hashlib.sha256(apk_path.read_bytes()).hexdigest()
+
           payload = {
               "versionCode": version_code,
               "versionName": version_name,
               "commit": commit,
+              "sha256": apk_sha256,
               "apkUrl": f"https://github.com/{repo}/releases/download/android-latest/ScrobblerJukebox.apk",
               "releaseUrl": f"https://github.com/{repo}/releases/tag/android-latest",
           }
