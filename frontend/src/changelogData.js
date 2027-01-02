@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    version: "0.70.1",
+    date: "2027-01-02",
+    changes: [
+      "Security Audit & Build Tooling: completed a full-system security audit across backend, worker, proxy, and frontend (no production vulnerabilities found) and upgraded frontend build and test tooling (Vite, Vitest, and jsdom) to clear all npm audit advisories.",
+    ],
+  },
+  {
     version: "0.70.0",
     date: "2027-01-01",
     changes: [
